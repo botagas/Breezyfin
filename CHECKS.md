@@ -210,3 +210,31 @@ Run these before packaging a release candidate:
 ### Loading and screensaver validation
 
 - None.
+
+### 0.2.3 playback and settings regression matrix
+
+- Open technical setting help with pointer and 5-way input in Classic and Elegant.
+  Verify RIGHT enters help, LEFT returns, and UP/DOWN moves to the adjacent setting row.
+  Verify ENTER on the setting retains its existing action and clicking help does not
+  change the setting. Disabled settings must retain an actionable help button.
+- Open and close help through Close and Back. Verify the first action receives focus,
+  content remains visible through hide, and focus returns only to an active origin.
+  Leave Settings during hide and verify focus is not restored into the old panel.
+- Verify bitrate and ASS/bitmap renderer pickers retain their options, selected marker,
+  initial focus, and persistence. Repeat in normal, Performance, and Performance+ modes.
+- Select each native-HLS timeout (5, 10, 15, 20, and 30 seconds). Verify an existing
+  playback attempt retains its timing and the next attempt uses the saved value.
+  Reset storage or provide an invalid value and verify the ten-second default.
+- Delay eligible SDR native-HLS startup beyond twelve seconds with a longer timeout.
+  Verify the startup watchdog does not preempt fallback. Verify immediate native errors
+  still recover without waiting and HLS.js retains its independent bootstrap deadline.
+  Verify HDR/DV sources do not acquire an otherwise-ineligible HLS.js fallback.
+- Cancel or replace playback before fallback. Verify old timers cannot attach a source.
+  Verify DirectPlay and non-HLS DirectStream retain their original startup deadlines.
+- Enter a skippable segment while playback is preparing, loading, recovering, or showing
+  a playback decision. Verify prompts stay hidden and cannot capture focus, shortcuts,
+  or Back. Resume playback and verify only currently eligible, non-dismissed prompts
+  appear. Repeat around an outro, a seek, an audio replacement, and an item replacement.
+- Validate the supported webOS baseline on available hardware. Record webOS 6 as
+  experimental and unverified when no webOS 6 TV is available; do not infer support
+  from the Simulator or from firmware version numbers.

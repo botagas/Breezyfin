@@ -241,3 +241,10 @@ Also verify:
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`VIEWS.md`](./VIEWS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+### Technical Settings help controls
+
+Technical Settings rows compose the existing setting control with a sibling
+`PanelActionButton`. Help uses the existing shared button tokens and Settings popup
+surface. The row uses flex layout and margins without new theme colors, blur effects,
+or animations. Compatibility-specific adjustments must remain in compat files.

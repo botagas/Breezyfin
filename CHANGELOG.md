@@ -4,6 +4,28 @@ All notable changes to Breezyfin are documented in this file.
 
 ## Unreleased
 
+## 0.2.3
+
+### Added
+
+- Added configurable native-HLS startup timing with a ten-second default and bounded
+  choices from five to thirty seconds. Changes apply to the next playback attempt.
+- Added contextual help for technical playback and subtitle settings, including help for
+  disabled controls.
+
+### Changed
+
+- Shared Settings popup framing and selected-option presentation for bitrate, subtitle
+  renderer, and startup-timeout pickers.
+- Clarified supported webOS versions and separated optional server integrations in README.
+
+### Fixed
+
+- Prevented the playback-start watchdog from preempting longer eligible native-HLS
+  fallback windows. Explicit errors and HDR/DV fallback restrictions remain unchanged.
+- Suppressed skip and next-episode prompts during loading, incomplete startup, errors,
+  playback decisions, and audio transitions, including hidden-prompt focus and Back handling.
+
 ## 0.2.2
 
 ### Added

@@ -39,11 +39,39 @@ affected media or feature, the TV model, and relevant sanitized logs.
 - Playback that adapts to TV/media compatibility through Direct Play, Direct Stream, or Transcode, with explicit consent before Dolby Vision/HDR quality downgrades
 - Smart subtitle and audio handling, including configurable client-rendered text subtitles and client-rendered bitmap subtitles
 - Adaptive image loading (WebP when supported, with automatic fallback on load failure)
-- Optional Breezyfin plugin Home sections, with built-in Home fallback when the server Home provider is unavailable
-- Native Jellyfin Likes Watchlist with optional plugin-backed progress, history, and statistics
-- HSS-controlled Discovery feeds and a Calendar view when advertised by the Breezyfin plugin
-- App-coordinated native Jellyfin SyncPlay and authenticated JellyWatchParty rooms
+- Native Jellyfin Likes Watchlist
+- App-coordinated native Jellyfin SyncPlay
 - Built-in diagnostics, logs, and cache tools for easier troubleshooting
+
+## Supported TVs
+
+- Supported: webOS 7 (webOS 22) and newer.
+- Experimental: webOS 6 compatibility paths exist, but real-TV behavior is unverified.
+- Unsupported: webOS versions older than 6. The app may fail to start on these TVs.
+
+TV firmware version numbers are not the same as webOS platform versions. Check the
+webOS platform version before installing. Experimental compatibility does not establish
+release support.
+
+## Optional Integrations
+
+The core client does not require the Breezyfin server plugin. Optional features depend
+on the capabilities advertised by the connected server:
+
+- Breezyfin plugin Home sections, with built-in Home fallback when unavailable.
+- Plugin-backed Watchlist progress, history, and statistics.
+- HSS-controlled Discovery feeds and a plugin-backed Calendar.
+- Authenticated JellyWatchParty rooms when the server integration is available.
+
+## Playback Settings Help
+
+Technical playback and subtitle options have a separate `?` action. With 5-way input,
+press RIGHT from the setting to focus help. Press LEFT to return. Help remains available
+when the related setting is disabled. Back or Close returns to the help action.
+
+Native HLS Startup Timeout offers 5, 10, 15, 20, and 30 seconds. The default is ten seconds.
+Changes apply to the next playback attempt. This setting controls only eligible native-HLS
+to HLS.js fallback; explicit errors and HDR/DV safeguards retain their existing behavior.
 
 ## Install on TV (IPK)
 

@@ -74,7 +74,8 @@ Expected scope: architectural work, a new feature surface, or changes spanning s
     into focused internal executors that revalidate identity after asynchronous work.
   - Remove compatibility attempt refs only after ledger-backed characterization tests
     prove equivalent reset and carry behavior.
-- Add in-app settings help/details UI so users can understand what each option does, expected side effects, and recommended usage.
+- Expand contextual settings help beyond the completed technical playback and subtitle controls.
+  Cover remaining settings with the shared sibling help action and popup lifecycle.
 - After the bounded placement slice passes TV validation, define the next Breezyfin Lightweight ASS/SSA compatibility slice.
   Candidate gaps are advanced collision behavior, arbitrary text vector masks, mixed inline `\org` transforms, advanced vertical layout/collision behavior, and transform/vector edge cases; avoid pursuing full libass parity without representative files and real-TV performance evidence.
 - Add VobSub/DVD subtitle delivery and client-rendering support if the Jellyfin raw subtitle endpoints and bitmap renderer libraries provide a reliable path.

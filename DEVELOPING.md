@@ -603,3 +603,13 @@ service options when the caller must distinguish a failed fetch from a valid emp
 result. Existing callers retain their default array fallback. Home must not cache a
 failed refresh as successful content. Home cache restoration must preserve the original
 fetch time and must not cross authenticated session generations.
+
+## Configurable native-HLS startup policy
+
+Playback preparation snapshots `nativeHlsStartupTimeoutSeconds` through the shared
+normalizer. The commit passes that value to the source pipeline. Only fallback-eligible
+native HLS receives a nonzero immutable `nativeHlsFallbackTimeoutMs` source-token field.
+The pipeline arms its fallback before registering engine readiness. The startup coordinator
+uses that token to extend its post-play watchdog without changing other engines' budgets.
+Do not read live Settings from an active timeout callback or restart timers on Settings
+rerenders. Keep explicit-error recovery and dynamic-range eligibility authoritative.
