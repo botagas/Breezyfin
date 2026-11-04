@@ -1,4 +1,5 @@
 import {useRef} from 'react';
+import SettingsOptionPickerPopup from './SettingsOptionPickerPopup';
 import Popup from '@enact/sandstone/Popup';
 import BodyText from '@enact/sandstone/BodyText';
 import Scroller from '../../../components/AppScroller';
@@ -133,13 +134,10 @@ const SettingsPopups = ({
 		message: wipeCacheMessage,
 		actionLabel: wipeCacheActionLabel
 	} = getWipeCacheConfirmCopy(wipeCacheKeepLogin);
-	const bitratePopupContentRef = useRef(null);
 	const audioLangPopupContentRef = useRef(null);
 	const capabilityProbeRefreshPopupContentRef = useRef(null);
 	const subtitleLangPopupContentRef = useRef(null);
 	const subtitleBurnInTextCodecsPopupContentRef = useRef(null);
-	const assSubtitleRendererPopupContentRef = useRef(null);
-	const bitmapSubtitleRendererPopupContentRef = useRef(null);
 	const subtitleOverlaySizePopupContentRef = useRef(null);
 	const subtitleOverlayOffsetYPopupContentRef = useRef(null);
 	const subtitleOverlayOffsetXPopupContentRef = useRef(null);
@@ -159,13 +157,10 @@ const SettingsPopups = ({
 	const logsPopupContentRef = useRef(null);
 	const wipeCacheConfirmPopupContentRef = useRef(null);
 
-	usePopupInitialFocus(bitratePopupOpen, bitratePopupContentRef);
 	usePopupInitialFocus(audioLangPopupOpen, audioLangPopupContentRef);
 	usePopupInitialFocus(capabilityProbeRefreshPopupOpen, capabilityProbeRefreshPopupContentRef);
 	usePopupInitialFocus(subtitleLangPopupOpen, subtitleLangPopupContentRef);
 	usePopupInitialFocus(subtitleBurnInTextCodecsPopupOpen, subtitleBurnInTextCodecsPopupContentRef);
-	usePopupInitialFocus(assSubtitleRendererPopupOpen, assSubtitleRendererPopupContentRef);
-	usePopupInitialFocus(bitmapSubtitleRendererPopupOpen, bitmapSubtitleRendererPopupContentRef);
 	usePopupInitialFocus(subtitleOverlaySizePopupOpen, subtitleOverlaySizePopupContentRef);
 	usePopupInitialFocus(subtitleOverlayOffsetYPopupOpen, subtitleOverlayOffsetYPopupContentRef);
 	usePopupInitialFocus(subtitleOverlayOffsetXPopupOpen, subtitleOverlayOffsetXPopupContentRef);
@@ -257,26 +252,15 @@ const SettingsPopups = ({
 
 	return (
 		<>
-			<Popup
+			<SettingsOptionPickerPopup
 				open={bitratePopupOpen}
 				onClose={closeBitratePopup}
-				css={popupShellCss}
-			>
-				<div ref={bitratePopupContentRef} className={`${popupStyles.popupSurface} ${css.popupContent}`}>
-					<BodyText className={css.popupTitle}>Select Maximum Bitrate</BodyText>
-					{bitrateOptions.map((option) => (
-						<Button
-							key={option.value}
-							data-bitrate={option.value}
-							className={css.popupOption}
-							selected={settings.maxBitrate === option.value}
-							onClick={handleBitrateSelect}
-						>
-							{option.label}
-						</Button>
-					))}
-				</div>
-			</Popup>
+				title="Select Maximum Bitrate"
+				options={bitrateOptions}
+				value={settings.maxBitrate}
+				valueAttribute="bitrate"
+				onSelect={handleBitrateSelect}
+			/>
 
 			{renderSubtitleOptionPopup({
 				open: screensaverTimeoutPopupOpen,
@@ -490,27 +474,23 @@ const SettingsPopups = ({
 				</div>
 			</Popup>
 
-			{renderSubtitleOptionPopup({
-				open: assSubtitleRendererPopupOpen,
-				onClose: closeAssSubtitleRendererPopup,
-				contentRef: assSubtitleRendererPopupContentRef,
-				title: 'ASS/SSA Subtitle Renderer',
-				options: assSubtitleRendererOptions,
-				settingKey: 'assSubtitleRenderer',
-				onSelect: handleAssSubtitleRendererSelect,
-				fallback: 'auto'
-			})}
+			<SettingsOptionPickerPopup
+				open={assSubtitleRendererPopupOpen}
+				onClose={closeAssSubtitleRendererPopup}
+				title="ASS/SSA Subtitle Renderer"
+				options={assSubtitleRendererOptions}
+				value={settings.assSubtitleRenderer || 'auto'}
+				onSelect={handleAssSubtitleRendererSelect}
+			/>
 
-			{renderSubtitleOptionPopup({
-				open: bitmapSubtitleRendererPopupOpen,
-				onClose: closeBitmapSubtitleRendererPopup,
-				contentRef: bitmapSubtitleRendererPopupContentRef,
-				title: 'Bitmap Subtitle Renderer',
-				options: bitmapSubtitleRendererOptions,
-				settingKey: 'bitmapSubtitleRenderer',
-				onSelect: handleBitmapSubtitleRendererSelect,
-				fallback: 'auto'
-			})}
+			<SettingsOptionPickerPopup
+				open={bitmapSubtitleRendererPopupOpen}
+				onClose={closeBitmapSubtitleRendererPopup}
+				title="Bitmap Subtitle Renderer"
+				options={bitmapSubtitleRendererOptions}
+				value={settings.bitmapSubtitleRenderer || 'auto'}
+				onSelect={handleBitmapSubtitleRendererSelect}
+			/>
 
 			<Popup
 				open={navbarThemePopupOpen}

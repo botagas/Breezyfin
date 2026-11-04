@@ -1275,3 +1275,9 @@ The existing animation-frame measurement uses that stage for first-cue containme
 - `src/utils/homeContentCache.js` stores Home content for Back navigation. Cache identity
   includes the runtime session generation. Writes preserve the successful fetch time.
   Session teardown clears the cache. Failed refreshes retain stale content for retry.
+
+### `useSettingsHelp`
+- File: `src/views/settings-panel/hooks/useSettingsHelp.js`
+- Purpose: retain technical help content through Popup hide and restore the originating
+  sibling help action only while Settings remains active.
+- The hook uses the Settings disclosure map so panel Back closes help before navigation.

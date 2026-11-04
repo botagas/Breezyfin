@@ -83,3 +83,11 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 - [`DEVELOPING.md`](./DEVELOPING.md)
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+## Technical Settings Help
+
+Settings technical controls use sibling help actions rather than nested buttons.
+`SettingsHelpRow` owns directional transfer between the primary control and help.
+`SettingsPopupFrame` owns the Settings popup surface and first focus.
+`SettingsOptionPickerPopup` shares selected-option presentation for bitrate and subtitle
+renderer pickers. Numeric, confirmation, and log popups retain their existing composition.

@@ -47,6 +47,8 @@ import {popupShellCss} from '../styles/popupStyles';
 import {readIntegrationPreferences, writeIntegrationPreferences} from '../utils/integrationPreferences';
 import SettingsSections from './settings-panel/components/SettingsSections';
 import SettingsPopups from './settings-panel/components/SettingsPopups';
+import SettingsHelpPopup from './settings-panel/components/SettingsHelpPopup';
+import {useSettingsHelp} from './settings-panel/hooks/useSettingsHelp';
 
 const normalizeCapabilityProbeRefreshDaysSetting = createCapabilityProbeRefreshNormalizer(
 	CAPABILITY_PROBE_REFRESH_OPTIONS,
@@ -164,6 +166,7 @@ const SettingsPanel = ({
 		closePlayNextPromptModePopup,
 		closeLogsPopup
 	} = useSettingsDisclosures();
+	const settingsHelp = useSettingsHelp({isActive, disclosures, openDisclosure, closeDisclosure});
 	const {
 		appVersion,
 		serverInfo,
@@ -403,6 +406,7 @@ const SettingsPanel = ({
 					onScrollStop={handleSettingsScrollMemoryStop}
 				>
 					<SettingsSections
+						help={settingsHelp}
 						activeTabKey={activeTabKey}
 						onActiveTabChange={setActiveTabKey}
 						loading={loading}
@@ -487,6 +491,7 @@ const SettingsPanel = ({
 						isNonStableBuild={SHOW_NON_STABLE_DEBUG_OPTIONS}
 					/>
 				</Scroller>
+				<SettingsHelpPopup {...settingsHelp} />
 				<SettingsPopups
 					popupShellCss={popupShellCss}
 					bitratePopupOpen={bitratePopupOpen}
