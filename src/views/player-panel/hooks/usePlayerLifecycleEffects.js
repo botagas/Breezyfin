@@ -2,6 +2,7 @@ import {useEffect} from 'react';
 import {buildMediaSegmentsLoadDiagnostic} from '../utils/playerDiagnostics';
 
 export const usePlayerLifecycleEffects = ({
+	allowPlaybackFocus = true,
 	item,
 	resetRecoveryGuards,
 	playSessionRebuildAttemptsRef,
@@ -125,6 +126,11 @@ export const usePlayerLifecycleEffects = ({
 		const becameHidden = !skipOverlayVisible && wasSkipOverlayVisibleRef.current;
 		wasSkipOverlayVisibleRef.current = skipOverlayVisible;
 
+		if (!skipOverlayVisible && skipFocusRetryTimerRef.current) {
+			clearTimeout(skipFocusRetryTimerRef.current);
+			skipFocusRetryTimerRef.current = null;
+		}
+		if (!allowPlaybackFocus) return undefined;
 		if (becameVisible) {
 			focusTimer = setTimeout(() => {
 				focusSkipOverlayAction();
@@ -146,6 +152,8 @@ export const usePlayerLifecycleEffects = ({
 			}
 		};
 	}, [
+		allowPlaybackFocus,
+		skipFocusRetryTimerRef,
 		focusPlayerWakeAction,
 		focusSkipOverlayAction,
 		lastInteractionRef,

@@ -91,3 +91,8 @@ Settings technical controls use sibling help actions rather than nested buttons.
 `SettingsPopupFrame` owns the Settings popup surface and first focus.
 `SettingsOptionPickerPopup` shares selected-option presentation for bitrate and subtitle
 renderer pickers. Numeric, confirmation, and log popups retain their existing composition.
+
+Player skip prompts share one effective visibility policy. Loading, incomplete startup,
+errors, playback decisions, inactive panels, and audio transitions suppress the prompt
+without clearing segment dismissal state. Suppression cancels pending skip-focus work
+and must not reveal or focus transport controls beneath a blocking surface.

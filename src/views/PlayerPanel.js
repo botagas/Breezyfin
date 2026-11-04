@@ -1,3 +1,4 @@
+import {getSkipPromptPresentation} from './player-panel/utils/skipPromptPresentation';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Panel} from '../components/BreezyPanels';
 import jellyfinService from '../services/jellyfinService';
@@ -125,6 +126,8 @@ const PlayerPanel = ({
 	const seekFeedbackTimerRef = useRef(null);
 	const nextEpisodePromptStartTicksRef = useRef(null);
 	const wasSkipOverlayVisibleRef = useRef(false);
+	const skipOverlayFocusAllowedRef = useRef(false);
+	const skipPromptWasBlockedRef = useRef(true);
 	const skipFocusRetryTimerRef = useRef(null);
 	const subtitleCompatibilityFallbackAttemptedRef = useRef(false);
 	const subtitleBurnInFallbackHandlerRef = useRef(null);
@@ -308,6 +311,7 @@ const PlayerPanel = ({
 		focusSkipOverlayAction,
 		handleStop
 	} = usePlayerCoreControls({
+		skipOverlayFocusAllowedRef,
 		item,
 		videoRef,
 		playbackSessionRef,
@@ -875,6 +879,27 @@ const PlayerPanel = ({
 		handlePlayNextEpisode
 	});
 
+	const skipPromptPresentation = getSkipPromptPresentation({
+		requestedVisible: skipOverlayVisible,
+		loading,
+		startupStatus: playbackStartupStatus,
+		error,
+		decision: playbackDecisionPrompt,
+		trackTransitionActive,
+		isActive,
+		currentTime,
+		duration,
+		currentSkipSegment,
+		showNextEpisodePrompt
+	});
+	const effectiveSkipOverlayVisible = skipPromptPresentation.visible;
+	skipOverlayFocusAllowedRef.current = effectiveSkipOverlayVisible;
+	useEffect(() => {
+		const wasBlocked = skipPromptWasBlockedRef.current;
+		skipPromptWasBlockedRef.current = skipPromptPresentation.blocked;
+		if (wasBlocked && !skipPromptPresentation.blocked) checkSkipSegments(currentTime);
+	}, [checkSkipSegments, currentTime, skipPromptPresentation.blocked]);
+
 	const {
 		isSeekContext,
 		isProgressSliderTarget,
@@ -1053,7 +1078,7 @@ const PlayerPanel = ({
 			trackTransitionActive ||
 			showAudioPopup ||
 			showSubtitlePopup ||
-			skipOverlayVisible ||
+			effectiveSkipOverlayVisible ||
 			showNextEpisodePrompt ||
 			playerDebugOverlayActive ||
 			groupSessions.popupOpen
@@ -1062,7 +1087,7 @@ const PlayerPanel = ({
 		lastInteractionRef,
 		setControlsVisible: setShowControls,
 		focusWakeAction: focusPlayerWakeAction,
-		preferSkipFocus: skipOverlayVisible,
+		preferSkipFocus: effectiveSkipOverlayVisible,
 		activeStateRef: pausedScreensaverActiveRef,
 		onResume: handlePausedScreensaverResume
 	});
@@ -1076,7 +1101,7 @@ const PlayerPanel = ({
 		closeAudioPopup,
 		showSubtitlePopup,
 		closeSubtitlePopup,
-		skipOverlayVisible,
+		skipOverlayVisible: effectiveSkipOverlayVisible,
 		handleDismissSkipOverlay,
 		showControls,
 		setShowControls,
@@ -1091,6 +1116,7 @@ const PlayerPanel = ({
 	}, []);
 
 	usePlayerLifecycleEffects({
+		allowPlaybackFocus: !skipPromptPresentation.blocked,
 		item,
 		resetRecoveryGuards,
 		playSessionRebuildAttemptsRef,
@@ -1121,7 +1147,7 @@ const PlayerPanel = ({
 		attemptTranscodeFallback,
 		skipFocusRetryTimerRef,
 		seekFeedbackTimerRef,
-		skipOverlayVisible,
+		skipOverlayVisible: effectiveSkipOverlayVisible,
 		wasSkipOverlayVisibleRef,
 		focusSkipOverlayAction,
 		focusPlayerWakeAction,
@@ -1141,7 +1167,7 @@ const PlayerPanel = ({
 		},
 		showControls,
 		setShowControls,
-		skipOverlayVisible,
+		skipOverlayVisible: effectiveSkipOverlayVisible,
 		showAudioPopup,
 		showSubtitlePopup,
 		isSeekContext,
@@ -1197,7 +1223,7 @@ const PlayerPanel = ({
 			onBack: handleBackButton
 		},
 		skipOverlay: {
-			visible: skipOverlayVisible && !trackTransitionActive,
+			visible: effectiveSkipOverlayVisible,
 			currentSkipSegment,
 			showNextEpisodePrompt,
 			skipCountdown,
@@ -1242,7 +1268,7 @@ const PlayerPanel = ({
 			subtitleRendererState,
 			runtimeDiagnostics,
 			isCurrentTranscoding,
-			skipOverlayVisible,
+			skipOverlayVisible: effectiveSkipOverlayVisible,
 			showNextEpisodePrompt
 		},
 		controls: {

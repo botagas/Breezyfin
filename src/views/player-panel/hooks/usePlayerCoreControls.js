@@ -5,6 +5,7 @@ import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {cancelVideoMountAdmission} from '../utils/playerVideoLoaderHelpers';
 
 export const usePlayerCoreControls = ({
+	skipOverlayFocusAllowedRef,
 	item,
 	videoRef,
 	playbackSessionRef,
@@ -34,6 +35,7 @@ export const usePlayerCoreControls = ({
 		let attempts = 0;
 		const maxAttempts = 10;
 		const tryFocus = () => {
+			if (skipOverlayFocusAllowedRef && !skipOverlayFocusAllowedRef.current) return;
 			Spotlight.focus('skip-overlay-action');
 			const target = skipButtonRef.current?.nodeRef?.current || skipButtonRef.current;
 			if (target?.focus) {
@@ -49,7 +51,7 @@ export const usePlayerCoreControls = ({
 			}
 		};
 		tryFocus();
-	}, [skipButtonRef, skipFocusRetryTimerRef, skipOverlayRef]);
+	}, [skipButtonRef, skipFocusRetryTimerRef, skipOverlayRef, skipOverlayFocusAllowedRef]);
 
 	const focusPlayerWakeAction = useCallback(({preferSkip = false} = {}) => {
 		if (preferSkip) {

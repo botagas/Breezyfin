@@ -1288,3 +1288,9 @@ The existing animation-frame measurement uses that stage for first-cue containme
   choices and returns the persisted string value. The default is ten seconds.
 - `getPlaybackStartTimeoutMs` in `src/views/player-panel/utils/playerStartupState.js`
   extends the post-play watchdog only for a fallback-eligible native-HLS source token.
+
+### Skip prompt presentation
+- File: `src/views/player-panel/utils/skipPromptPresentation.js`
+- `getSkipPromptPresentation` combines requested visibility, media-position eligibility,
+  and blocking playback state. Player rendering, focus, shortcuts, and Back must use
+  the derived visibility instead of the requested state.
