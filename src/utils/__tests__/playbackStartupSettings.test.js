@@ -4,9 +4,22 @@ import {readBreezyfinSettings, writeBreezyfinSettings} from '../settingsStorage'
 import {buildPlayerPlaybackSettingsSnapshot} from '../../views/player-panel/utils/playerVideoLoaderHelpers';
 import {getPlaybackStartTimeoutMs} from '../../views/player-panel/utils/playerStartupState';
 import {useSettingsOptionHandlers} from '../../views/settings-panel/hooks/useSettingsOptionHandlers';
-import {DEFAULT_SETTINGS} from '../../views/settings-panel/constants';
+import {DEFAULT_SETTINGS, DISCLOSURE_BACK_PRIORITY, SETTINGS_DISCLOSURE_KEY_LIST, SETTINGS_DISCLOSURE_KEYS} from '../../views/settings-panel/constants';
+import {useSettingsDisplayHandlers} from '../../views/settings-panel/hooks/useSettingsDisplayHandlers';
 
 describe('native HLS startup settings', () => {
+	it('includes every Settings disclosure in layered Back handling', () => {
+		expect([...DISCLOSURE_BACK_PRIORITY].sort()).toEqual([...SETTINGS_DISCLOSURE_KEY_LIST].sort());
+	});
+	it('closes the timeout picker before leaving Settings', () => {
+		const closeDisclosure = jest.fn();
+		const {result} = renderHook(() => useSettingsDisplayHandlers({
+			disclosures: {[SETTINGS_DISCLOSURE_KEYS.NATIVE_HLS_STARTUP_TIMEOUT]: true},
+			closeDisclosure
+		}));
+		expect(result.current.handlePanelBack()).toBe(true);
+		expect(closeDisclosure).toHaveBeenCalledWith(SETTINGS_DISCLOSURE_KEYS.NATIVE_HLS_STARTUP_TIMEOUT);
+	});
 	it('offers bounded timeout choices with a ten-second default', () => {
 		expect(NATIVE_HLS_STARTUP_TIMEOUT_OPTIONS.map((option) => option.value)).toEqual(['5', '10', '15', '20', '30']);
 		expect(DEFAULT_SETTINGS.nativeHlsStartupTimeoutSeconds).toBe('10');

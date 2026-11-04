@@ -376,7 +376,7 @@ export const usePlayerSourcePipeline = ({
 			status: 'applied',
 			reason: descriptor.isHls ? 'native-available' : descriptor.playMethod,
 			message: descriptor.isHls
-				? `Using native HLS playback (${JSON.stringify(nativeMimeResults || {})}).`
+				? `Using native HLS playback (${JSON.stringify(nativeMimeResults || {})}); HLS.js fallback timeout: ${nativeHlsFallbackTimeoutMs ? `${nativeHlsFallbackTimeoutMs / 1000} seconds` : 'ineligible'}.`
 				: `Using native ${descriptor.playMethod || 'playback'}.`
 		});
 

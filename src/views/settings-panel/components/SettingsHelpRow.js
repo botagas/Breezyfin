@@ -34,6 +34,7 @@ const SettingsHelpRow = ({settingKey, help, children}) => {
 		<div className={css.technicalSettingRow} data-settings-row onKeyDownCapture={handleDirection}>
 			{cloneElement(children, {'data-settings-primary': true})}
 			<PanelActionButton
+				size="small"
 				className={css.settingHelpButton}
 				data-settings-help
 				aria-label={`Help: ${TECHNICAL_SETTINGS_HELP[settingKey].title}`}

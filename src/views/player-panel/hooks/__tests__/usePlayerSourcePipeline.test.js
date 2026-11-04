@@ -375,4 +375,19 @@ describe('usePlayerSourcePipeline', () => {
 		expect(view.props.nativeSourceTokenRef.current.nativeHlsFallbackTimeoutMs).toBe(0);
 	});
 
+	it('arms native fallback before publishing the source to startup', () => {
+		const view = createPipeline({nativeHls: true});
+		view.descriptor.nativeHlsStartupTimeoutSeconds = '30';
+		view.props.onPlaybackSourceAttached.mockImplementation((token) => {
+			expect(token.nativeHlsFallbackTimeoutMs).toBe(30000);
+			expect(view.props.nativeHlsFallbackCleanupRef.current).toEqual(expect.any(Function));
+		});
+		const {result} = renderHook(() => usePlayerSourcePipeline(view.props));
+		act(() => { result.current.attachSource(view.descriptor); });
+		expect(view.props.onPlaybackSourceAttached).toHaveBeenCalledTimes(1);
+		expect(view.props.appendPlaybackDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+			stage: 'select', message: expect.stringContaining('30 seconds')
+		}));
+	});
+
 });

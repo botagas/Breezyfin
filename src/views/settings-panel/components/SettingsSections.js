@@ -363,48 +363,48 @@ const SettingsSections = ({
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Transcoding</BodyText>
 					<SettingsHelpRow settingKey="maxBitrate" help={help}>
-<Item
-						className={css.settingItem}
-						label="Maximum Bitrate"
-						slotAfter={getBitrateLabel(settings.maxBitrate)}
-						onClick={openBitratePopup}
-					/>
+						<Item
+							className={css.settingItem}
+							label="Maximum Bitrate"
+							slotAfter={getBitrateLabel(settings.maxBitrate)}
+							onClick={openBitratePopup}
+						/>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="enableTranscoding" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.enableTranscoding}
-						selected={settings.enableTranscoding}
-					>
-						Enable Transcoding
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.enableTranscoding}
+							selected={settings.enableTranscoding}
+						>
+							Enable Transcoding
+						</SwitchItem>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="forceTranscoding" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.forceTranscoding}
-						selected={settings.forceTranscoding}
-					>
-						Force Transcoding (always)
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.forceTranscoding}
+							selected={settings.forceTranscoding}
+						>
+							Force Transcoding (always)
+						</SwitchItem>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="enableFmp4HlsContainerPreference" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.enableFmp4HlsContainerPreference}
-						selected={settings.enableFmp4HlsContainerPreference === true}
-					>
-						Enable fMP4-HLS container preference
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.enableFmp4HlsContainerPreference}
+							selected={settings.enableFmp4HlsContainerPreference === true}
+						>
+							Enable fMP4-HLS container preference
+						</SwitchItem>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="forceFmp4HlsContainerPreference" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.forceFmp4HlsContainerPreference}
-						selected={settings.forceFmp4HlsContainerPreference === true}
-					>
-						Force fMP4-HLS container preference
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.forceFmp4HlsContainerPreference}
+							selected={settings.forceFmp4HlsContainerPreference === true}
+						>
+							Force fMP4-HLS container preference
+						</SwitchItem>
 					</SettingsHelpRow>
 				</section>
 			) : null}
@@ -419,59 +419,59 @@ const SettingsSections = ({
 						onClick={openSubtitleLangPopup}
 					/>
 					<SettingsHelpRow settingKey="smartSubtitleTranscoding" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.smartSubtitleTranscoding}
-						selected={smartSubtitleTranscodingEnabled}
-					>
-						Smart Subtitle Handling
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.smartSubtitleTranscoding}
+							selected={smartSubtitleTranscodingEnabled}
+						>
+							Smart Subtitle Handling
+						</SwitchItem>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="assSubtitleRenderer" help={help}>
-<Item
-						className={css.settingItem}
-						label="ASS/SSA Subtitle Renderer"
-						disabled={!assSubtitleRendererControl.enabled}
-						slotAfter={assSubtitleRendererControl.label}
-						onClick={assSubtitleRendererControl.enabled ? openAssSubtitleRendererPopup : null}
-					/>
+						<Item
+							className={css.settingItem}
+							label="ASS/SSA Subtitle Renderer"
+							disabled={!assSubtitleRendererControl.enabled}
+							slotAfter={assSubtitleRendererControl.label}
+							onClick={assSubtitleRendererControl.enabled ? openAssSubtitleRendererPopup : null}
+						/>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="bitmapSubtitleRenderer" help={help}>
-<Item
-						className={css.settingItem}
-						label="Bitmap Subtitle Renderer"
-						disabled={!bitmapSubtitleRendererControl.enabled}
-						slotAfter={bitmapSubtitleRendererControl.label}
-						onClick={bitmapSubtitleRendererControl.enabled ? openBitmapSubtitleRendererPopup : null}
-					/>
+						<Item
+							className={css.settingItem}
+							label="Bitmap Subtitle Renderer"
+							disabled={!bitmapSubtitleRendererControl.enabled}
+							slotAfter={bitmapSubtitleRendererControl.label}
+							onClick={bitmapSubtitleRendererControl.enabled ? openBitmapSubtitleRendererPopup : null}
+						/>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="enableSubtitleBurnIn" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.enableSubtitleBurnIn}
-						disabled={smartSubtitleTranscodingEnabled}
-						selected={settings.enableSubtitleBurnIn !== false}
-					>
-						Manual Subtitle Burn-in
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.enableSubtitleBurnIn}
+							disabled={smartSubtitleTranscodingEnabled}
+							selected={settings.enableSubtitleBurnIn !== false}
+						>
+							Manual Subtitle Burn-in
+						</SwitchItem>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="forceTranscodingWithSubtitles" help={help}>
-<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.forceTranscodingWithSubtitles}
-						selected={settings.forceTranscodingWithSubtitles}
-					>
-						Force Subtitle Burn-in on HDR/DV
-					</SwitchItem>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.forceTranscodingWithSubtitles}
+							selected={settings.forceTranscodingWithSubtitles}
+						>
+							Force Subtitle Burn-in on HDR/DV
+						</SwitchItem>
 					</SettingsHelpRow>
 					<SettingsHelpRow settingKey="subtitleBurnInTextCodecs" help={help}>
-<Item
-						className={css.settingItem}
-						label="Subtitle Burn-in Formats"
-						disabled={!subtitleBurnInFormatsControl.enabled}
-						slotAfter={subtitleBurnInFormatsControl.label}
-						onClick={subtitleBurnInFormatsControl.enabled ? openSubtitleBurnInTextCodecsPopup : null}
-					/>
+						<Item
+							className={css.settingItem}
+							label="Subtitle Burn-in Formats"
+							disabled={!subtitleBurnInFormatsControl.enabled}
+							slotAfter={subtitleBurnInFormatsControl.label}
+							onClick={subtitleBurnInFormatsControl.enabled ? openSubtitleBurnInTextCodecsPopup : null}
+						/>
 					</SettingsHelpRow>
 				</section>
 			) : null}
