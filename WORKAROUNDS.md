@@ -327,3 +327,12 @@ correct classification. Keep application security findings blocking.
 **Validation:** Run the package-graph tests, `npm ci`, `npm run audit:runtime-deps`,
 `npm audit --omit=dev --audit-level=high`, lint, workspace tests and release builds.
 Review remaining unscoped build-tool advisories separately using `QUALITY.md`.
+
+### WA-008 timing configuration
+
+The native-HLS fallback window is snapshotted during playback preparation. Settings
+provides 5, 10, 15, 20, and 30 seconds, with a ten-second default. Only sources already
+eligible for HLS.js fallback receive this window. The pipeline arms fallback before
+notifying the startup coordinator. The coordinator uses the larger of twelve seconds
+and the selected window for that source's post-play watchdog. HLS.js bootstrap and
+subtitle deadlines remain independent. Explicit native errors do not wait for the timer.

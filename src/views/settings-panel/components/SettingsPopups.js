@@ -1,4 +1,5 @@
 import {useRef} from 'react';
+import {NATIVE_HLS_STARTUP_TIMEOUT_OPTIONS} from '../../../utils/playbackStartupSettings';
 import SettingsOptionPickerPopup from './SettingsOptionPickerPopup';
 import Popup from '@enact/sandstone/Popup';
 import BodyText from '@enact/sandstone/BodyText';
@@ -15,6 +16,9 @@ import css from '../../SettingsPanel.module.less';
 import popupStyles from '../../../styles/popupStyles.module.less';
 
 const SettingsPopups = ({
+	nativeHlsStartupTimeoutPopupOpen,
+	closeNativeHlsStartupTimeoutPopup,
+	handleNativeHlsStartupTimeoutSelect,
 	popupShellCss,
 	bitratePopupOpen,
 	closeBitratePopup,
@@ -252,6 +256,14 @@ const SettingsPopups = ({
 
 	return (
 		<>
+			<SettingsOptionPickerPopup
+				open={nativeHlsStartupTimeoutPopupOpen}
+				onClose={closeNativeHlsStartupTimeoutPopup}
+				title="Native HLS Startup Timeout"
+				options={NATIVE_HLS_STARTUP_TIMEOUT_OPTIONS}
+				value={settings.nativeHlsStartupTimeoutSeconds}
+				onSelect={handleNativeHlsStartupTimeoutSelect}
+			/>
 			<SettingsOptionPickerPopup
 				open={bitratePopupOpen}
 				onClose={closeBitratePopup}

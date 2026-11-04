@@ -803,4 +803,28 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(reportVideoReady).toHaveBeenCalledTimes(1);
 		expect(view.video.play).not.toHaveBeenCalled();
 	});
+
+	it.each([5, 10, 15, 20, 30])('honors the %s-second eligible native HLS budget with pending play', async (seconds) => {
+		jest.useFakeTimers();
+		const view = createCoordinatorProps();
+		view.video.play.mockReturnValue(new Promise(() => {}));
+		view.sourceToken = createNativePlaybackSourceToken({
+			runtimeContext: view.props.playbackRuntimeContextRef.current,
+			video: view.video,
+			sourceUrl: 'video.m3u8',
+			engine: 'native-hls',
+			nativeHlsFallbackTimeoutMs: seconds * 1000
+		});
+		view.props.nativeSourceTokenRef.current = view.sourceToken;
+		const {result} = renderHook(() => usePlayerStartupCoordinator(view.props));
+		act(() => { result.current.registerPlaybackSource(view.sourceToken); });
+		await act(async () => { await Promise.resolve(); });
+		expect(view.video.play).toHaveBeenCalledTimes(1);
+		await act(async () => { jest.advanceTimersByTime(Math.max(12000, seconds * 1000) - 1); });
+		expect(view.props.attemptTranscodeFallback).not.toHaveBeenCalled();
+		expect(view.props.showPlaybackError).not.toHaveBeenCalled();
+		await act(async () => { jest.advanceTimersByTime(1); });
+		expect(view.props.attemptTranscodeFallback).toHaveBeenCalledTimes(1);
+	});
+
 });

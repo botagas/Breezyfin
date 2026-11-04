@@ -1,3 +1,4 @@
+import {normalizeNativeHlsStartupTimeoutSeconds} from '../../../utils/playbackStartupSettings';
 import {useCallback, useMemo} from 'react';
 
 import {writeBreezyfinSettings} from '../../../utils/settingsStorage';
@@ -35,6 +36,7 @@ export const useSettingsOptionHandlers = ({
 	setSettings,
 	handleSettingChange,
 	openDisclosure,
+	closeNativeHlsStartupTimeoutPopup,
 	closeBitratePopup,
 	closeCapabilityProbeRefreshPopup,
 	closeAudioLangPopup,
@@ -79,6 +81,11 @@ export const useSettingsOptionHandlers = ({
 		handleSettingChange('screensaverTimeoutMinutes', value);
 		closeScreensaverTimeoutPopup();
 	}, [closeScreensaverTimeoutPopup, handleSettingChange]);
+
+	const handleNativeHlsStartupTimeoutSelect = useCallback((event) => {
+		handleSettingChange('nativeHlsStartupTimeoutSeconds', normalizeNativeHlsStartupTimeoutSeconds(event.currentTarget.dataset.value));
+		closeNativeHlsStartupTimeoutPopup();
+	}, [closeNativeHlsStartupTimeoutPopup, handleSettingChange]);
 
 	const handleBitrateSelect = useCallback((event) => {
 		const bitrate = event.currentTarget.dataset.bitrate;
@@ -421,6 +428,7 @@ export const useSettingsOptionHandlers = ({
 	);
 
 	return {
+		handleNativeHlsStartupTimeoutSelect,
 		openPlayNextPromptModePopup,
 		handleNavbarThemeSelect,
 		handleScreensaverTimeoutSelect,

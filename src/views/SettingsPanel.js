@@ -94,6 +94,9 @@ const SettingsPanel = ({
 		disclosures,
 		openDisclosure,
 		closeDisclosure,
+		nativeHlsStartupTimeoutPopupOpen,
+		openNativeHlsStartupTimeoutPopup,
+		closeNativeHlsStartupTimeoutPopup,
 		bitratePopupOpen,
 		capabilityProbeRefreshPopupOpen,
 		audioLangPopupOpen,
@@ -270,6 +273,7 @@ const SettingsPanel = ({
 		handleSettingChange,
 		openDisclosure,
 		closeBitratePopup,
+		closeNativeHlsStartupTimeoutPopup,
 		closeCapabilityProbeRefreshPopup,
 		closeAudioLangPopup,
 		closeSubtitleLangPopup,
@@ -407,6 +411,7 @@ const SettingsPanel = ({
 				>
 					<SettingsSections
 						help={settingsHelp}
+						openNativeHlsStartupTimeoutPopup={openNativeHlsStartupTimeoutPopup}
 						activeTabKey={activeTabKey}
 						onActiveTabChange={setActiveTabKey}
 						loading={loading}
@@ -493,6 +498,9 @@ const SettingsPanel = ({
 				</Scroller>
 				<SettingsHelpPopup {...settingsHelp} />
 				<SettingsPopups
+					nativeHlsStartupTimeoutPopupOpen={nativeHlsStartupTimeoutPopupOpen}
+					closeNativeHlsStartupTimeoutPopup={closeNativeHlsStartupTimeoutPopup}
+					handleNativeHlsStartupTimeoutSelect={optionHandlers.handleNativeHlsStartupTimeoutSelect}
 					popupShellCss={popupShellCss}
 					bitratePopupOpen={bitratePopupOpen}
 					closeBitratePopup={closeBitratePopup}

@@ -1,3 +1,4 @@
+import {normalizeNativeHlsStartupTimeoutSeconds} from '../../../utils/playbackStartupSettings';
 import {normalizeDynamicRangeCap} from '../../../utils/playbackDynamicRange';
 import {toInteger} from '../../../utils/numberParsing';
 import {normalizeAssSubtitleRenderer} from '../../../utils/assSubtitleRenderers';
@@ -146,6 +147,7 @@ export const buildPlayerPlaybackSettingsSnapshot = ({
 		strictTranscodingMode: settings.forceTranscoding === true,
 		enableTranscoding: settings.enableTranscoding !== false,
 		maxBitrate: settings.maxBitrate,
+		nativeHlsStartupTimeoutSeconds: normalizeNativeHlsStartupTimeoutSeconds(settings.nativeHlsStartupTimeoutSeconds),
 		enableDiagnostics: settings.enableDiagnostics === true,
 		autoPlayNext: settings.autoPlayNext !== false,
 		relaxedPlaybackProfile: settings.relaxedPlaybackProfile === true,

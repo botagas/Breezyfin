@@ -47,6 +47,7 @@ export const createNativePlaybackSourceToken = ({
 	engine = 'native',
 	sourceGeneration = runtimeContext?.generation,
 	serverBurnIn = false,
+	nativeHlsFallbackTimeoutMs = 0,
 	attachedAtEpochMs = Date.now(),
 	attachedAtEventTime = (
 		typeof performance !== 'undefined' &&
@@ -63,6 +64,7 @@ export const createNativePlaybackSourceToken = ({
 	sourceUrl: String(sourceUrl || ''),
 	engine,
 	serverBurnIn: serverBurnIn === true,
+	nativeHlsFallbackTimeoutMs,
 	attachedAtEpochMs,
 	attachedAtEventTime
 });

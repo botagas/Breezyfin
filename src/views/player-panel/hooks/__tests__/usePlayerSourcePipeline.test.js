@@ -360,4 +360,19 @@ describe('usePlayerSourcePipeline', () => {
 		expect(view.props.nativeSourceTokenRef.current).toBeNull();
 		expect(view.props.onPlaybackSourceInvalidated).toHaveBeenCalled();
 	});
+
+	it.each([5, 10, 15, 20, 30])('uses the snapshotted %s-second native HLS window', (seconds) => {
+		const view = createPipeline({nativeHls: true});
+		view.descriptor.nativeHlsStartupTimeoutSeconds = String(seconds);
+		const {result} = renderHook(() => usePlayerSourcePipeline(view.props));
+		act(() => result.current.attachSource(view.descriptor));
+		expect(view.props.nativeSourceTokenRef.current.nativeHlsFallbackTimeoutMs).toBe(seconds * 1000);
+		view.descriptor.nativeHlsStartupTimeoutSeconds = '5';
+		act(() => jest.advanceTimersByTime(seconds * 1000 - 1));
+		expect(Hls).not.toHaveBeenCalled();
+		act(() => jest.advanceTimersByTime(1));
+		expect(Hls).toHaveBeenCalledTimes(1);
+		expect(view.props.nativeSourceTokenRef.current.nativeHlsFallbackTimeoutMs).toBe(0);
+	});
+
 });

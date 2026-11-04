@@ -22,6 +22,7 @@ const SETTINGS_PANEL_TABS = SETTINGS_TABS.map((tab) => ({id: tab.key, label: tab
 
 const SettingsSections = ({
 	help,
+	openNativeHlsStartupTimeoutPopup,
 	loading,
 	serverInfo,
 	serverUrl,
@@ -319,6 +320,9 @@ const SettingsSections = ({
 			{shouldRenderSection('playback') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Playback</BodyText>
+					<SettingsHelpRow settingKey="nativeHlsStartupTimeoutSeconds" help={help}>
+						<Item className={css.settingItem} label="Native HLS Startup Timeout" slotAfter={`${settings.nativeHlsStartupTimeoutSeconds} seconds`} onClick={openNativeHlsStartupTimeoutPopup} />
+					</SettingsHelpRow>
 					<Item data-settings-row
 						className={css.settingItem}
 						label="Preferred Audio Language"

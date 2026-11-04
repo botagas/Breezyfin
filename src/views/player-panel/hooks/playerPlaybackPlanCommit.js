@@ -166,6 +166,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 		isHdrLikeStream: playbackPlan.source.isHdrLikeStream,
 		playMethod: resolvedPlayMethod,
 		serverBurnIn: playbackPlan.source.serverBurnIn,
+		nativeHlsStartupTimeoutSeconds: playbackSettingsSnapshot.nativeHlsStartupTimeoutSeconds,
 		runtimeContext: playbackRuntimeContext,
 		onEngineSelected: (engine) => {
 			if (isStale()) return;

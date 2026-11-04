@@ -10,8 +10,8 @@ import {
 import {selectHlsEnginePreference} from '../utils/playerVideoLoaderHelpers';
 import {PLAYER_HLS_ENGINE_STARTUP_TIMEOUT_MS} from '../utils/playerStartupState';
 import {createHlsStartupMeasurements} from '../utils/hlsStartupMeasurements';
+import {normalizeNativeHlsStartupTimeoutSeconds} from '../../../utils/playbackStartupSettings';
 
-const NATIVE_HLS_FALLBACK_TIMEOUT_MS = 10000;
 
 const safelyResetVideo = (video) => {
 	if (!video) return;
@@ -197,7 +197,8 @@ export const usePlayerSourcePipeline = ({
 			sourceUrl: descriptor.url,
 			engine,
 			sourceGeneration: ++sourceGenerationRef.current,
-			serverBurnIn: descriptor.serverBurnIn
+			serverBurnIn: descriptor.serverBurnIn,
+			nativeHlsFallbackTimeoutMs: engine === 'native-hls' ? descriptor.nativeHlsFallbackTimeoutMs || 0 : 0
 		});
 		nativeSourceTokenRef.current = sourceToken;
 		activeDescriptorRef.current = descriptor;
@@ -364,8 +365,10 @@ export const usePlayerSourcePipeline = ({
 		}
 
 		const engine = descriptor.isHls ? 'native-hls' : 'native';
-		const sourceToken = createSourceToken(descriptor, engine);
-		callbackRefs.current.onPlaybackSourceAttached?.(sourceToken, {engineReady: true});
+		const nativeHlsFallbackTimeoutMs = descriptor.isHls && allowHlsJsFallback && hlsJsSupported
+			? Number(normalizeNativeHlsStartupTimeoutSeconds(descriptor.nativeHlsStartupTimeoutSeconds)) * 1000
+			: 0;
+		const sourceToken = createSourceToken({...descriptor, nativeHlsFallbackTimeoutMs}, engine);
 		descriptor.onEngineSelected?.(engine);
 		appendPlaybackDiagnostic?.({
 			scope: descriptor.isHls ? 'hls-engine' : 'source-pipeline',
@@ -415,7 +418,7 @@ export const usePlayerSourcePipeline = ({
 					stage: 'fallback',
 					status: 'applied',
 					reason: fallbackReason,
-					message: 'Native HLS fallback started with HLS.js.'
+					message: `Native HLS fallback started with HLS.js (${nativeHlsFallbackTimeoutMs / 1000}-second startup timeout).`
 				});
 				attachHlsJsSource(descriptor, {
 					reason: fallbackReason,
@@ -437,7 +440,7 @@ export const usePlayerSourcePipeline = ({
 				if (isSourceTokenCurrent(sourceToken)) {
 					startHlsJsFallback('native-hls-timeout');
 				}
-			}, NATIVE_HLS_FALLBACK_TIMEOUT_MS);
+			}, nativeHlsFallbackTimeoutMs);
 			nativeHlsFallbackCleanupRef.current = cleanup;
 			video.addEventListener('error', handleError, {once: true});
 			video.addEventListener('canplay', handleStartupEvidence, {once: true});
@@ -445,6 +448,7 @@ export const usePlayerSourcePipeline = ({
 			video.addEventListener('timeupdate', handleStartupEvidence);
 		}
 
+		callbackRefs.current.onPlaybackSourceAttached?.(sourceToken, {engineReady: true});
 		video.load();
 		videoResetRef.current = false;
 		return sourceToken;

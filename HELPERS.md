@@ -1281,3 +1281,10 @@ The existing animation-frame measurement uses that stage for first-cue containme
 - Purpose: retain technical help content through Popup hide and restore the originating
   sibling help action only while Settings remains active.
 - The hook uses the Settings disclosure map so panel Back closes help before navigation.
+
+### Playback startup timing
+- File: `src/utils/playbackStartupSettings.js`
+- `normalizeNativeHlsStartupTimeoutSeconds` accepts only the five supported timeout
+  choices and returns the persisted string value. The default is ten seconds.
+- `getPlaybackStartTimeoutMs` in `src/views/player-panel/utils/playerStartupState.js`
+  extends the post-play watchdog only for a fallback-eligible native-HLS source token.

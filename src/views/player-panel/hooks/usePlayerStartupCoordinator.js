@@ -2,7 +2,7 @@ import {useCallback, useEffect, useReducer, useRef, useState} from 'react';
 
 import {getPlaybackErrorMessage, isFatalPlaybackError} from '../../../utils/errorMessages';
 import {
-	PLAYER_PLAYBACK_START_TIMEOUT_MS,
+	getPlaybackStartTimeoutMs,
 	PLAYER_SUBTITLE_STARTUP_TIMEOUT_MS,
 	getPlayerStartupState,
 	isInterruptedPlaybackStartError
@@ -505,7 +505,7 @@ export const usePlayerStartupCoordinator = ({
 					{detachMedia: true}
 				);
 			});
-		}, PLAYER_PLAYBACK_START_TIMEOUT_MS);
+		}, getPlaybackStartTimeoutMs(sourceToken));
 
 		try {
 			await video.play();
