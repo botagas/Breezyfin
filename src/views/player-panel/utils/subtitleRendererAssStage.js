@@ -194,6 +194,8 @@ export const getAssCueContainment = ({
 	stageRect,
 	preserveOverflow = false,
 	sourceAuthored = false,
+	anchorX = 0.5,
+	anchorY = 0.5,
 	safeInlineRatio = ASS_CUE_SAFE_INLINE_RATIO,
 	safeBlockRatio = ASS_CUE_SAFE_BLOCK_RATIO
 } = {}) => {
@@ -235,8 +237,8 @@ export const getAssCueContainment = ({
 	);
 	const scaledWidth = cueBounds.width * scale;
 	const scaledHeight = cueBounds.height * scale;
-	const scaledLeft = cueBounds.left + ((cueBounds.width - scaledWidth) / 2);
-	const scaledTop = cueBounds.top + ((cueBounds.height - scaledHeight) / 2);
+	const scaledLeft = cueBounds.left + ((cueBounds.width - scaledWidth) * anchorX);
+	const scaledTop = cueBounds.top + ((cueBounds.height - scaledHeight) * anchorY);
 	const scaledRight = scaledLeft + scaledWidth;
 	const scaledBottom = scaledTop + scaledHeight;
 	let offsetX = 0;
