@@ -23,6 +23,8 @@ While controls are visible, Lightweight may shift unpositioned top or bottom dia
 clear of the corresponding measured control bar without changing its authored margins.
 This temporary offset does not
 move positioned signs, drawings, or lyric effects and is not a theme animation.
+Matching foreground and animated-color ASS text layers remain fixed together. Inline
+fill, outline, and shadow layers must share the dialogue cue's geometry transform.
 Managed fitting uses a geometry transform, not a decorative animation. Performance modes
 must not disable that transform.
 

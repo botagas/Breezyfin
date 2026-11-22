@@ -142,6 +142,7 @@ export const isSourceAuthoredAssCue = (cue = {}) => Boolean(
 
 export const isSubtitleDialogueCue = (cue = {}) => (
 	['top', 'bottom'].includes(cue.placement || 'bottom') &&
+	!cue.controlsProtected &&
 	!isSourceAuthoredAssCue(cue) &&
 	!cue.transforms?.length &&
 	!(cue.runLines || []).some(line => line.some(run => run.karaoke || run.style?.transform))

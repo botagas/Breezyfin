@@ -318,6 +318,12 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   Do not change authored margins or saved offsets.
   Restore the authored transform when controls hide. External renderers retain their
   existing whole-layer controls handling; the per-cue policy applies to Lightweight.
+- Normalization marks synchronized multi-layer ASS text composites with
+  `controlsProtected`. If matching text, timing, margin geometry, and distinct layers
+  establish a composite with a protected component, all matching components must remain
+  fixed when controls appear. Do not classify the plain foreground independently from
+  its animated coloring. Compute the protection once per source, not on playback ticks.
+  Do not associate unrelated text, different timing, or positioned drawings by proximity.
 - Apply the bounded measured containment pass only to managed unpositioned cues.
   Authored ASS margins, positions, and intentional overflow must not enter that pass.
 - Clip all subtitle output to the visible video stage.

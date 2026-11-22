@@ -1,5 +1,6 @@
 import {buildSubtitleMarkupRuns, escapeSubtitleHtml, sanitizeSubtitleHtml} from './subtitleRendererMarkup';
 import {normalizeAssPlayRes} from './subtitleRendererAssDimensions';
+import {protectSubtitleCompositeCues} from './subtitleRendererControls';
 export {sanitizeSubtitleHtml} from './subtitleRendererMarkup';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {
@@ -41,7 +42,7 @@ const normalizeCuePosition = (value) => {
 
 export const normalizeSubtitleEvents = (events = []) => {
 	if (!Array.isArray(events)) return [];
-	return events
+	return protectSubtitleCompositeCues(events
 		.map((event) => {
 			const rawAss = ['ass', 'ssa'].includes(String(event?.Format || '').toLowerCase());
 			const authored = rawAss || Boolean(event?.AssStyle) || [
@@ -138,7 +139,7 @@ export const normalizeSubtitleEvents = (events = []) => {
 			(left.layer ?? 0) - (right.layer ?? 0) ||
 			(left.sourceOrder ?? 0) - (right.sourceOrder ?? 0) ||
 			left.endTicks - right.endTicks
-		));
+		)));
 };
 
 const parseTimestampToTicks = (value) => {

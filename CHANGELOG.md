@@ -21,6 +21,9 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Kept matching multi-layer ASS lyric foregrounds fixed with their animated coloring
+  when Player controls appear, without disabling controls avoidance for ordinary styled dialogue.
+
 - Temporarily shifted unpositioned top and bottom Lightweight ASS dialogue clear of visible
   playback controls, preserving authored margins, stacked spacing, saved offsets, and fixed signs
   or lyric effects. Dialogue returns to its original position when controls hide.

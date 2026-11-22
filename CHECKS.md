@@ -99,6 +99,11 @@ Run these before packaging a release candidate:
   letterboxed video, both themes, and performance modes. Positioned signs, clipped text,
   drawings, transformed runs, and timed lyrics must not move. Verify rapid toggles,
   source replacement, and leaving Player cancel pending measurements.
+- Toggle controls during multi-layer lyric text with an animated colored glow and a
+  plain foreground. Verify the foreground does not move away from the coloring. Use the
+  S01E12 local reference at `00:47` for top and bottom lyrics. Repeat after seeking and
+  track replacement, with both themes and performance modes. Ordinary dialogue with
+  inline colors, outlines, and shadows must still move as a complete cue.
 - Render SRT/VTT and structured events with nested italics, colors, escaped formatting,
   line breaks, and ASS alignment overrides. Verify tags do not appear as caption text.
   Raw ASS must retain literal HTML-looking text. Check scripts and event attributes cannot run.

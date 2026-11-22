@@ -7,6 +7,9 @@ Player subtitle presentation separates authored ASS stage layout from managed ca
 The overlay remains presentational; parsing, markup normalization, and coordinate
 derivation remain in Player-local utilities. Authored cues retain the styled-layer
 offset opt-in and do not inherit ordinary caption safe-area insets.
+Normalization protects matching multi-layer ASS lyric text composites from controls
+avoidance as a unit. Ordinary inline colors, outlines, and shadows remain descendants
+of the moved dialogue cue.
 
 ## Structure
 

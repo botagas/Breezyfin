@@ -16,6 +16,10 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
   The hook may temporarily shift unpositioned top or bottom dialogue clear of the
   corresponding measured controls bar. It preserves protected geometry, collision-stack
   spacing, and saved offsets.
+- `src/views/player-panel/utils/subtitleRendererControls.js` marks matching multi-layer
+  ASS text composites during normalization. Matching text, timing, and margin geometry
+  across distinct layers remain fixed together if any component is protected from
+  controls avoidance. Ordinary inline colors and outlines do not disable dialogue movement.
 - `src/views/player-panel/utils/subtitleRendererMarkup.js` owns the safe caption-markup
   sanitizer and structured inline runs. Raw ASS/SSA does not interpret HTML-like text.
 - `src/views/player-panel/utils/subtitleRendererAssDimensions.js` resolves PlayRes as a

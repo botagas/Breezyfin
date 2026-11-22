@@ -1,6 +1,7 @@
 import {act, render, screen} from '@testing-library/react';
 import PlayerSubtitleOverlay from '../PlayerSubtitleOverlay';
 import {getSubtitleControlsOffset, isSubtitleDialogueCue} from '../../utils/subtitleRendererAssStage';
+import {protectSubtitleCompositeCues} from '../../utils/subtitleRendererControls';
 
 const metrics = {clientWidth: 1920, clientHeight: 1080, videoWidth: 1920, videoHeight: 1080};
 const rect = (top, bottom) => ({left: 0, right: 1920, width: 1920, top, bottom, height: bottom - top});
@@ -78,6 +79,36 @@ describe('dialogue controls avoidance', () => {
 		topDialogue = true;
 		render(renderOverlay({controlsVisible: true, cues: [{...dialogue, placement: 'top', absolutePosition: {xPercent: 50, yPercent: 5}}]}));
 		expect(frames.size).toBe(0);
+	});
+	it.each(['top', 'bottom'])('keeps a composite %s lyric foreground and animated coloring together', (placement) => {
+		const cues = protectSubtitleCompositeCues([
+			{...dialogue, placement, layer: 0, startTicks: 10, endTicks: 100, transforms: [{kind: 'transform'}]},
+			{...dialogue, placement, layer: 1, startTicks: 10, endTicks: 100}
+		]);
+		const view = render(renderOverlay({controlsVisible: true, cues})); flush();
+		expect(frames.size).toBe(0);
+		for (const text of screen.getAllByText('Dialogue')) {
+			expect(text.closest('.subtitleText').style.transform).toBe('');
+		}
+		view.rerender(renderOverlay({controlsVisible: false, cues}));
+		view.rerender(renderOverlay({controlsVisible: true, cues})); flush();
+		for (const text of screen.getAllByText('Dialogue')) {
+			expect(text.closest('.subtitleText').style.transform).toBe('');
+		}
+	});
+	it('moves ordinary colored text and its outline/shadow descendants as one cue', () => {
+		const cue = {...dialogue, runLines: [[{text: 'Colored dialogue', style: {
+			color: 'gold', '--bf-player-subtitle-current-outline-size': '2px',
+			'--bf-player-subtitle-current-shadow-distance': '3px'
+		}}]]};
+		const view = render(renderOverlay({controlsVisible: true, cues: [cue]})); flush();
+		const runs = screen.getAllByText('Colored dialogue');
+		expect(runs).toHaveLength(2);
+		const box = runs[0].closest('.subtitleText');
+		expect(runs[1].closest('.subtitleText')).toBe(box);
+		expect(box.style.transform).toBe('translateY(-226.600px)');
+		view.rerender(renderOverlay({controlsVisible: false, cues: [cue]}));
+		expect(box.style.transform).toBe('');
 	});
 	it('uses the offset top stack bounds without accumulating a downward shift', () => {
 		topDialogue = true;
