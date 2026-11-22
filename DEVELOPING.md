@@ -312,6 +312,15 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - Apply the bounded measured containment pass only to managed unpositioned cues.
   Authored ASS margins, positions, and intentional overflow must not enter that pass.
 - Clip all subtitle output to the visible video stage.
+- `src/views/player-panel/utils/subtitleRendererAssSyntax.js` scans override blocks and
+  balanced transform parameters once during normalization. Text, runs, drawings, and
+  animation compilation must use the same block boundaries and top-level static tags.
+  Raw ASS comments are hidden. Non-ASS captions retain braces unless a recognized
+  override tag establishes an ASS block.
+- Cue `transforms` is an internal ordered program of static assignments and timed,
+  property-scoped updates. Evaluate the program from its initial state at each media
+  timestamp. Do not reparse ASS, accumulate state across seeks, or let later animations
+  reset unrelated properties. RGB and alpha updates retain independent channel ownership.
 
 ### Renderer options and diagnostics
 

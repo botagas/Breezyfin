@@ -96,6 +96,11 @@ Run these before packaging a release candidate:
 - Render SRT/VTT and structured events with nested italics, colors, escaped formatting,
   line breaks, and ASS alignment overrides. Verify tags do not appear as caption text.
   Raw ASS must retain literal HTML-looking text. Check scripts and event attributes cannot run.
+- Compare comment-prefixed ASS drawings and consecutive transforms with libass at fixed
+  timestamps. Include independent properties, overlapping same-property animations,
+  nested parameter parentheses, animation boundaries, and repeated seeks. Verify override
+  comments and drawing coordinates do not become visible captions. Retain literal braces
+  in non-ASS captions. Measure dense-frame rendering on TV before claiming performance parity.
 
 - After initial native-audio fallback has been used, select Retry for the same item. Verify
   the fallback is available once again and remains limited across automatic replacement

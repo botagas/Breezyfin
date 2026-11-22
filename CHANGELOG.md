@@ -21,6 +21,10 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Recognized comment-prefixed ASS override blocks and kept consecutive transforms
+  separate. Preserved static versus animated properties and source-ordered interpolation
+  without rendering override comments or drawing coordinates as caption text.
+
 - Kept authored ASS margins relative to the visible video stage instead of adding theme
   caption insets. Preserved source typography, alignment, and styled-layer offset behavior.
 - Preserved supported caption markup across ASS alignment and style overrides, scaled

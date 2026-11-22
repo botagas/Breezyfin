@@ -6,6 +6,10 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
 
 ### Lightweight Subtitle Layout
 
+- `src/views/player-panel/utils/subtitleRendererAssSyntax.js` supplies shared override
+  boundaries, recognized tags, balanced transform parameters, and top-level argument
+  splitting. Its output is consumed during normalization, not on playback ticks.
+
 - `src/views/player-panel/hooks/useSubtitleCueFit.js` owns managed-caption bounds
   measurement, font-ready and resize refresh, anchor-preserving visual scaling, and
   cancellation on cue replacement or unmount. Authored ASS cues bypass managed fitting.
