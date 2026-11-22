@@ -104,9 +104,10 @@ describe('managed subtitle visual fitting', () => {
 	it('updates diagnostic attributes when diagnostics is toggled without a cue change', () => {
 		const view = render(<PlayerSubtitleOverlay cues={[cue]} videoElement={metrics} diagnosticsEnabled />);
 		flush();
-		expect(screen.getByText('Large caption').closest('[data-ass-fit-scale]')).toBeTruthy();
+		const box = screen.getByText('Large caption').closest('.subtitleText');
+		expect(box.hasAttribute('data-ass-fit-scale')).toBe(true);
 		view.rerender(<PlayerSubtitleOverlay cues={[cue]} videoElement={metrics} diagnosticsEnabled={false} />);
 		flush();
-		expect(screen.getByText('Large caption').closest('[data-ass-fit-scale]')).toBeNull();
+		expect(box.hasAttribute('data-ass-fit-scale')).toBe(false);
 	});
 });

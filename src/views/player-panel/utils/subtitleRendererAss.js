@@ -13,11 +13,9 @@ import {
 } from './subtitleRendererAssColors';
 import {buildAssClipFromBlock} from './subtitleRendererAssClip';
 import {
-	DEFAULT_ASS_PLAY_RES_X,
 	DEFAULT_ASS_PLAY_RES_Y,
 	buildAssScaledValue,
-	normalizeAssPlayRes,
-	normalizeAssPlayResValue
+	normalizeAssPlayRes
 } from './subtitleRendererAssDimensions';
 import {
 	buildAssDrawingFromRaw,
@@ -174,8 +172,7 @@ export const buildAssSourceMargins = ({marginL, marginR, marginV, playResX, play
 	const right = normalizeAssMarginValue(marginR);
 	const vertical = normalizeAssMarginValue(marginV);
 	if (!left && !right && !vertical) return null;
-	const resolvedPlayResX = normalizeAssPlayResValue(playResX, DEFAULT_ASS_PLAY_RES_X);
-	const resolvedPlayResY = normalizeAssPlayResValue(playResY, DEFAULT_ASS_PLAY_RES_Y);
+	const {playResX: resolvedPlayResX, playResY: resolvedPlayResY} = normalizeAssPlayRes(playResX, playResY);
 	return {
 		left: left || 0,
 		right: right || 0,
@@ -538,11 +535,12 @@ const buildAssRunLines = (raw, playResY, sourceStyle, sourceStyles = null) => {
 
 export const parseSubtitleCueText = (
 	value,
-	playResX = DEFAULT_ASS_PLAY_RES_X,
-	playResY = DEFAULT_ASS_PLAY_RES_Y,
+	sourcePlayResX,
+	sourcePlayResY,
 	sourceStyle = null,
 	sourceStyles = null
 ) => {
+	const {playResX, playResY} = normalizeAssPlayRes(sourcePlayResX, sourcePlayResY);
 	const raw = String(value || '');
 	let assAlignment = null;
 	let absolutePosition = null;

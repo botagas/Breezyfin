@@ -1,4 +1,5 @@
-import {normalizeSubtitleEvents, normalizeSubtitleText} from '../subtitleRenderer';
+import {normalizeSubtitleEvents, normalizeSubtitleText, parseSubtitleCueText} from '../subtitleRenderer';
+import {buildAssSourceMargins} from '../subtitleRendererAss';
 import {normalizeAssPlayRes} from '../subtitleRendererAssDimensions';
 import {getSubtitleCueTextStyle} from '../subtitleOverlaySettings';
 import {getAssCueContainmentPolicy} from '../subtitleRendererAssStage';
@@ -59,5 +60,13 @@ describe('subtitle layout ownership', () => {
 		expect(cue.absolutePosition.xPercent).toBe(50);
 		expect(cue.absolutePosition.yPercent).toBe(50);
 		expect(getSubtitleCueTextStyle({}, cue, {width: 960, height: 720}).fontSize).toBe('40.000px');
+	});
+	it('uses paired resolution inference for direct parser and margin helper calls', () => {
+		const parsed = parseSubtitleCueText('{\\pos(240,180)}Positioned', undefined, 360);
+		expect(parsed.absolutePosition.xPercent).toBe(50);
+		expect(parsed.absolutePosition.yPercent).toBe(50);
+		const margins = buildAssSourceMargins({marginL: 120, playResY: 360});
+		expect(margins.playResX).toBe(480);
+		expect(margins.leftPercent).toBe(25);
 	});
 });
