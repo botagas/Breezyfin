@@ -369,7 +369,7 @@ const renderRegionCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diag
 	const align = SUBTITLE_ALIGN_KEYS.includes(cue.horizontalAlign) ? cue.horizontalAlign : 'center';
 	const region = SUBTITLE_REGION_KEYS.includes(cue.placement) ? cue.placement : 'bottom';
 	return (
-		<div className={css.subtitleRegion} data-region={region} key={`${cueKey}-region`}>
+		<div className={css.subtitleRegion} data-region={region} data-layout={cue.layoutMode} key={`${cueKey}-region`}>
 			<div className={css.subtitleAlignGroup} data-align={align}>
 				{renderCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled)}
 			</div>
@@ -392,7 +392,7 @@ const renderClippedCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, dia
 	);
 };
 
-const renderSubtitleCues = (cues, textStyle, stageGeometry, stageRef, diagnosticsEnabled) => {
+const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagnosticsEnabled) => {
 	const clippedCues = cues.filter(isClippedSubtitleCue);
 	const absoluteCues = cues.filter((cue) => isAbsoluteSubtitleCue(cue) && !isClippedSubtitleCue(cue));
 	const cuesByPlacement = groupSubtitleCuesByPlacement(cues);
@@ -416,7 +416,7 @@ const renderSubtitleCues = (cues, textStyle, stageGeometry, stageRef, diagnostic
 			))}
 			{SUBTITLE_REGION_KEYS.map((region) => (
 				SUBTITLE_ALIGN_KEYS.some((align) => cuesByPlacement[region][align].length > 0) ? (
-					<div className={css.subtitleRegion} data-region={region} key={region}>
+					<div className={css.subtitleRegion} data-region={region} data-layout={cues[0]?.layoutMode} key={region}>
 						{SUBTITLE_ALIGN_KEYS.map((align) => (
 							cuesByPlacement[region][align].length > 0 ? (
 								<div className={css.subtitleAlignGroup} data-align={align} key={`${region}-${align}`}>
@@ -447,6 +447,13 @@ const renderSubtitleCues = (cues, textStyle, stageGeometry, stageRef, diagnostic
 		</>
 	);
 };
+
+const renderSubtitleCues = (cues, ...args) => (
+	<>
+		{renderSubtitleCueGroup(cues.filter((cue) => cue.layoutMode !== 'ass'), ...args)}
+		{renderSubtitleCueGroup(cues.filter((cue) => cue.layoutMode === 'ass'), ...args)}
+	</>
+);
 
 const PlayerSubtitleOverlay = ({
 	controlsVisible = false,

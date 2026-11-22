@@ -49,7 +49,7 @@ describe('styled subtitle offset ownership', () => {
 		expect(external.style.getPropertyValue('--bf-player-subtitle-offset-y')).toBe('80px');
 		expect(lightweight.closest('.subtitleOverlay').style.getPropertyValue('--bf-player-subtitle-offset-y')).toBe('80px');
 	});
- it.each(['initial', 'empty', 'plain'])('measures the first styled cue after %s content', (previous) => {
+ it.each(['initial', 'empty', 'plain'])('preserves authored margins after %s content', (previous) => {
   const frames = [];
   const frame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {frames.push(callback); return frames.length;});
   const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
@@ -62,14 +62,15 @@ describe('styled subtitle offset ownership', () => {
    frames.length = 0;
    view.rerender(<PlayerSubtitleOverlay {...props} cues={styled} />);
   }
-  expect(frames.length).toBeGreaterThan(0);
+  expect(frames.length).toBe(0);
   act(() => {
    while (frames.length) frames.shift()();
   });
-  expect(rect).toHaveBeenCalled();
+  expect(rect).not.toHaveBeenCalled();
   const stage = screen.getByText('Styled dialogue').closest('[data-subtitle-stage]');
   expect(stage.dataset.subtitleStage).toBe('styled');
   expect(screen.getByText('Styled dialogue').closest('[data-ass-fit-scale]')).toBeTruthy();
+  expect(screen.getByText('Styled dialogue').closest('[data-ass-fit-reason]').dataset.assFitReason).toBe('authored-margins');
   view.unmount();
   frame.mockRestore(); cancel.mockRestore(); rect.mockRestore();
  });

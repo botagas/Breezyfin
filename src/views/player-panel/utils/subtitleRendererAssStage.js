@@ -1,7 +1,5 @@
 import {
-	DEFAULT_ASS_PLAY_RES_X,
-	DEFAULT_ASS_PLAY_RES_Y,
-	normalizeAssPlayResValue
+	normalizeAssPlayRes
 } from './subtitleRendererAssDimensions';
 
 const normalizePositive = (value, fallback = 0) => {
@@ -79,13 +77,9 @@ const getCueScriptGeometry = (cue = {}) => cue.scriptGeometry || {};
 export const getAssCoordinatePlane = (cue = {}, stageGeometry = {}) => {
 	const scriptGeometry = getCueScriptGeometry(cue);
 	const positionedGeometry = cue.absolutePosition || cue.clip || cue.sourceFontSize || cue.sourceMargins || cue.drawing || {};
-	const playResX = normalizeAssPlayResValue(
+	const {playResX, playResY} = normalizeAssPlayRes(
 		scriptGeometry.playResX ?? positionedGeometry.playResX,
-		DEFAULT_ASS_PLAY_RES_X
-	);
-	const playResY = normalizeAssPlayResValue(
-		scriptGeometry.playResY ?? positionedGeometry.playResY,
-		DEFAULT_ASS_PLAY_RES_Y
+		scriptGeometry.playResY ?? positionedGeometry.playResY
 	);
 	const stageWidth = normalizePositive(stageGeometry.width, normalizePositive(stageGeometry.viewportWidth, 1920));
 	const stageHeight = normalizePositive(stageGeometry.height, normalizePositive(stageGeometry.viewportHeight, 1080));
@@ -145,6 +139,9 @@ const isAssPositionOutsidePlane = (position = {}) => {
 
 export const getAssCueContainmentPolicy = (cue = {}) => {
 	const sourceAuthored = isSourceAuthoredAssCue(cue);
+	if (cue.layoutMode === 'ass' && !sourceAuthored) {
+		return {contain: false, sourceAuthored: true, reason: 'authored-margins'};
+	}
 	if (cue.clip) {
 		return {contain: false, sourceAuthored, reason: 'authored-clip'};
 	}

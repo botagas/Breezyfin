@@ -1,3 +1,4 @@
+import {normalizeAssPlayRes} from './subtitleRendererAssDimensions';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {
 	SUBTITLE_ALIGN_CENTER,
@@ -155,10 +156,15 @@ export const normalizeSubtitleEvents = (events = []) => {
 	if (!Array.isArray(events)) return [];
 	return events
 		.map((event) => {
+			const rawAss = ['ass', 'ssa'].includes(String(event?.Format || '').toLowerCase());
+			const authored = rawAss || Boolean(event?.AssStyle) || [
+				'PlayResX', 'PlayResY', 'LayoutResX', 'LayoutResY', 'AssMarginL', 'AssMarginR', 'AssMarginV'
+			].some((key) => Number.isFinite(Number(event?.[key])) && event?.[key] != null);
+			const {playResX, playResY} = normalizeAssPlayRes(event?.PlayResX, event?.PlayResY);
 			const parsedText = parseSubtitleCueText(
 				event?.Text,
-				event?.PlayResX,
-				event?.PlayResY,
+				playResX,
+				playResY,
 				event?.AssStyle,
 				event?.AssStyles
 			);
@@ -167,13 +173,13 @@ export const normalizeSubtitleEvents = (events = []) => {
 			const alignment = event?.Alignment || null;
 			const absolutePosition = parsedText.absolutePosition ? {absolutePosition: parsedText.absolutePosition} : {};
 			const sourceFontSize = parsedText.sourceFontSize ||
-				buildAssSourceFontSize(event?.StyleFontSize, event?.PlayResY);
+				buildAssSourceFontSize(event?.StyleFontSize, playResY);
 			const sourceMargins = buildAssSourceMargins({
 				marginL: event?.AssMarginL,
 				marginR: event?.AssMarginR,
 				marginV: event?.AssMarginV,
-				playResX: event?.PlayResX,
-				playResY: event?.PlayResY
+				playResX,
+				playResY
 			});
 			const wrapStyle = parsedText.wrapStyle ?? normalizeAssWrapStyle(event?.WrapStyle);
 			const layer = normalizeAssNumber(event?.Layer);
@@ -191,7 +197,9 @@ export const normalizeSubtitleEvents = (events = []) => {
 			if (Object.prototype.hasOwnProperty.call(event || {}, 'ScaledBorderAndShadow')) {
 				scriptGeometry.scaledBorderAndShadow = event.ScaledBorderAndShadow !== false;
 			}
+			if (authored) Object.assign(scriptGeometry, {playResX, playResY});
 			return {
+				layoutMode: authored ? 'ass' : 'managed',
 				startTicks: Number(event?.StartPositionTicks),
 				endTicks: Number(event?.EndPositionTicks),
 				lines,

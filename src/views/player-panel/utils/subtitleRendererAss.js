@@ -16,6 +16,7 @@ import {
 	DEFAULT_ASS_PLAY_RES_X,
 	DEFAULT_ASS_PLAY_RES_Y,
 	buildAssScaledValue,
+	normalizeAssPlayRes,
 	normalizeAssPlayResValue
 } from './subtitleRendererAssDimensions';
 import {
@@ -777,8 +778,7 @@ const parseAssMetadata = (text) => {
 		}
 	});
 	return {
-		playResX: normalizeAssPlayResValue(playResX, DEFAULT_ASS_PLAY_RES_X),
-		playResY: normalizeAssPlayResValue(playResY, DEFAULT_ASS_PLAY_RES_Y),
+		...normalizeAssPlayRes(playResX, playResY),
 		layoutResX: normalizeAssNumber(layoutResX),
 		layoutResY: normalizeAssNumber(layoutResY),
 		scaledBorderAndShadow,
