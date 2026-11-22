@@ -51,7 +51,7 @@ const PlayerControlsOverlay = ({
 
 	return (
 		<div className={css.controls} ref={controlsRef}>
-			<div className={css.topBar}>
+			<div className={css.topBar} data-player-top-controls="true">
 				<Button
 					onClick={handleBackButton}
 					size="large"

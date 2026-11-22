@@ -1,6 +1,6 @@
 import {act, render, screen} from '@testing-library/react';
 import PlayerSubtitleOverlay from '../PlayerSubtitleOverlay';
-import {getSubtitleControlsLift, isSubtitleDialogueCue} from '../../utils/subtitleRendererAssStage';
+import {getSubtitleControlsOffset, isSubtitleDialogueCue} from '../../utils/subtitleRendererAssStage';
 
 const metrics = {clientWidth: 1920, clientHeight: 1080, videoWidth: 1920, videoHeight: 1080};
 const rect = (top, bottom) => ({left: 0, right: 1920, width: 1920, top, bottom, height: bottom - top});
@@ -15,21 +15,27 @@ describe('dialogue controls avoidance', () => {
 	let controls;
 	let controlsRef;
 	let bar;
+	let topBar;
+	let topDialogue;
 	let controlsTop;
 	let groupShift;
 	const flush = () => act(() => {
 		const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback());
 	});
 	beforeEach(() => {
-		frames = new Map(); id = 0; controlsTop = 820; groupShift = 0;
+		frames = new Map(); id = 0; controlsTop = 820; groupShift = 0; topDialogue = false;
 		controls = document.createElement('div'); bar = document.createElement('div');
 		bar.dataset.playerBottomControls = 'true'; controls.appendChild(bar); document.body.appendChild(controls);
+		topBar = document.createElement('div'); topBar.dataset.playerTopControls = 'true'; controls.appendChild(topBar);
 		controlsRef = {current: controls};
 		jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {frames.set(++id,callback); return id;});
 		jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(frame => frames.delete(frame));
 		jest.spyOn(window.Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
 			if (this === bar) return rect(controlsTop,1080);
+			if (this === topBar) return rect(0,180);
 			if (this.hasAttribute('data-subtitle-stage')) return rect(0,1080);
+			if (topDialogue && this.hasAttribute('data-subtitle-collision-layer')) return rect(groupShift,170 + groupShift);
+			if (topDialogue) return rect(55 + groupShift,170 + groupShift);
 			if (this.hasAttribute('data-subtitle-collision-layer')) return rect(910 + groupShift,1080 + groupShift);
 			return rect(910 + groupShift,1025 + groupShift);
 		});
@@ -55,10 +61,41 @@ describe('dialogue controls avoidance', () => {
 		expect(screen.getByText('First').closest('.subtitleText').style.transform).toBe('translateY(-226.600px)');
 		expect(screen.getByText('Second').closest('.subtitleText').style.transform).toBe('translateY(-226.600px)');
 	});
+	it('lowers top dialogue as a stack and restores authored placement on hide', () => {
+		topDialogue = true;
+		const cues = [{...dialogue, placement: 'top', lines: ['First']}, {...dialogue, placement: 'top', lines: ['Second']}];
+		const view = render(renderOverlay({controlsVisible: true, cues})); flush();
+		for (const label of ['First', 'Second']) {
+			const box = screen.getByText(label).closest('.subtitleText');
+			expect(box.style.transform).toBe('translateY(146.600px)');
+			expect(box.style.marginTop).toBe('55.000px');
+		}
+		view.rerender(renderOverlay({controlsVisible: false, cues}));
+		expect(screen.getByText('First').closest('.subtitleText').style.transform).toBe('');
+		expect(frames.size).toBe(0);
+	});
+	it('keeps top positioned lyrics fixed while controls are visible', () => {
+		topDialogue = true;
+		render(renderOverlay({controlsVisible: true, cues: [{...dialogue, placement: 'top', absolutePosition: {xPercent: 50, yPercent: 5}}]}));
+		expect(frames.size).toBe(0);
+	});
+	it('uses the offset top stack bounds without accumulating a downward shift', () => {
+		topDialogue = true;
+		const view = render(renderOverlay({controlsVisible: true, cues: [{...dialogue, placement: 'top'}]})); flush();
+		groupShift = -80;
+		view.rerender(renderOverlay({controlsVisible: true, cues: [{...dialogue, placement: 'top'}], settings: {subtitleOverlayOffsetStyled: true, subtitleOverlayOffsetYPx: 80}})); flush();
+		expect(screen.getByText('Dialogue').closest('.subtitleText').style.transform).toBe('translateY(226.600px)');
+		act(() => window.dispatchEvent(new Event('resize'))); flush();
+		expect(screen.getByText('Dialogue').closest('.subtitleText').style.transform).toBe('translateY(226.600px)');
+	});
+	it('caps the top shift at the stage bottom and avoids shifting already clear cues', () => {
+		expect(getSubtitleControlsOffset({placement:'top', cueRect:rect(150,930), stageRect:rect(140,940), controlsRect:rect(0,500)})).toBe(10);
+		expect(getSubtitleControlsOffset({placement:'top', cueRect:rect(240,330), stageRect:rect(140,940), controlsRect:rect(0,180)})).toBe(0);
+	});
 	it.each([
 		{absolutePosition:{xPercent:50,yPercent:90}}, {drawing:{paths:[{d:'M0 0 L10 0 L10 10',fill:'currentColor'}],viewBox:{value:'0 0 10 10',width:10,height:10}}},
 		{move:{}},{origin:{}},{clip:{x1:0,y1:0,x2:10,y2:10}}, {sourceStyle:{transform:'rotate(15deg)'}},
-		{transforms:[{kind:'transform'}]}, {runLines:[[{text:'Lyric',karaoke:{durationMs:100},style:{}}]]}, {placement:'top'}, {placement:'middle'}
+		{transforms:[{kind:'transform'}]}, {runLines:[[{text:'Lyric',karaoke:{durationMs:100},style:{}}]]}, {placement:'middle'}
 	])('does not lift protected geometry: %j', (metadata) => {
 		const cue = {...dialogue,...metadata};
 		expect(isSubtitleDialogueCue(cue)).toBe(false);
@@ -89,10 +126,10 @@ describe('dialogue controls avoidance', () => {
 		expect(screen.getByText('Dialogue').closest('.subtitleText').style.marginBottom).toBe('55.000px');
 	});
 	it('uses no lift when letterboxing already clears the controls', () => {
-		expect(getSubtitleControlsLift({cueRect:rect(650,740),stageRect:rect(140,940),controlsRect:rect(820,1080)})).toBe(0);
+		expect(getSubtitleControlsOffset({cueRect:rect(650,740),stageRect:rect(140,940),controlsRect:rect(820,1080)})).toBe(0);
 	});
 	it('caps lift at the visible video stage and rejects unavailable measurements', () => {
-		expect(getSubtitleControlsLift({cueRect:rect(150,950),stageRect:rect(140,940),controlsRect:rect(500,1080)})).toBe(-10);
-		expect(getSubtitleControlsLift()).toBe(0);
+		expect(getSubtitleControlsOffset({cueRect:rect(150,950),stageRect:rect(140,940),controlsRect:rect(500,1080)})).toBe(-10);
+		expect(getSubtitleControlsOffset()).toBe(0);
 	});
 });

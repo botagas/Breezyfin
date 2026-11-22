@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef} from 'react';
-import {getAssCoordinatePlane, getAssCueContainment, getAssCueContainmentPolicy, getSubtitleControlsLift, isSubtitleDialogueCue} from '../utils/subtitleRendererAssStage';
+import {getAssCoordinatePlane, getAssCueContainment, getAssCueContainmentPolicy, getSubtitleControlsOffset, isSubtitleDialogueCue} from '../utils/subtitleRendererAssStage';
 
 const updateCueFitDiagnostics = (node, enabled, containment, plane) => {
 	if (!node) return;
@@ -50,7 +50,7 @@ const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry
 				if (disposed) return;
 				const rect = node.getBoundingClientRect();
 				if (avoidControls) {
-					const controls = controlsRef?.current?.querySelector('[data-player-bottom-controls]');
+					const controls = controlsRef?.current?.querySelector(current.placement === 'top' ? '[data-player-top-controls]' : '[data-player-bottom-controls]');
 					if (controls && controls !== observedControls) {
 						observer?.observe(controls);
 						observedControls = controls;
@@ -63,9 +63,9 @@ const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry
 						bottom: groupRect.bottom - (Number.parseFloat(window.getComputedStyle(group.lastElementChild).marginBottom) || 0)
 					} : rect;
 					const videoStage = stage.closest('[data-subtitle-stage="video"]') || stage;
-					const lift = getSubtitleControlsLift({cueRect, stageRect: videoStage.getBoundingClientRect(), controlsRect: controls?.getBoundingClientRect()});
-					node.style.transform = lift ? `translateY(${lift.toFixed(3)}px)` : baseTransform;
-					updateCueFitDiagnostics(node, enabled, {scale: 1, reason: lift ? 'controls-avoidance' : currentPolicy.reason}, plane);
+					const offset = getSubtitleControlsOffset({cueRect, stageRect: videoStage.getBoundingClientRect(), controlsRect: controls?.getBoundingClientRect(), placement: current.placement});
+					node.style.transform = offset ? `translateY(${offset.toFixed(3)}px)` : baseTransform;
+					updateCueFitDiagnostics(node, enabled, {scale: 1, reason: offset ? 'controls-avoidance' : currentPolicy.reason}, plane);
 					return;
 				}
 				let bounds = rect;

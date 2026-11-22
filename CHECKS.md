@@ -94,8 +94,8 @@ Run these before packaging a release candidate:
   letterboxing, and controls visibility. Theme caption insets must not add to ASS margins.
   Repeat with whole-layer offsets enabled. Preserve authored clipped signs and drawings.
 - Reveal and hide Player controls with pointer and 5-way input during unpositioned ASS
-  bottom dialogue. Verify the dialogue clears the bottom controls and returns to its
-  original position when controls hide. Repeat with stacked cues, whole-layer offsets,
+  top and bottom dialogue. Verify the dialogue clears the corresponding controls and
+  returns to its original position when controls hide. Repeat with stacked cues, whole-layer offsets,
   letterboxed video, both themes, and performance modes. Positioned signs, clipped text,
   drawings, transformed runs, and timed lyrics must not move. Verify rapid toggles,
   source replacement, and leaving Player cancel pending measurements.

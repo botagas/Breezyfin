@@ -19,8 +19,9 @@ Lightweight subtitles separate authored ASS layout from managed captions. Theme 
 insets, padding, line spacing, and theme-based controls shifts apply only to managed layout.
 Authored ASS margins use the visible video stage and source typography. The existing
 styled-layer offset setting remains the owner of optional offsets for authored cues.
-While controls are visible, Lightweight may lift unpositioned bottom dialogue above the
-measured control bar without changing its authored margins. This temporary lift does not
+While controls are visible, Lightweight may shift unpositioned top or bottom dialogue
+clear of the corresponding measured control bar without changing its authored margins.
+This temporary offset does not
 move positioned signs, drawings, or lyric effects and is not a theme animation.
 Managed fitting uses a geometry transform, not a decorative animation. Performance modes
 must not disable that transform.

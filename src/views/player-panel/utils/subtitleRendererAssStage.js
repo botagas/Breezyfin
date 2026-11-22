@@ -10,9 +10,14 @@ const normalizePositive = (value, fallback = 0) => {
 const ASS_CUE_SAFE_INLINE_RATIO = 0.02;
 const ASS_CUE_SAFE_BLOCK_RATIO = 0.02;
 
-export const getSubtitleControlsLift = ({cueRect, stageRect, controlsRect} = {}) => {
+export const getSubtitleControlsOffset = ({cueRect, stageRect, controlsRect, placement = 'bottom'} = {}) => {
 	if (![cueRect?.top, cueRect?.bottom, stageRect?.top, stageRect?.height,
 		controlsRect?.top, controlsRect?.height].every(Number.isFinite) || controlsRect.height <= 0) return 0;
+	if (placement === 'top') {
+		const topOverlap = controlsRect.top + controlsRect.height + stageRect.height * ASS_CUE_SAFE_BLOCK_RATIO - cueRect.top;
+		const availableShift = Math.max(0, stageRect.top + stageRect.height - cueRect.bottom);
+		return Math.min(availableShift, Math.max(0, topOverlap));
+	}
 	const overlap = controlsRect.top - stageRect.height * ASS_CUE_SAFE_BLOCK_RATIO - cueRect.bottom;
 	const availableLift = Math.min(0, stageRect.top - cueRect.top);
 	return Math.max(availableLift, Math.min(0, overlap));
@@ -136,7 +141,7 @@ export const isSourceAuthoredAssCue = (cue = {}) => Boolean(
 );
 
 export const isSubtitleDialogueCue = (cue = {}) => (
-	(cue.placement || 'bottom') === 'bottom' &&
+	['top', 'bottom'].includes(cue.placement || 'bottom') &&
 	!isSourceAuthoredAssCue(cue) &&
 	!cue.transforms?.length &&
 	!(cue.runLines || []).some(line => line.some(run => run.karaoke || run.style?.transform))

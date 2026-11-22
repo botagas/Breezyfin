@@ -300,8 +300,9 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   do not establish authored layout.
 - Margin-positioned ASS cues use the visible stage, not the theme caption insets.
   Preserve event-margin overrides and style-margin fallback. Use source typography without
-  theme padding or theme line spacing. Controls may temporarily lift unpositioned bottom
-  dialogue above the measured bottom control bar. Positions, moves, origins, clips,
+  theme padding or theme line spacing. Controls may temporarily shift unpositioned top
+  or bottom dialogue clear of the corresponding measured control bar. Positions, moves,
+  origins, clips,
   drawings, transformed runs, and timed lyric effects must remain fixed.
 - Resolve missing PlayRes dimensions together with libass-compatible inference, including
   the legacy `1280x1024` exceptions. Use `384x288` when neither dimension is valid.
@@ -311,9 +312,10 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - `src/views/player-panel/hooks/useSubtitleCueFit.js` owns managed-caption measurement,
   font readiness, resize observation, visual scaling, and cancellation. Scale the complete
   caption box around its alignment anchor; do not reduce only the parent font size.
-- The same hook owns the bounded controls-only dialogue lift. Use the existing controls
-  ref and `data-player-bottom-controls` boundary, retain collision-stack spacing, and
-  cap the lift at the visible video stage. Do not change authored margins or saved offsets.
+- The same hook owns the bounded controls-only dialogue offset. Use the existing controls
+  ref and `data-player-top-controls` or `data-player-bottom-controls` boundary, retain
+  collision-stack spacing, and cap the offset at the visible video stage.
+  Do not change authored margins or saved offsets.
   Restore the authored transform when controls hide. External renderers retain their
   existing whole-layer controls handling; the per-cue policy applies to Lightweight.
 - Apply the bounded measured containment pass only to managed unpositioned cues.
