@@ -78,6 +78,16 @@ Expected scope: architectural work, a new feature surface, or changes spanning s
   Cover remaining settings with the shared sibling help action and popup lifecycle.
 - After the bounded placement slice passes TV validation, define the next Breezyfin Lightweight ASS/SSA compatibility slice.
   Candidate gaps are advanced collision behavior, arbitrary text vector masks, mixed inline `\org` transforms, advanced vertical layout/collision behavior, and transform/vector edge cases; avoid pursuing full libass parity without representative files and real-TV performance evidence.
+- Add bounded attachment-font delivery and lifecycle handling for client subtitle renderers.
+  The Apothecary Diaries S01E12 LostYears sample requests Albino and Iwata Mincho Old Pro-Fate B. Lightweight
+  does not register embedded fonts; the current libass/JASSUB adapters use bundled fallback
+  fonts rather than the MKV attachments. Retain fallback when attachment delivery fails.
+- Handle comment-prefixed ASS override blocks and multiple transforms per block before
+  expanding animated drawing support. In the supplied S01E12 sample at 00:00:16.50 and
+  00:00:46.70, hundreds of comment-prefixed drawing events remain text because the current
+  override scanner only recognizes blocks that start with a backslash. The transform
+  scanner also consumes consecutive transforms as one payload. Add bounded synthetic
+  fixtures and measure real-TV performance before expanding that parser/rendering slice.
 - Add VobSub/DVD subtitle delivery and client-rendering support if the Jellyfin raw subtitle endpoints and bitmap renderer libraries provide a reliable path.
   Keep unsupported image formats on the existing consent-gated burn-in/no-subtitle fallback
   flow.

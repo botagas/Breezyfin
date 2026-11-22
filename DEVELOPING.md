@@ -295,7 +295,22 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   source-layout and pixel-aspect scaling, but it must not replace PlayRes positioning.
 - Preserve authored positions, moves, origins, rotations, drawings, clips, and intentional
   off-screen placement. Do not apply style margins or safe-area correction to those cues.
-- Apply the bounded measured containment pass only to ordinary unpositioned cues.
+- Normalized cues use `layoutMode: ass` for raw ASS/SSA and server events with ASS style
+  or geometry metadata. Other events use `layoutMode: managed`; alignment overrides alone
+  do not establish authored layout.
+- Margin-positioned ASS cues use the visible stage, not the theme caption insets.
+  Preserve event-margin overrides and style-margin fallback. Use source typography without
+  theme padding or theme line spacing. Controls visibility must not shift authored cues.
+- Resolve missing PlayRes dimensions together with libass-compatible inference, including
+  the legacy `1280x1024` exceptions. Use `384x288` when neither dimension is valid.
+- `src/views/player-panel/utils/subtitleRendererMarkup.js` sanitizes supported caption
+  markup and converts it to structured runs across ASS override boundaries. Raw ASS/SSA
+  keeps literal HTML-looking text and uses ASS overrides for formatting.
+- `src/views/player-panel/hooks/useSubtitleCueFit.js` owns managed-caption measurement,
+  font readiness, resize observation, visual scaling, and cancellation. Scale the complete
+  caption box around its alignment anchor; do not reduce only the parent font size.
+- Apply the bounded measured containment pass only to managed unpositioned cues.
+  Authored ASS margins, positions, and intentional overflow must not enter that pass.
 - Clip all subtitle output to the visible video stage.
 
 ### Renderer options and diagnostics

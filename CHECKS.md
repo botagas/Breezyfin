@@ -85,9 +85,17 @@ Run these before packaging a release candidate:
   not expose. Confirm the delayed fallback uses the current media source and position.
   Replace playback before discovery times out and confirm the old source cannot restart.
 
-- Start lightweight styled subtitles and let a subtitle gap pass. Verify the first
-  dialogue cue after each gap remains fitted inside its stage. Repeat with whole-layer
-  offsets enabled. Verify authored clipped signs and drawings retain their geometry.
+- Start managed lightweight captions and let a subtitle gap pass. Verify the first
+  cue after each gap fits inside its stage, including explicit per-run sizes. Resize or
+  complete font loading and verify scaling does not accumulate. Replace the source or
+  leave Player during a pending measurement and verify no stale work runs.
+- Compare authored ASS margin placement with libass on both themes and performance
+  modes. Check asymmetric margins, all alignments, multiline text, overlapping layers,
+  letterboxing, and controls visibility. Theme caption insets must not add to ASS margins.
+  Repeat with whole-layer offsets enabled. Preserve authored clipped signs and drawings.
+- Render SRT/VTT and structured events with nested italics, colors, escaped formatting,
+  line breaks, and ASS alignment overrides. Verify tags do not appear as caption text.
+  Raw ASS must retain literal HTML-looking text. Check scripts and event attributes cannot run.
 
 - After initial native-audio fallback has been used, select Retry for the same item. Verify
   the fallback is available once again and remains limited across automatic replacement

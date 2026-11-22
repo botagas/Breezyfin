@@ -15,6 +15,13 @@ Breezyfin uses a layered theme model:
 
 All theme files are loaded from `src/index.js`.
 
+Lightweight subtitles separate authored ASS layout from managed captions. Theme caption
+insets, padding, line spacing, and controls-visible shifts apply only to managed layout.
+Authored ASS margins use the visible video stage and source typography. The existing
+styled-layer offset setting remains the owner of optional offsets for authored cues.
+Managed fitting uses a geometry transform, not a decorative animation. Performance modes
+must not disable that transform.
+
 ## 2) Runtime attributes
 
 The app sets the theme/mode/platform attributes in `src/App/App.js`.

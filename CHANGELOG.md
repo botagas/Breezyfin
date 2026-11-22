@@ -21,6 +21,11 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Kept authored ASS margins relative to the visible video stage instead of adding theme
+  caption insets. Preserved source typography, alignment, and styled-layer offset behavior.
+- Preserved supported caption markup across ASS alignment and style overrides, scaled
+  managed captions uniformly, and inferred incomplete ASS script resolutions as a pair.
+
 - Prevented the playback-start watchdog from preempting longer eligible native-HLS
   fallback windows. Explicit errors and HDR/DV fallback restrictions remain unchanged.
 - Suppressed skip and next-episode prompts during loading, incomplete startup, errors,

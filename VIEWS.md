@@ -2,6 +2,12 @@
 
 This guide covers top-level panels and panel-local modules in `src/views/`.
 
+Player subtitle presentation separates authored ASS stage layout from managed captions.
+`src/views/player-panel/hooks/useSubtitleCueFit.js` owns the managed measurement lifecycle.
+The overlay remains presentational; parsing, markup normalization, and coordinate
+derivation remain in Player-local utilities. Authored cues retain the styled-layer
+offset opt-in and do not inherit ordinary caption safe-area insets.
+
 ## Structure
 
 - Keep each major panel in `src/views/<PanelName>.js`.
