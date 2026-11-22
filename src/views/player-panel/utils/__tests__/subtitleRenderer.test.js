@@ -62,6 +62,7 @@ describe('subtitleRenderer utilities', () => {
 				lines: ['Line 1', '<b>Line 2</b>'],
 				format: 'jellyfin-track-event',
 				layoutMode: 'managed',
+				runLines: [[{text: 'Line 1', style: {}}], [{text: 'Line 2', style: {fontWeight: 700}}]],
 				position: 42,
 				alignment: 'center',
 				placement: 'bottom',
