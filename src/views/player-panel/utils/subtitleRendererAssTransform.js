@@ -1,3 +1,4 @@
+import {scanAssOverrideBlocks, scanAssTags, splitAssTransformArguments} from './subtitleRendererAssSyntax';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {
 	DEFAULT_ASS_PLAY_RES_Y,
@@ -5,9 +6,6 @@ import {
 } from './subtitleRendererAssDimensions';
 import {buildAssSourceFontSize} from './subtitleRendererAssFontSize';
 
-export const ASS_TRANSFORM_PATTERN = /\\t\s*\(([^}]*)\)/ig;
-
-const ASS_OVERRIDE_BLOCK_PATTERN = /\{\\[^}]*\}/g;
 const SUPPORTED_ASS_TRANSFORM_TAGS = new Set([
 	'1a',
 	'1c',
@@ -71,8 +69,7 @@ const ASS_TRANSFORM_STEP_KEYS = [
 	'borderStyle'
 ];
 
-export const stripAssTransformBlocks = (value) => String(value || '')
-	.replace(new RegExp(ASS_TRANSFORM_PATTERN.source, 'ig'), '');
+export const stripAssTransformBlocks = (value) => `{${scanAssTags(value).filter(tag => !tag.transform && tag.complete).map(tag => tag.text).join('')}}`;
 
 const normalizeAssNumber = (value) => {
 	const raw = String(value ?? '').trim();
@@ -83,7 +80,7 @@ const normalizeAssNumber = (value) => {
 
 const parseAssTransformPayload = (payload) => {
 	const raw = String(payload || '');
-	const parts = raw.split(',');
+	const parts = splitAssTransformArguments(raw);
 	const numbers = parts.map((part) => normalizeAssNumber(part));
 	let tagSource = raw;
 	let startMs = 0;
@@ -112,6 +109,7 @@ const parseAssTransformPayload = (payload) => {
 
 export const parseAssTransforms = ({
 	raw,
+	blocks = scanAssOverrideBlocks(raw),
 	playResY,
 	sourceStyle,
 	sourceStyles,
@@ -128,23 +126,21 @@ export const parseAssTransforms = ({
 		return style ? buildAssStyleState(style, playResY) : null;
 	};
 	let state = {...baseState};
-	const overridePattern = new RegExp(ASS_OVERRIDE_BLOCK_PATTERN.source, 'g');
-	for (const blockMatch of String(raw || '').matchAll(overridePattern)) {
-		const block = blockMatch[0];
+	for (const block of blocks) {
 		const stateBeforeTransform = applyAssOverrideBlockToState(
-			stripAssTransformBlocks(block),
+			block.staticBlock,
 			state,
 			playResY,
 			baseState,
 			resolveStyleState
 		);
-		for (const transformMatch of block.matchAll(ASS_TRANSFORM_PATTERN)) {
+		for (const transformMatch of block.tags.filter(tag => tag.transform && tag.complete)) {
 			const {
 				startMs,
 				endMs,
 				accel,
 				tagSource
-			} = parseAssTransformPayload(transformMatch[1]);
+			} = parseAssTransformPayload(transformMatch.payload);
 			const fromState = {...stateBeforeTransform};
 			const targetState = applyAssOverrideBlockToState(
 				`{${tagSource}}`,

@@ -24,8 +24,7 @@ export {parseSubtitleCueText} from './subtitleRendererAss';
 const SRT_TIME_PATTERN = /(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/;
 const VTT_TIME_PATTERN = /(?:(\d{1,2}):)?(\d{2}):(\d{2})\.(\d{1,3})/;
 
-const buildCueLines = (value, playResX, playResY, rawAss = false) => {
-	const parsed = parseSubtitleCueText(value, playResX, playResY);
+const buildCueLines = (parsed, rawAss = false) => {
 	const rawText = parsed.runLines ? parsed.runLines.map((line) => line.map((run) => run.text).join('')).join('\n') : parsed.text;
 	const html = (rawAss ? escapeSubtitleHtml(rawText).replace(/\n/g, '<br>') : sanitizeSubtitleHtml(parsed.text)).trim();
 	if (!html) return [];
@@ -54,9 +53,10 @@ export const normalizeSubtitleEvents = (events = []) => {
 				playResX,
 				playResY,
 				event?.AssStyle,
-				event?.AssStyles
+				event?.AssStyles,
+				{assDocument: rawAss}
 			);
-			const lines = buildCueLines(event?.Text, playResX, playResY, rawAss);
+			const lines = buildCueLines(parsedText, rawAss);
 			if (!rawAss && /<|&lt;/i.test(String(event?.Text || ''))) {
 				parsedText.runLines = buildSubtitleMarkupRuns(parsedText.runLines || [[{text: parsedText.text, style: {}}]]);
 			}
