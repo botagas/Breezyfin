@@ -21,6 +21,10 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Temporarily lifted unpositioned Lightweight ASS dialogue clear of visible playback
+  controls, preserving authored margins, stacked spacing, saved offsets, and fixed signs
+  or lyric effects. Dialogue returns to its original position when controls hide.
+
 - Recognized comment-prefixed ASS override blocks and kept consecutive transforms
   separate. Preserved static versus animated properties and source-ordered interpolation
   without rendering override comments or drawing coordinates as caption text.

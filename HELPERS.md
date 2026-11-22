@@ -13,6 +13,8 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
 - `src/views/player-panel/hooks/useSubtitleCueFit.js` owns managed-caption bounds
   measurement, font-ready and resize refresh, anchor-preserving visual scaling, and
   cancellation on cue replacement or unmount. Authored ASS cues bypass managed fitting.
+  The hook may temporarily lift unpositioned bottom dialogue above the measured bottom
+  controls bar. It preserves protected geometry, collision-stack spacing, and saved offsets.
 - `src/views/player-panel/utils/subtitleRendererMarkup.js` owns the safe caption-markup
   sanitizer and structured inline runs. Raw ASS/SSA does not interpret HTML-like text.
 - `src/views/player-panel/utils/subtitleRendererAssDimensions.js` resolves PlayRes as a

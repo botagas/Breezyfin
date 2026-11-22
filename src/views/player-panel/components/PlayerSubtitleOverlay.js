@@ -125,6 +125,7 @@ const renderSubtitleRunLine = ({cue, cueKey, lineIndex, runs, stageGeometry}) =>
 };
 
 const SubtitleCue = ({
+	controlsOptions,
 	className,
 	cue,
 	cueIndex,
@@ -138,7 +139,7 @@ const SubtitleCue = ({
 	const runLines = Array.isArray(cue.runLines) ? cue.runLines : null;
 	const drawing = isDrawingSubtitleCue(cue) ? cue.drawing : null;
 	const textRef = useRef(null);
-	useSubtitleCueFit({cue, cueTextStyle, diagnosticsEnabled, stageGeometry, stageRef, textRef, signature: getCueTextSignature(cue)});
+	useSubtitleCueFit({cue, cueTextStyle, diagnosticsEnabled, stageGeometry, stageRef, textRef, signature: getCueTextSignature(cue), ...controlsOptions});
 
 	return (
 		<div
@@ -199,10 +200,12 @@ const renderCue = (
 	stageGeometry,
 	stageRef,
 	diagnosticsEnabled,
+	controlsOptions,
 	className = css.subtitleText
 ) => (
 	<SubtitleCue
 		className={className}
+		controlsOptions={controlsOptions}
 		cue={cue}
 		cueIndex={cueIndex}
 		diagnosticsEnabled={diagnosticsEnabled}
@@ -213,7 +216,7 @@ const renderCue = (
 	/>
 );
 
-const renderAbsoluteCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled) => {
+const renderAbsoluteCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions) => {
 	const cueKey = getCueKey(cue, cueIndex);
 	const align = SUBTITLE_ALIGN_KEYS.includes(cue.horizontalAlign) ? cue.horizontalAlign : 'center';
 	const region = SUBTITLE_REGION_KEYS.includes(cue.placement) ? cue.placement : 'middle';
@@ -225,7 +228,7 @@ const renderAbsoluteCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, di
 			key={cueKey}
 			style={getSubtitleAbsolutePositionStyle(cue, stageGeometry)}
 		>
-			{renderCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled)}
+			{renderCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)}
 		</div>
 	);
 	const transformLayerStyle = getSubtitleCueTransformLayerStyle(cue, stageGeometry);
@@ -240,20 +243,20 @@ const renderAbsoluteCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, di
 	) : absoluteCue;
 };
 
-const renderRegionCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled) => {
+const renderRegionCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions) => {
 	const cueKey = getCueKey(cue, cueIndex);
 	const align = SUBTITLE_ALIGN_KEYS.includes(cue.horizontalAlign) ? cue.horizontalAlign : 'center';
 	const region = SUBTITLE_REGION_KEYS.includes(cue.placement) ? cue.placement : 'bottom';
 	return (
 		<div className={css.subtitleRegion} data-region={region} data-layout={cue.layoutMode} key={`${cueKey}-region`}>
 			<div className={css.subtitleAlignGroup} data-align={align}>
-				{renderCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled)}
+				{renderCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)}
 			</div>
 		</div>
 	);
 };
 
-const renderClippedCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled) => {
+const renderClippedCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions) => {
 	const cueKey = getCueKey(cue, cueIndex);
 	return (
 		<div
@@ -262,13 +265,13 @@ const renderClippedCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, dia
 			style={getSubtitleClipLayerStyle(cue, stageGeometry)}
 		>
 			{isAbsoluteSubtitleCue(cue)
-				? renderAbsoluteCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled)
-				: renderRegionCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled)}
+				? renderAbsoluteCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)
+				: renderRegionCue(cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)}
 		</div>
 	);
 };
 
-const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagnosticsEnabled) => {
+const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions) => {
 	const clippedCues = cues.filter(isClippedSubtitleCue);
 	const absoluteCues = cues.filter((cue) => isAbsoluteSubtitleCue(cue) && !isClippedSubtitleCue(cue));
 	const cuesByPlacement = groupSubtitleCuesByPlacement(cues);
@@ -280,7 +283,8 @@ const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagno
 				textStyle,
 				stageGeometry,
 				stageRef,
-				diagnosticsEnabled
+				diagnosticsEnabled,
+				controlsOptions
 			))}
 			{absoluteCues.map((cue, cueIndex) => renderAbsoluteCue(
 				cue,
@@ -288,7 +292,8 @@ const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagno
 				textStyle,
 				stageGeometry,
 				stageRef,
-				diagnosticsEnabled
+				diagnosticsEnabled,
+				controlsOptions
 			))}
 			{SUBTITLE_REGION_KEYS.map((region) => (
 				SUBTITLE_ALIGN_KEYS.some((align) => cuesByPlacement[region][align].length > 0) ? (
@@ -299,6 +304,7 @@ const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagno
 									{groupSubtitleCuesByLayer(cuesByPlacement[region][align]).map((layerGroup) => (
 										<div
 											className={css.subtitleCollisionLayer}
+											data-subtitle-collision-layer="true"
 											key={`${region}-${align}-layer-${layerGroup.layer}`}
 											style={{zIndex: layerGroup.layer}}
 										>
@@ -309,7 +315,8 @@ const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagno
 													textStyle,
 													stageGeometry,
 													stageRef,
-													diagnosticsEnabled
+													diagnosticsEnabled,
+													controlsOptions
 												)
 											))}
 										</div>
@@ -332,6 +339,7 @@ const renderSubtitleCues = (cues, ...args) => (
 );
 
 const PlayerSubtitleOverlay = ({
+	controlsRef,
 	controlsVisible = false,
 	cues = [],
 	diagnosticsEnabled = false,
@@ -345,6 +353,10 @@ const PlayerSubtitleOverlay = ({
 	if (!visible || !Array.isArray(cues) || cues.length === 0) return null;
 	const overlayAttributes = getSubtitleOverlayAttributes(settings, controlsVisible);
 	const overlayStyle = getSubtitleOverlayStyle(settings);
+	const controlsOptions = {
+		controlsRef, controlsVisible,
+		controlsOffsetKey: `${overlayStyle['--bf-player-subtitle-offset-x']}|${overlayStyle['--bf-player-subtitle-offset-y']}|${settings.subtitleOverlayOffsetStyled === true}`
+	};
 	const textStyle = getSubtitleTextStyle(settings);
 	const stageGeometry = getSubtitleVideoStageGeometry(
 		getSubtitleVideoMetrics({videoElement, mediaSource})
@@ -359,10 +371,10 @@ const PlayerSubtitleOverlay = ({
 			aria-hidden
 		>
 			<div className={css.subtitleStage} data-subtitle-stage="video" ref={stageRef} style={stageGeometry.style}>
-				{renderSubtitleCues(plainCues, textStyle, stageGeometry, stageRef, diagnosticsEnabled)}
+				{renderSubtitleCues(plainCues, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)}
 				{styledCues.length > 0 ? (
 					<div className={css.subtitleStyledLayer} data-subtitle-stage="styled" ref={styledStageRef} data-offset-styled={settings.subtitleOverlayOffsetStyled === true ? 'true' : 'false'}>
-						{renderSubtitleCues(styledCues, textStyle, stageGeometry, styledStageRef, diagnosticsEnabled)}
+						{renderSubtitleCues(styledCues, textStyle, stageGeometry, styledStageRef, diagnosticsEnabled, controlsOptions)}
 					</div>
 				) : null}
 			</div>

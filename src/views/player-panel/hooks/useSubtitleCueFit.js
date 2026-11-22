@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef} from 'react';
-import {getAssCoordinatePlane, getAssCueContainment, getAssCueContainmentPolicy} from '../utils/subtitleRendererAssStage';
+import {getAssCoordinatePlane, getAssCueContainment, getAssCueContainmentPolicy, getSubtitleControlsLift, isSubtitleDialogueCue} from '../utils/subtitleRendererAssStage';
 
 const updateCueFitDiagnostics = (node, enabled, containment, plane) => {
 	if (!node) return;
@@ -14,13 +14,14 @@ const updateCueFitDiagnostics = (node, enabled, containment, plane) => {
 	node.dataset.assPlane = `${plane.playResX}x${plane.playResY}:${plane.scaleX.toFixed(3)}x${plane.scaleY.toFixed(3)}`;
 };
 
-const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry, stageRef, textRef, signature}) => {
+const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry, stageRef, textRef, signature, controlsVisible = false, controlsRef, controlsOffsetKey = ''}) => {
 	const policy = getAssCueContainmentPolicy(cue);
+	const avoidControls = controlsVisible && !policy.contain && isSubtitleDialogueCue(cue);
 	const latest = useRef(null);
 	latest.current = {cue, cueTextStyle, diagnosticsEnabled, stageGeometry, policy};
 	const measurementKey = JSON.stringify([
 		cue.startTicks, cue.endTicks, signature, policy.contain ? cue.runLines : null, cueTextStyle, diagnosticsEnabled,
-		stageGeometry.width, stageGeometry.height, cue.horizontalAlign, cue.placement, policy
+		stageGeometry.width, stageGeometry.height, cue.horizontalAlign, cue.placement, policy, avoidControls, controlsOffsetKey
 	]);
 	useLayoutEffect(() => {
 		const node = textRef.current;
@@ -32,7 +33,7 @@ const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry
 		const baseTransform = style.transform || '';
 		node.style.transform = baseTransform;
 		node.style.transformOrigin = style.transformOrigin || '';
-		if (!currentPolicy.contain) {
+		if (!currentPolicy.contain && !avoidControls) {
 			updateCueFitDiagnostics(node, enabled, {scale: 1, reason: currentPolicy.reason}, plane);
 			return undefined;
 		}
@@ -40,12 +41,33 @@ const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry
 		const anchorY = current.placement === 'top' ? 0 : (current.placement === 'middle' ? 0.5 : 1);
 		let frame = 0;
 		let disposed = false;
+		let observedControls = null;
+		let observer = null;
 		const measure = () => {
 			if (disposed) return;
 			node.style.transform = baseTransform;
 			frame = window.requestAnimationFrame(() => {
 				if (disposed) return;
 				const rect = node.getBoundingClientRect();
+				if (avoidControls) {
+					const controls = controlsRef?.current?.querySelector('[data-player-bottom-controls]');
+					if (controls && controls !== observedControls) {
+						observer?.observe(controls);
+						observedControls = controls;
+					}
+					const group = node.closest('[data-subtitle-collision-layer]');
+					const groupRect = group?.getBoundingClientRect();
+					// The collision box includes margins and is not changed by child translations.
+					const cueRect = groupRect ? {
+						top: groupRect.top + (Number.parseFloat(window.getComputedStyle(group.firstElementChild).marginTop) || 0),
+						bottom: groupRect.bottom - (Number.parseFloat(window.getComputedStyle(group.lastElementChild).marginBottom) || 0)
+					} : rect;
+					const videoStage = stage.closest('[data-subtitle-stage="video"]') || stage;
+					const lift = getSubtitleControlsLift({cueRect, stageRect: videoStage.getBoundingClientRect(), controlsRect: controls?.getBoundingClientRect()});
+					node.style.transform = lift ? `translateY(${lift.toFixed(3)}px)` : baseTransform;
+					updateCueFitDiagnostics(node, enabled, {scale: 1, reason: lift ? 'controls-avoidance' : currentPolicy.reason}, plane);
+					return;
+				}
 				let bounds = rect;
 				const range = document.createRange();
 				range.selectNodeContents(node);
@@ -74,9 +96,11 @@ const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry
 			measure();
 		};
 		schedule();
-		const observer = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(schedule) : null;
+		observer = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(schedule) : null;
 		observer?.observe(node);
 		observer?.observe(stage);
+		const observedGroup = avoidControls && node.closest('[data-subtitle-collision-layer]');
+		if (observedGroup) observer?.observe(observedGroup);
 		window.addEventListener('resize', schedule);
 		document.fonts?.addEventListener?.('loadingdone', schedule);
 		document.fonts?.ready?.then(() => {if (!disposed) schedule();});
@@ -87,7 +111,7 @@ const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry
 			window.removeEventListener('resize', schedule);
 			document.fonts?.removeEventListener?.('loadingdone', schedule);
 		};
-	}, [measurementKey, stageRef, textRef]);
+	}, [measurementKey, stageRef, textRef, controlsRef, avoidControls]);
 };
 
 export default useSubtitleCueFit;

@@ -1209,6 +1209,7 @@ const PlayerPanel = ({
 			),
 			seekFeedback,
 			externalSubtitleLayerRef,
+			controlsRef,
 			showControls,
 			subtitleCues,
 			mediaSourceData,

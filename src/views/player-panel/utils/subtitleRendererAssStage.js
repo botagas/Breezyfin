@@ -10,6 +10,14 @@ const normalizePositive = (value, fallback = 0) => {
 const ASS_CUE_SAFE_INLINE_RATIO = 0.02;
 const ASS_CUE_SAFE_BLOCK_RATIO = 0.02;
 
+export const getSubtitleControlsLift = ({cueRect, stageRect, controlsRect} = {}) => {
+	if (![cueRect?.top, cueRect?.bottom, stageRect?.top, stageRect?.height,
+		controlsRect?.top, controlsRect?.height].every(Number.isFinite) || controlsRect.height <= 0) return 0;
+	const overlap = controlsRect.top - stageRect.height * ASS_CUE_SAFE_BLOCK_RATIO - cueRect.bottom;
+	const availableLift = Math.min(0, stageRect.top - cueRect.top);
+	return Math.max(availableLift, Math.min(0, overlap));
+};
+
 export const getSubtitleVideoMetrics = ({videoElement = null, mediaSource = null} = {}) => {
 	const videoStream = Array.isArray(mediaSource?.MediaStreams)
 		? mediaSource.MediaStreams.find((stream) => stream?.Type === 'Video')
@@ -125,6 +133,13 @@ export const isSourceAuthoredAssCue = (cue = {}) => Boolean(
 	cue.drawing ||
 	cue.sourceStyle?.transform ||
 	cue.activeSourceStyle?.transform
+);
+
+export const isSubtitleDialogueCue = (cue = {}) => (
+	(cue.placement || 'bottom') === 'bottom' &&
+	!isSourceAuthoredAssCue(cue) &&
+	!cue.transforms?.length &&
+	!(cue.runLines || []).some(line => line.some(run => run.karaoke || run.style?.transform))
 );
 
 const isAssPositionOutsidePlane = (position = {}) => {
