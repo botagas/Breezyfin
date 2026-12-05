@@ -488,7 +488,7 @@ describe('playbackApi', () => {
 		expect(playbackInfo?.__breezyfin?.dynamicRange?.id).toBe('DV');
 	});
 
-	it('keeps direct-audio probe selection when probing fMP4-HLS sources', async () => {
+	it('keeps the language-matched direct-audio probe selection when probing fMP4-HLS sources', async () => {
 		const service = createService();
 		const sourceWithUnsupportedDefaultAudio = createMediaSource('SDR', {
 			id: 'source-audio-probe',
@@ -499,7 +499,8 @@ describe('playbackApi', () => {
 			defaultAudioStreamIndex: 0,
 			audioStreams: [
 				{Codec: 'truehd', Index: 0, IsDefault: true},
-				{Codec: 'eac3', Index: 1, IsDefault: false}
+				{Codec: 'eac3', Index: 2, Language: 'eng'},
+				{Codec: 'eac3', Index: 1, Language: 'kor'}
 			]
 		});
 		global.fetch
@@ -545,6 +546,7 @@ describe('playbackApi', () => {
 
 		const playbackInfo = await getItemPlaybackInfo(service, 'item-1', {
 			enableFmp4HlsContainerPreference: true,
+			preferredAudioLanguage: 'ko',
 			enableDiagnostics: true
 		});
 		const audioProbePayload = JSON.parse(global.fetch.mock.calls[1][1].body);

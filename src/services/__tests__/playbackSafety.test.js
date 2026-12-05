@@ -198,6 +198,18 @@ describe('explicit audio compatibility decisions', () => {
 		});
 	});
 
+	it('recognizes audio aliases when ranking a compatibility suggestion', () => {
+		const result = findSupportedAudioSwitch({
+			mediaSource: createDolbyVisionSource({audioStreams: [
+				{Index: 1, Codec: 'dts-hd', Language: 'kor'},
+				{Index: 2, Codec: 'aac', Language: 'ko'},
+				{Index: 3, Codec: 'eac3', Language: 'eng', IsDefault: true}
+			]}),
+			selectedAudioStreamIndex: 1
+		});
+		expect(result.proposedTrack).toMatchObject({index: 2, language: 'ko'});
+	});
+
 	it('returns no decision when no supported alternative exists', () => {
 		const result = findSupportedAudioSwitch({
 			mediaSource: createDolbyVisionSource({

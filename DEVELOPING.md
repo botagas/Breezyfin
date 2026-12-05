@@ -121,6 +121,10 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   must remain functional while Diagnostics is disabled.
 - Shared toast UI primitive (Player/Media Details/Settings): `src/components/BreezyToast.js`
 - Track preference persistence: `src/hooks/useTrackPreferences.js`
+  Track language comparisons must use `normalizeTrackLanguage`. Keep source codes in
+  metadata, requests, and saved identities. Saved ordinals retain their raw-code grouping.
+  Runtime ordinal matching across equivalent spellings requires equal group sizes and one
+  raw spelling per group. Do not remove the equal-total-count guard for positional matching.
 - Image fallback handling: `src/hooks/useImageErrorFallback.js`
 - App panel history snapshots: `src/App/hooks/usePanelHistory.js`
 - App panel back handler registry: `src/App/hooks/usePanelBackHandlerRegistry.js`

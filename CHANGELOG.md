@@ -21,6 +21,9 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Matched equivalent audio and subtitle language codes across Jellyfin and the player.
+  Direct Play can select Korean when Jellyfin reports `kor` and webOS reports `ko` (#43).
+
 - Kept matching multi-layer ASS lyric foregrounds fixed with their animated coloring
   when Player controls appear, without disabling controls avoidance for ordinary styled dialogue.
 

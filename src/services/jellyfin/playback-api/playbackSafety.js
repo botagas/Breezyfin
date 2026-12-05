@@ -7,6 +7,7 @@ import {
 } from '../../../utils/playbackSelection';
 import {CLIENT_MAX_STREAMING_BITRATE_MBPS} from '../../../constants/playback';
 import {normalizeDynamicRangeCap} from '../../../utils/playbackDynamicRange';
+import {normalizeTrackLanguage} from '../../../utils/trackLanguage';
 import {isAudioOnlyTranscodeReason} from './dolbyVision';
 
 export const DEFAULT_DOLBY_VISION_ORIGINAL_QUALITY_BITRATE_MBPS = CLIENT_MAX_STREAMING_BITRATE_MBPS;
@@ -214,7 +215,6 @@ export const buildDolbyVisionOriginalQualityDecision = ({
 	};
 };
 
-const normalizeLanguage = (value) => String(value || '').trim().toLowerCase();
 const normalizeCodec = (value) => String(value || '').trim().toLowerCase();
 
 export const summarizeAudioStream = (stream) => {
@@ -241,8 +241,8 @@ export const findSupportedAudioSwitch = ({
 	const selectedStream = audioStreams.find((stream) => toInteger(stream?.Index) === selectedIndex);
 	if (!selectedStream || isSupportedAudioCodec(selectedStream.Codec)) return null;
 
-	const preferredLanguage = normalizeLanguage(preferredAudioLanguage);
-	const selectedLanguage = normalizeLanguage(selectedStream.Language);
+	const preferredLanguage = normalizeTrackLanguage(preferredAudioLanguage);
+	const selectedLanguage = normalizeTrackLanguage(selectedStream.Language);
 	const candidates = audioStreams
 		.map((stream, order) => {
 			const codec = normalizeCodec(stream?.Codec);
@@ -251,7 +251,7 @@ export const findSupportedAudioSwitch = ({
 				stream,
 				order,
 				codecPriority: codecIndex >= 0 ? WEBOS_AUDIO_CODEC_PRIORITY.length - codecIndex : 0,
-				language: normalizeLanguage(stream?.Language),
+				language: normalizeTrackLanguage(stream?.Language),
 				channels: Number(stream?.Channels) || 0
 			};
 		})

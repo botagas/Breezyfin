@@ -69,27 +69,6 @@ export const writeScopedTrackPreference = (scopeId, preference) => {
     return writeTrackPreferences({version: 2, items});
 };
 
-const LANGUAGE_CODE_ALIASES = {
-    en: 'eng',
-    es: 'spa',
-    fr: 'fra',
-    fre: 'fra',
-    de: 'deu',
-    ger: 'deu',
-    it: 'ita',
-    ja: 'jpn',
-    ko: 'kor',
-    zh: 'zho',
-    chi: 'zho',
-    pt: 'por',
-    ru: 'rus'
-};
-
-export const normalizeLanguageCode = (language) => {
-    const normalized = String(language || '').trim().toLowerCase();
-    return LANGUAGE_CODE_ALIASES[normalized] || normalized;
-};
-
 export const createAudioPreference = (index, stream, streams = []) => ({
 	...createAudioTrackIdentity(stream, streams),
 	index

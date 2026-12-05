@@ -46,6 +46,17 @@ Run these before packaging a release candidate:
 
 - None.
 
+### Track language aliases
+
+- On TV, use an MKV with a selected non-default Korean audio track. Confirm a Jellyfin
+  `kor` stream maps to the native `ko` track, including when another language has a
+  different track count. Verify the audible language, enabled native track, and unchanged
+  Direct Play path when starting from Details and switching from Player.
+- Verify a saved subtitle selection restores across episodes with equivalent codes.
+  Check HLS selection, distinct script and region tags, duplicate tracks, and subtitles
+  Off. If the original 28-track file is unavailable, record issue #43 as unverified on
+  the reporter's file and request a retest once the candidate is available.
+
 ### Plugin and realtime integration validation
 
 - Return a `404`, malformed, disabled, or `auth_enabled=false` token response. Verify

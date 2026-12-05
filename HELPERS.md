@@ -115,6 +115,7 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Guard delayed saved-session restoration against a replacement runtime session | `captureRuntimeSessionIdentity` / `isRuntimeSessionIdentityCurrent` |
 | Audio/subtitle preference pick + persist | `useTrackPreferences` |
 | Match Jellyfin, HLS, native media tracks, and cross-episode audio/subtitle intents with duplicate-language safety | `resolveRuntimeTrackIndex` / `resolveAudioTrackIndex` / `resolveSubtitleTrackIndex` / `applyNativeAudioTrackSelection` |
+| Compare equivalent ISO language codes without discarding script or region | `normalizeTrackLanguage` in `src/utils/trackLanguage.js` |
 | Derive Settings runtime capability labels from capability snapshot | `useRuntimeCapabilityLabels` |
 | Centralize Settings bootstrap data loading/effects | `useSettingsBootstrap` |
 | Centralize Settings panel disclosure/open-close wiring | `useSettingsDisclosures` |
