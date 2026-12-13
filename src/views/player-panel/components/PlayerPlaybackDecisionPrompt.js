@@ -53,6 +53,7 @@ const PlayerPlaybackDecisionPrompt = ({
 			title: 'Switch audio track?',
 			message: `The selected ${formatTrack(prompt?.selectedTrack)} track is not supported by this TV. Use ${formatTrack(prompt?.proposedTrack)} instead?`,
 			confirm: 'Use supported track',
+			alternate: prompt?.canTranscodeAudio ? 'Transcode selected audio' : null,
 			decline: 'Back to details'
 		},
 		'dolby-vision-original-quality': {

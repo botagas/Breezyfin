@@ -52,6 +52,16 @@ Run these before packaging a release candidate:
   `kor` stream maps to the native `ko` track, including when another language has a
   different track count. Verify the audible language, enabled native track, and unchanged
   Direct Play path when starting from Details and switching from Player.
+- Test a Japanese-default MKV where Jellyfin returns the requested Korean index
+  as `DefaultAudioStreamIndex`. Start with subtitles Off. Check that only Korean
+  is enabled, then switch to English and back while playing and paused.
+- Simulate missing native tracks and a reset at startup. Verify at most one server
+  retry, position and pause-state restoration, rollback on failure, and Back during
+  negotiation. Check that a stale source cannot save a preference.
+- Select unsupported audio with a compatible alternative. Check both choices and
+  Back with pointer and 5-way input. For audio conversion, confirm the requested
+  index, video copy, and unchanged HDR/DV. Disable transcoding or remove server
+  support and verify that the conversion action is absent.
 - Verify a saved subtitle selection restores across episodes with equivalent codes.
   Check HLS selection, distinct script and region tags, duplicate tracks, and subtitles
   Off. If the original 28-track file is unavailable, record issue #43 as unverified on

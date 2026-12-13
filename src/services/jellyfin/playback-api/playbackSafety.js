@@ -29,6 +29,19 @@ const getSearchParam = (searchParams, ...keys) => {
 	return '';
 };
 
+export const canDeliverServerAudio = (source, index, audioOnly = false) => {
+	const params = parseTranscodingUrl(source?.TranscodingUrl);
+	if (!params || !Number.isInteger(index)) return false;
+	const requested = getSearchParam(params, 'AudioStreamIndex', 'audioStreamIndex');
+	if (requested !== String(index)) return false;
+	if (!audioOnly) return true;
+	const video = getSearchParam(params, 'VideoCodec', 'videoCodec').toLowerCase();
+	const audio = getSearchParam(params, 'AudioCodec', 'audioCodec').toLowerCase();
+	const subtitle = getSearchParam(params, 'SubtitleMethod', 'subtitleMethod').toLowerCase();
+	return source.SupportsTranscoding !== false && video === 'copy' && subtitle !== 'encode' &&
+		Boolean(audio) && !audio.split(',').includes('copy');
+};
+
 const parseTranscodeReasons = (searchParams) => {
 	const value = getSearchParam(searchParams, 'TranscodeReasons', 'transcodeReasons');
 	if (!value) return [];

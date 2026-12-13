@@ -56,6 +56,22 @@ describe('usePlayerPlaybackDecision', () => {
 		expect(props.playbackOverrideRef.current).toBeNull();
 	});
 
+	it('keeps the original stream and subtitles Off for audio conversion', async () => {
+		const props = createProps();
+		const {result} = renderHook(() => usePlayerPlaybackDecision(props));
+		await act(async () => {
+			await result.current.requestPlaybackDecision({
+				type: 'unsupported-audio-switch', canTranscodeAudio: true,
+				audioStreamIndex: 13, proposedTrack: {index: 1}, subtitleStreamIndex: -1,
+				itemId: 'item-1', generation: 4, resumeTicks: 420000000
+			});
+		});
+		await act(async () => { await result.current.handleAlternatePlaybackDecision(); });
+		expect(props.playbackOverrideRef.current).toMatchObject({
+			audioStreamIndex: 13, audioOnlyTranscode: true, subtitleStreamIndex: -1, seekSeconds: 42
+		});
+	});
+
 	it('restarts once with the confirmed range and bound resume position', async () => {
 		const props = createProps();
 		const {result} = renderHook(() => usePlayerPlaybackDecision(props));

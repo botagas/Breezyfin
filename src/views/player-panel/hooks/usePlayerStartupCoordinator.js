@@ -376,6 +376,28 @@ export const usePlayerStartupCoordinator = ({
 			!startInFlightRef.current ||
 			playbackStartedRef.current
 		) return false;
+		const context = sourceToken.runtimeContext;
+		if (context?.requiresInitialNativeAudioSelection && sourceToken.engine !== 'hls.js') {
+			const result = applyNativeAudioTrackSelection({
+				video: sourceToken.video,
+				mediaTracks: context.mediaSourceData.MediaStreams.filter((stream) => stream.Type === 'Audio'),
+				selectedTrackIndex: context.selectedAudioTrack
+			});
+			if (!result.applied) {
+				startInFlightRef.current = false;
+				clearStartupDeadline();
+				sourceToken.video.pause();
+				const reason = 'native-track-verification-failed';
+				if (!onAudioTransitionFailed?.(sourceToken, reason)) {
+					initialAudioFallbackCallbackRef.current?.({
+						sourceToken, reason,
+						audioStreamIndex: context.selectedAudioTrack,
+						subtitleStreamIndex: context.selectedSubtitleTrack
+					});
+				}
+				return false;
+			}
+		}
 		playbackStartedRef.current = true;
 		startInFlightRef.current = false;
 		clearStartupDeadline();
@@ -414,6 +436,7 @@ export const usePlayerStartupCoordinator = ({
 		setLoading,
 		setPlaying,
 		startProgressReporting,
+		onAudioTransitionFailed,
 		onAudioTransitionReady
 	]);
 

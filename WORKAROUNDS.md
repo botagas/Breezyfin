@@ -256,14 +256,17 @@ video and create persistent A/V desynchronization.
 **Implementation:**
 
 - `usePlayerAudioTransition` pauses on the current frame and keeps the active source attached
-  during PlaybackInfo preparation. It then commits one generation-bound replacement source
+  during PlaybackInfo preparation. It then commits a generation-bound replacement source
   and restores the prior position and play/pause state.
 - The replacement uses DirectPlay, DirectStream, or Transcode negotiation for the requested
   audio track.
-- For a non-default DirectPlay track, the startup coordinator selects the native
-  `AudioTrackList` track before startup completes.
-- If native audio selection fails during a runtime transition, the transition uses the
-  controlled rollback path.
+- For explicit multi-track DirectPlay, the startup coordinator selects the native
+  track even if Jellyfin reports the selected index as its default. On webOS the
+  container default can remain enabled instead. Recheck the enabled flags when
+  playback starts and reapply the selection if the runtime reset them.
+- If discovery or verification fails, retry once with DirectPlay disabled. The
+  server URL must identify the requested audio stream. If the retry fails or needs
+  new consent, restore the previous source during runtime switching.
 - The paused progress snapshot is awaited before preparation. Successful readiness closes
   the captured old PlaySession; rollback closes the failed replacement before restoring the
   old paused session. Cancelled or decision-blocked preparations close only the session that

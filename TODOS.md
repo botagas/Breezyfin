@@ -116,8 +116,6 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
   surface without webOS evidence that the approach is safe.
   - Validate DirectPlay audio replacement and A/V sync across webOS generations.
   - Verify native AudioTrackList availability/reliability for non-default tracks.
-  - Consider a one-time DirectStream/Transcode retry when native track selection
-    is unavailable, rather than forcing transcoding for every audio change.
   - Improve readiness/error classification for native audio selection.
   - Later separate audio-transition loading UI from full-player loading/backdrop.
 - Investigate whether supported webOS generations expose a decoder-level readiness or

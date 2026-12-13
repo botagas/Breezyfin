@@ -312,32 +312,57 @@ export const usePlayerAudioTransition = ({
 				});
 				return false;
 			}
-			setPhase('swapping');
-			playbackOverrideRef.current = override;
-			operation.swapped = true;
-			const loadResult = await loadVideo(false, null, {
-				playbackPlan,
-				transitionId: operation.id,
-				deferDecisions: true,
-				deferTrackState: true,
-				suppressErrors: true
-			});
-			if (!isOperationOwned(operation)) return false;
-			if (loadResult?.status === 'stale') {
-				stopTransitionSession(operation, operation.replacementSession, operation.snapshot.playbackSession, {skipIfActive: true});
-				finishOperation(operation);
-				return false;
+			const attach = async (plan, nextOverride) => {
+				setPhase('swapping');
+				playbackOverrideRef.current = nextOverride;
+				operation.swapped = true;
+				const loadResult = await loadVideo(false, null, {
+					playbackPlan: plan,
+					transitionId: operation.id,
+					deferDecisions: true,
+					deferTrackState: true,
+					suppressErrors: true
+				});
+				if (!isOperationOwned(operation)) return null;
+				if (loadResult?.status === 'stale' || (loadResult?.status === 'attached' &&
+					!isOperationCurrent(operation, loadResult.sourceToken))) {
+					stopTransitionSession(operation, operation.replacementSession, operation.snapshot.playbackSession, {skipIfActive: true});
+					finishOperation(operation);
+					return null;
+				}
+				if (loadResult?.status !== 'attached') {
+					return {success: false, reason: loadResult?.reason || loadResult?.error?.message || 'replacement-not-attached'};
+				}
+				operation.replacementAttached = true;
+				setPhase(wasPlaying ? 'starting' : 'restoring');
+				return operation.completion.promise;
+			};
+			let outcome = await attach(playbackPlan, override);
+			if (
+				isOperationCurrent(operation) && playbackPlan.playMethod === 'DirectPlay' &&
+				['native-track-discovery-timeout', 'native-track-verification-failed'].includes(outcome?.reason)
+			) {
+				const failedToken = nativeSourceTokenRef.current;
+				const retry = {...override, disableDirectPlay: true, initialNativeAudioFallback: true};
+				const serverPlan = await preparePlaybackPlan({playbackOverride: retry});
+				if (!isOperationCurrent(operation, failedToken)) {
+					stopTransitionSession(operation, serverPlan.session, operation.replacementSession);
+					finishOperation(operation);
+					return false;
+				}
+				if (serverPlan.decision?.required ||
+					serverPlan.playMethod === 'DirectPlay' || serverPlan.tracks?.selectedAudioStreamIndex !== trackIndex) {
+					stopTransitionSession(operation, serverPlan.session, operation.replacementSession);
+					return rollback(operation, 'server-audio-unavailable');
+				}
+				stopTransitionSession(operation, operation.replacementSession, serverPlan.session);
+				operation.failedNativeToken = failedToken;
+				operation.replacementSession = serverPlan.session;
+				operation.completion = createCompletion();
+				operation.preparedAudioTracks = serverPlan.tracks.audio || [];
+				operation.resolvedTrackIndex = trackIndex;
+				outcome = await attach(serverPlan, retry);
 			}
-			if (loadResult?.status !== 'attached') {
-				return rollback(operation, loadResult?.reason || loadResult?.error?.message || 'replacement-not-attached');
-			}
-			if (!isOperationCurrent(operation, loadResult?.sourceToken || null)) {
-				finishOperation(operation);
-				return false;
-			}
-			operation.replacementAttached = true;
-			setPhase(wasPlaying ? 'starting' : 'restoring');
-			const outcome = await completion.promise;
 			if (!isOperationOwned(operation)) {
 				finishOperation(operation);
 				return false;
@@ -404,14 +429,14 @@ export const usePlayerAudioTransition = ({
 
 	const handleAudioTransitionReady = useCallback((sourceToken) => {
 		const operation = operationRef.current;
-		if (!operation || sourceToken?.runtimeContext?.audioTransition?.id !== operation.id) return false;
+		if (!operation || operation.failedNativeToken === sourceToken || sourceToken?.runtimeContext?.audioTransition?.id !== operation.id) return false;
 		operation.completion.resolve({success: true});
 		return true;
 	}, []);
 
 	const handleAudioTransitionFailed = useCallback((sourceToken, reason) => {
 		const operation = operationRef.current;
-		if (!operation || sourceToken?.runtimeContext?.audioTransition?.id !== operation.id) return false;
+		if (!operation || operation.failedNativeToken === sourceToken || sourceToken?.runtimeContext?.audioTransition?.id !== operation.id) return false;
 		operation.completion.resolve({success: false, reason});
 		return true;
 	}, []);

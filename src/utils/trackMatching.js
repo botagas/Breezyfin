@@ -434,10 +434,13 @@ export const applyNativeAudioTrackSelection = ({
 	}
 	try {
 		for (let index = 0; index < nativeTracks.length; index += 1) {
-			nativeTracks[index].enabled = index === resolved.index;
+			if (snapshot[index].enabled !== (index === resolved.index)) {
+				nativeTracks[index].enabled = index === resolved.index;
+			}
 		}
 		const appliedSnapshot = snapshotNativeAudioTracks(video);
-		const applied = appliedSnapshot[resolved.index]?.enabled === true;
+		const applied = appliedSnapshot[resolved.index]?.enabled === true &&
+			appliedSnapshot.every((track) => !track.enabled || track.index === resolved.index);
 		return {
 			applied,
 			status: applied ? 'native-applied' : 'native-failed',

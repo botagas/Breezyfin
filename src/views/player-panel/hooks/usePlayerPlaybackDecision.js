@@ -259,7 +259,7 @@ export const usePlayerPlaybackDecision = ({
 		});
 	}, [requestPlaybackDecision]);
 
-	const handleConfirmPlaybackDecision = useCallback(async () => {
+	const handleConfirmPlaybackDecision = useCallback(async (action) => {
 		if (!playbackDecisionPrompt) return;
 		if (
 			playbackDecisionPrompt.itemId !== itemId ||
@@ -294,16 +294,19 @@ export const usePlayerPlaybackDecision = ({
 		};
 		commitPlaybackDecisionPrompt(null);
 		if (type === 'unsupported-audio-switch') {
-			const proposedAudioIndex = playbackDecisionPrompt.proposedTrack?.index;
+			const convert = action === 'audio-only' && playbackDecisionPrompt.canTranscodeAudio;
+			const proposedAudioIndex = convert ? pendingAudioStreamIndex : playbackDecisionPrompt.proposedTrack?.index;
 			if (!Number.isInteger(proposedAudioIndex)) return;
-			const result = await restartForDecision({
+			const result = await restartWithPlaybackOverride({
 				audioStreamIndex: proposedAudioIndex,
+				subtitleStreamIndex,
+				extra: {audioOnlyTranscode: Boolean(convert)},
 				decisionMediaSourceId: playbackDecisionPrompt.mediaSourceId || mediaSourceId,
 				seekSeconds: Number.isFinite(Number(playbackDecisionPrompt.resumeTicks))
 					? Math.max(0, Number(playbackDecisionPrompt.resumeTicks) / 10000000)
 					: undefined,
 				toast: {
-					message: `Using ${playbackDecisionPrompt.proposedTrack?.displayTitle || playbackDecisionPrompt.proposedTrack?.title || playbackDecisionPrompt.proposedTrack?.codec || 'supported audio track'}.`,
+					message: convert ? 'Converting audio with video copy.' : `Using ${playbackDecisionPrompt.proposedTrack?.displayTitle || playbackDecisionPrompt.proposedTrack?.title || playbackDecisionPrompt.proposedTrack?.codec || 'supported audio track'}.`,
 					severity: 'warning'
 				},
 				loadingMessage: 'Switching audio track...'
@@ -432,6 +435,9 @@ export const usePlayerPlaybackDecision = ({
 	]);
 
 	const handleAlternatePlaybackDecision = useCallback(async () => {
+		if (playbackDecisionPrompt?.type === 'unsupported-audio-switch' && playbackDecisionPrompt.canTranscodeAudio) {
+			return handleConfirmPlaybackDecision('audio-only');
+		}
 		if (!playbackDecisionPrompt || playbackDecisionPrompt.type !== 'dolby-vision-original-quality') {
 			return;
 		}
@@ -471,7 +477,8 @@ export const usePlayerPlaybackDecision = ({
 		mediaSourceId,
 		playbackDecisionPrompt,
 		playbackGenerationRef,
-		restartWithPlaybackOverride
+		restartWithPlaybackOverride,
+		handleConfirmPlaybackDecision
 	]);
 
 	const handlePlaybackDecisionBack = useCallback(() => {

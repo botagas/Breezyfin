@@ -234,12 +234,11 @@ export const resolveInitialTrackSelection = ({
 	};
 };
 
-export const resolveDefaultAudioStreamIndex = ({mediaSource, audioStreams = []} = {}) => {
-	if (Number.isInteger(mediaSource?.DefaultAudioStreamIndex)) {
-		return mediaSource.DefaultAudioStreamIndex;
-	}
-	const defaultStream = audioStreams.find((stream) => stream?.IsDefault) || audioStreams[0];
-	return Number.isInteger(defaultStream?.Index) ? defaultStream.Index : null;
+export const needsNativeAudioSelection = (playMethod, audioStreams, selectedIndex, explicit) => {
+	if (playMethod !== 'DirectPlay' || audioStreams.length < 2 || !Number.isInteger(selectedIndex)) return false;
+	// Jellyfin's DefaultAudioStreamIndex can mirror the request, not the container default.
+	const containerDefault = audioStreams.find((stream) => stream.IsDefault) || audioStreams[0];
+	return explicit || selectedIndex !== containerDefault.Index;
 };
 
 export const resolvePlaybackVideoUrl = ({

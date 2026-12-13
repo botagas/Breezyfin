@@ -193,12 +193,21 @@ describe('usePlayerStartupCoordinator state', () => {
 		await waitFor(() => expect(view.video.play).toHaveBeenCalledTimes(1));
 	});
 
-	it('applies an explicit native audio selection before initial playback', async () => {
+	const startWithNativeTracks = async (state) => {
 		const view = createCoordinatorProps();
 		const nativeTracks = [
 			{language: 'en', label: 'English', enabled: true},
 			{language: 'ja', label: 'Japanese', enabled: false}
 		];
+		view.props.onInitialAudioSelectionFallback = jest.fn();
+		view.video.pause = jest.fn();
+		view.video.play.mockImplementation(async () => {
+			if (state === 'reset') {
+				nativeTracks[0].enabled = true;
+				nativeTracks[1].enabled = false;
+			}
+			if (state === 'missing') nativeTracks.pop();
+		});
 		nativeTracks.addEventListener = jest.fn();
 		nativeTracks.removeEventListener = jest.fn();
 		Object.defineProperty(view.video, 'audioTracks', {
@@ -233,9 +242,23 @@ describe('usePlayerStartupCoordinator state', () => {
 		});
 
 		await waitFor(() => expect(view.video.play).toHaveBeenCalledTimes(1));
+		return {view, nativeTracks};
+	};
+
+	it('requests server audio if the selected track disappears at startup', async () => {
+		const {view} = await startWithNativeTracks('missing');
+		await waitFor(() => expect(view.props.onInitialAudioSelectionFallback).toHaveBeenCalledWith(
+			expect.objectContaining({reason: 'native-track-verification-failed', audioStreamIndex: 2})
+		));
+		expect(view.props.reportPlaybackStartedOnce).not.toHaveBeenCalled();
+	});
+
+	it.each(['unchanged', 'reset'])('checks native audio at playback start: %s', async (state) => {
+		const {view, nativeTracks} = await startWithNativeTracks(state);
+		await waitFor(() => expect(view.props.reportPlaybackStartedOnce).toHaveBeenCalled());
 		expect(nativeTracks[0].enabled).toBe(false);
 		expect(nativeTracks[1].enabled).toBe(true);
-		expect(view.props.onInitialAudioSelectionFallback).toBeUndefined();
+		expect(view.props.onInitialAudioSelectionFallback).not.toHaveBeenCalled();
 	});
 
 	it.each([false, true])('uses the latest initial-audio fallback while rejecting a replaced source (%s)', async (replaceSource) => {

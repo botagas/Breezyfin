@@ -234,10 +234,15 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   replacement is ready, close the superseded Jellyfin PlaySession without affecting active reporting;
   on rollback close the failed replacement first, and on cancellation close whichever
   non-active prepared/superseded session normal Player teardown will not own.
-- Initial explicit DirectPlay audio selection is a separate pre-start exception: the
-  startup coordinator may inspect `AudioTrackList` through metadata/addtrack/change and
-  apply it before playback. Its bounded discovery deadline triggers a communicated
-  server remux/transcode; it must never be treated as audible readiness.
+- For multi-track DirectPlay, enforce explicit audio selection even when Jellyfin
+  returns the requested index as `DefaultAudioStreamIndex`. That value does not identify
+  the container default. Use `IsDefault` or the first audio stream for implicit selection.
+  Check the native enabled flags again at startup confirmation. These flags do not
+  prove audible output. Retry failed discovery or verification once with DirectPlay
+  disabled. A runtime retry must retain the transition and its rollback snapshot.
+- The unsupported-audio decision may offer conversion when the server provides an
+  audio encode for the requested index with video copy. Validate the new response
+  before attachment. Never replace this consent with permission to encode video.
 - The SyncPlay startup bridge also exposes the current server-clock playback target for
   local source replacement. A transition reports Ready after restoration and waits for
   authoritative Unpause rather than starting playback locally.

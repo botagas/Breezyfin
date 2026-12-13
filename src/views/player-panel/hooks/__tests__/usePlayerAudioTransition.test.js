@@ -76,6 +76,34 @@ describe('usePlayerAudioTransition', () => {
 		jest.useRealTimers();
 	});
 
+	it('retries failed native selection once with the same position and track', async () => {
+		const props = createProps();
+		props.preparePlaybackPlan.mockResolvedValueOnce({
+			playMethod: 'DirectPlay', session: {playSessionId: 'native'}
+		}).mockResolvedValueOnce({
+			playMethod: 'DirectStream', session: {playSessionId: 'server'},
+			tracks: {selectedAudioStreamIndex: 2}
+		});
+		const {result} = renderHook(() => usePlayerAudioTransition(props));
+		let transition;
+		await act(async () => { transition = result.current.requestAudioTransition(2); });
+		const failedToken = props.nativeSourceTokenRef.current;
+		await act(async () => {
+			result.current.handleAudioTransitionFailed(failedToken, 'native-track-verification-failed');
+		});
+		expect(result.current.handleAudioTransitionReady(failedToken)).toBe(false);
+		expect(props.preparePlaybackPlan.mock.calls[1][0].playbackOverride).toMatchObject({
+			audioStreamIndex: 2, subtitleStreamIndex: 4, disableDirectPlay: true, seekSeconds: 42
+		});
+		expect(props.saveAudioSelection).not.toHaveBeenCalled();
+		await act(async () => {
+			result.current.handleAudioTransitionReady(props.nativeSourceTokenRef.current);
+			await transition;
+		});
+		expect(props.saveAudioSelection).toHaveBeenCalledTimes(1);
+		expect(props.restorePlaybackSnapshot).not.toHaveBeenCalled();
+	});
+
 	it('continues after the paused progress barrier reaches its deadline', async () => {
 		jest.useFakeTimers();
 		const props = createProps();

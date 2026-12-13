@@ -41,7 +41,7 @@ import {usePlayerGroupSessions} from './player-panel/hooks/usePlayerGroupSession
 import {buildPlaybackOverride, resolveVideoSeekSeconds} from './player-panel/utils/playbackOverride';
 import {createSyncPlayStartupBridge} from './player-panel/utils/syncPlayStartupBridge';
 import {createPlaybackRuntimeContext} from './player-panel/utils/playbackRuntimeContext';
-import {resolveDefaultAudioStreamIndex} from './player-panel/utils/playerVideoLoaderHelpers';
+import {needsNativeAudioSelection} from './player-panel/utils/playerVideoLoaderHelpers';
 import {createPlaybackGenerationAllocator} from './player-panel/utils/playbackGeneration';
 import {createPlaybackRecoveryLedger, PLAYBACK_RECOVERY_KEYS} from './player-panel/utils/playbackRecoveryLedger';
 import {useBreezyfinSettingsSync} from '../hooks/useBreezyfinSettingsSync';
@@ -483,14 +483,8 @@ const PlayerPanel = ({
 		const snapshotAudioStreams = snapshot.mediaSourceData?.MediaStreams?.filter(
 			(stream) => stream?.Type === 'Audio'
 		) || [];
-		const defaultAudioStreamIndex = resolveDefaultAudioStreamIndex({
-			mediaSource: snapshot.mediaSourceData,
-			audioStreams: snapshotAudioStreams
-		});
-		const requiresNativeAudioSelection = (
-			snapshot.sourceDescriptor.playMethod === 'DirectPlay' &&
-			Number.isInteger(snapshot.currentAudioTrack) &&
-			snapshot.currentAudioTrack !== defaultAudioStreamIndex
+		const requiresNativeAudioSelection = needsNativeAudioSelection(
+			snapshot.sourceDescriptor.playMethod, snapshotAudioStreams, snapshot.currentAudioTrack, true
 		);
 		loadRequestIdRef.current += 1;
 		detachPlaybackSource({

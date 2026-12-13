@@ -69,7 +69,7 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Centralize PlayerPanel track-popup `data-track-index` click handlers | `usePlayerTrackPopupHandlers` |
 | Centralize PlayerPanel play/pause/retry/end command handlers | `usePlayerPlaybackCommands` |
 | Centralize PlayerPanel stop/focus control handlers | `usePlayerCoreControls` |
-| Centralize blocking Player decisions for unsupported audio switches, staged DV-to-HDR/SDR fallback, subtitle burn-in, and no-subtitle fallback | `usePlayerPlaybackDecision` |
+| Centralize blocking Player decisions for unsupported audio switches and audio-only conversion, staged DV-to-HDR/SDR fallback, subtitle burn-in, and no-subtitle fallback | `usePlayerPlaybackDecision` |
 | Centralize PlayerPanel layered back handling decisions | `usePlayerBackNavigation` |
 | Centralize PlayerPanel audio/subtitle popup disclosure wiring | `usePlayerDisclosures` |
 | Centralize PlayerPanel adjacent-episode checks + progress reporting ticker | `usePlayerEpisodeProgress` |
@@ -592,7 +592,7 @@ usePlayerInteractionReveal({
   - show persistent switching status immediately and bound the best-effort paused-progress
     reporting barrier to five seconds
   - serialize one runtime audio transition and lock Player actions other than Back
-  - commit one replacement source only after negotiation succeeds
+  - commit a replacement after negotiation and allow one server retry for native selection failure
   - restore metadata position before releasing startup and preserve the prior play state
   - save the selected preference only after the replacement becomes ready
   - restore the previous source in a fresh paused generation after post-swap failure
@@ -601,7 +601,7 @@ usePlayerInteractionReveal({
     or failed replacement session before decision handoff, cancellation, or rollback
   - use the SyncPlay bridge's server-clock position and wait for Ready/Unpause authority
   - use DirectPlay, DirectStream, or Transcode negotiation for replacement playback
-  - select the native audio track before startup completes for a non-default DirectPlay track
+  - use `needsNativeAudioSelection` for explicit multi-track DirectPlay and implicit non-default selections
 
   Native runtime changes must use this hook rather than enabling `AudioTrackList` and
   waiting an arbitrary delay. HLS.js remains in `usePlayerSeekAndTrackSwitching` because

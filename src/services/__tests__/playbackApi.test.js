@@ -173,11 +173,11 @@ describe('playbackApi', () => {
 			}
 		]
 	});
-	const arrangeExplicitDtsAudioFallback = () => {
+	const arrangeExplicitDtsAudioFallback = (params = '') => {
 		const source = createDvSourceWithAudioFallbackCandidate({
 			supportsDirectPlay: true,
 			supportsDirectStream: true,
-			transcodingUrl: '/Videos/item-1/master.m3u8?VideoCodec=copy&TranscodeReasons=AudioCodecNotSupported',
+			transcodingUrl: '/Videos/item-1/master.m3u8?VideoCodec=copy&TranscodeReasons=AudioCodecNotSupported' + params,
 			defaultAudioStreamIndex: 0
 		});
 		source.MediaStreams[1] = {
@@ -1024,6 +1024,32 @@ describe('playbackApi', () => {
 
 		expect(playbackInfo?.__breezyfin?.requiredDecision).toBeNull();
 		expect(playbackInfo?.__breezyfin?.playMethod).toBe('Transcode');
+	});
+
+	it.each([true, false])('offers validated audio conversion only when enabled (%s)', async (enableTranscoding) => {
+		arrangeExplicitDtsAudioFallback('&AudioStreamIndex=0&AudioCodec=aac');
+		const info = await getItemPlaybackInfo(createService(), 'item-1', {audioStreamIndex: 0, enableTranscoding});
+		expect(info.__breezyfin.requiredDecision.canTranscodeAudio).toBe(enableTranscoding);
+	});
+
+	it('converts only the requested audio without prompting again', async () => {
+		arrangeExplicitDtsAudioFallback('&AudioStreamIndex=0&AudioCodec=aac');
+		const info = await getItemPlaybackInfo(createService(), 'item-1', {
+			audioStreamIndex: 0, audioOnlyTranscode: true
+		});
+		expect(info.__breezyfin.requiredDecision).toBeNull();
+		expect(info.__breezyfin.playMethod).toBe('Transcode');
+		expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+			EnableDirectPlay: false, EnableDirectStream: false, AllowVideoStreamCopy: true,
+			AllowAudioStreamCopy: false, AudioStreamIndex: 0
+		});
+	});
+
+	it.each(['AudioStreamIndex=1', 'AudioStreamIndex=0&SubtitleMethod=Encode'])('rejects unsafe conversion: %s', async (params) => {
+		arrangeExplicitDtsAudioFallback('&AudioCodec=aac&' + params);
+		await expect(getItemPlaybackInfo(createService(), 'item-1', {
+			audioStreamIndex: 0, audioOnlyTranscode: true
+		})).rejects.toThrow('could not convert');
 	});
 
 	it('requires confirmation before replacing an explicitly selected DTS-HD track', async () => {
