@@ -320,3 +320,7 @@ Run these before packaging a release candidate:
   Japanese track with a supported Japanese alternative present. Verify the compatibility
   prompt proposes Japanese and still requires confirmation. Repeat without a compatible
   Japanese alternative and verify the saved English preference is used when available.
+- Select libbitsub for a PGS subtitle track, then repeatedly return to Details during
+  subtitle initialization. Include declining an unsupported-audio switch, remote Back,
+  and rapid item replacement. Verify no global `null.load` error, stale loaded callback,
+  or subtitle canvas remains. Verify ordinary PGS playback still works afterward.

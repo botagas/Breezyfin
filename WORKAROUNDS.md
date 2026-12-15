@@ -352,3 +352,30 @@ eligible for HLS.js fallback receive this window. The pipeline arms fallback bef
 notifying the startup coordinator. The coordinator uses the larger of twelve seconds
 and the selected window for that source's post-play watchdog. HLS.js bootstrap and
 subtitle deadlines remain independent. Explicit native errors do not wait for the timer.
+
+## WA-011: libbitsub PGS parsing after disposal
+
+**Status:** Active for pinned libbitsub 1.10.1.
+
+**Constraint:** libbitsub queues main-thread PGS parsing through `requestIdleCallback`
+or `setTimeout`. Disposal clears `pgsParser` without canceling the queued callback.
+Leaving Player during subtitle initialization can therefore cause a global `null.load`
+error. Exceptions thrown by the scheduled parser also escape the original load promise.
+
+**Implementation:** `scripts/subtitle-assets/libbitsubLifecyclePatch.cjs` adds disposal
+checks at PGS loading boundaries, captures parser identity, and routes scheduled parsing
+errors through promise rejection. Disposed loads must not publish loaded/error callbacks.
+`scripts/prepare-subtitle-package-assets.cjs` applies the patch before builds. Exact
+version and PGS-source hashes validate pristine and already-patched installations.
+`scripts/copy-subtitle-assets.cjs` rejects renderer chunks that retain the unsafe parser
+dereference. The patch does not enable VobSub or alter video/audio negotiation.
+
+**Removal condition:** Upgrade only after an upstream release handles PGS disposal
+across deferred parsing and worker completion. Verify the teardown regression on TV,
+then remove the version pin and packaging patch together. Preserve cancellation tests.
+
+**Validation:** Run the lifecycle patch tests before and after asset preparation.
+Repeat preparation to verify idempotency. Build and inspect development and production
+packages from a clean install. On TV, return to Details while PGS subtitles are loading,
+including when declining an audio switch. No global error or late loaded notification
+may occur. Normal bitmap subtitles must still render.

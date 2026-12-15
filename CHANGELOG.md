@@ -50,6 +50,8 @@ All notable changes to Breezyfin are documented in this file.
   playback decisions, and audio transitions, including hidden-prompt focus and Back handling.
 - Prioritized supported audio in the explicitly selected track's language before the saved
   preferred language when proposing a compatibility switch. Confirmation remains required.
+- Prevented deferred libbitsub PGS parsing from accessing a disposed parser after leaving
+  Player, including when declining a proposed audio-track switch.
 
 ## 0.2.2
 

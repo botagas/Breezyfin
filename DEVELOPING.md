@@ -675,3 +675,10 @@ preference. If no same-language candidate exists, the saved preference remains t
 choice. Preserve the existing default-track, codec, channel, and source-order tie breakers.
 The prompt must still require confirmation; ranking a candidate must not replace an
 explicit selection automatically or change subtitle preferences.
+
+## libbitsub PGS teardown
+
+PGS teardown safety for libbitsub is applied through the version-guarded asset preparation
+step, not through delayed Player teardown or global exception suppression. Keep the
+libbitsub pin, source-hash guards, packaged-chunk validation, and WA-011 removal condition
+aligned when updating the dependency.

@@ -1338,3 +1338,9 @@ The existing animation-frame measurement uses that stage for first-cue containme
 - `getSkipPromptPresentation` combines requested visibility, media-position eligibility,
   and blocking playback state. Player rendering, focus, shortcuts, and Back must use
   the derived visibility instead of the requested state.
+
+### libbitsub PGS lifecycle packaging patch
+- File: `scripts/subtitle-assets/libbitsubLifecyclePatch.cjs`
+- The asset preparation script patches only reviewed libbitsub 1.10.1 PGS source.
+  Pristine and patched hashes reject source drift. Runtime guards prevent deferred
+  parsing and load notifications after disposal. See WA-011 in `WORKAROUNDS.md`.
