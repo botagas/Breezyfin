@@ -1,7 +1,7 @@
 {
 	"name": "breezyfin",
 	"version": "0.2.3",
-	"description": "Jellyfin client for LG webOS TVs, built with Enact Sandstone.",
+	"description": "Jellyfin client for LG TVs running webOS 22 (webOS 7) or newer. Support for webOS 6 is experimental.",
 	"author": "",
 	"main": "src/index.js",
 	"scripts": {

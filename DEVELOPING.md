@@ -2,6 +2,31 @@
 
 This document is the detailed developer guide for architecture patterns, shared building blocks, styling conventions, and panel decomposition.
 
+## Local development
+
+Use the Node.js version from [CI](./.github/workflows/ci.yml) and the committed lockfile.
+
+```sh
+git clone https://github.com/botagas/Breezyfin.git
+cd Breezyfin
+npm ci
+npm run serve
+```
+
+Open [localhost:8080](http://localhost:8080) in a browser. To include persistent
+logging capability, start the server with
+`REACT_APP_ENABLE_PERSISTENT_LOGS=1 npm run serve` instead. Turn on **Settings >
+Diagnostics > Enable Diagnostics** to collect optional logs. This setting defaults
+to off. Critical and previously captured entries remain available in **Logs**.
+
+## Production build
+
+Run `npm run pack-p` to build production assets in `dist/`. The package includes
+`LICENSE` and the generated `THIRD_PARTY_NOTICES.txt`. The matching release tag
+identifies the package source. See [release checks](./CHECKS.md#release-oriented-checks)
+for packaging commands and [Homebrew release flow](./docs/homebrew-release-flow.md)
+for stable and development channels.
+
 ## Core principles
 
 External Home playback follows [HOME_LAUNCH.md](HOME_LAUNCH.md). The early launch inbox
