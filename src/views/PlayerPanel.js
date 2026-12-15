@@ -82,11 +82,7 @@ const PlayerPanel = ({
 	const progressIntervalRef = useRef(null);
 	const seekOffsetRef = useRef(0); // Track offset for transcoded stream seeking
 	const playbackSettingsRef = useRef({}); // Persist user playback settings between re-requests
-	const playbackSessionRef = useRef({
-		playSessionId: null,
-		mediaSourceId: null,
-		playMethod: 'DirectStream'
-	});
+	const playbackSessionRef = useRef(null);
 	const currentAudioTrackRef = useRef(null);
 	const currentSubtitleTrackRef = useRef(null);
 	const currentTimeRef = useRef(0);
@@ -311,6 +307,7 @@ const PlayerPanel = ({
 		focusSkipOverlayAction,
 		handleStop
 	} = usePlayerCoreControls({
+		lastProgressRef,
 		skipOverlayFocusAllowedRef,
 		item,
 		videoRef,

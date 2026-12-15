@@ -629,6 +629,9 @@ usePlayerInteractionReveal({
 - Purpose:
   - report `PlaybackStart` once per item/session/generation
   - serialize progress, pause, seek, and stop reporting
+  - `usePlayerCoreControls` captures the stop before video teardown. It uses the last
+    recorded position if the video ref is gone. A null session ref means there is
+    nothing to report, not that Jellyfin omitted the session ID.
   - coalesce timer ticks while preserving the latest forced state; forced callers await
     their queued report attempt rather than the request that happened to be active
   - stop captured superseded sessions through immutable session metadata without stopping

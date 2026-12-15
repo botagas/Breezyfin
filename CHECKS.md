@@ -117,6 +117,12 @@ Run these before packaging a release candidate:
 
 ### Playback/path validation
 
+- For #44, play an episode past the server resume threshold, then press Back.
+  Check Jellyfin for one stop at the current position and no trailing stop at zero.
+  Reopen and verify resume. Repeat with Next Episode and autoplay. Confirm that
+  cleanup does not report a stop for the new episode before playback starts.
+  Check separate session stops during audio switching by PlaySessionId.
+
 - Start native HLS from a slow or cold server that takes more than 3.5 seconds to
   produce startup evidence. Verify playback can start before the 10-second fallback
   without switching engines. Force a native error and verify immediate fallback.

@@ -21,6 +21,8 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Prevented repeated Player cleanup from overwriting the saved resume position with
+  a second stop report at zero (#44).
 - Fixed Direct Play ignoring selected audio when Jellyfin reports the requested track as its default. Added a one-time server retry and an audio-only conversion option for compatible server streams.
 
 - Matched equivalent audio and subtitle language codes across Jellyfin and the player.
