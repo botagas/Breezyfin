@@ -7,8 +7,8 @@ import {SETTINGS_DISCLOSURE_KEYS} from '../constants';
 import {KeyCodes} from '../../../utils/keyCodes';
 
 jest.mock('@enact/spotlight', () => ({focus: jest.fn(() => true)}));
-jest.mock('../../../components/PanelActionButton', () => function TestAction({children, ...rest}) {
-	return <button {...rest}>{children}</button>;
+jest.mock('../../../components/PanelActionButton', () => function TestAction({children, minWidth, focusEffect, ...rest}) {
+	return <button data-min-width={String(minWidth)} data-focus-effect={focusEffect} {...rest}>{children}</button>;
 });
 
 describe('technical Settings help', () => {
@@ -25,6 +25,8 @@ describe('technical Settings help', () => {
 		);
 		const primary = screen.getByRole('button', {name: 'Bitrate'});
 		const helpButton = screen.getByRole('button', {name: 'Help: Maximum Bitrate'});
+		expect(helpButton.dataset.minWidth).toBe('false');
+		expect(helpButton.dataset.focusEffect).toBe('static');
 		fireEvent.click(helpButton);
 		expect(change).not.toHaveBeenCalled();
 		expect(help.show).toHaveBeenCalledWith('maxBitrate', helpButton);

@@ -261,3 +261,6 @@ Technical Settings rows compose the existing setting control with a sibling
 `PanelActionButton`. Help uses the existing shared button tokens and Settings popup
 surface. The row uses flex layout and margins without new theme colors, blur effects,
 or animations. Compatibility-specific adjustments must remain in compat files.
+The question-mark action disables Sandstone's text-button minimum width and uses a
+fixed 2.25rem circle with static focus geometry. Other panel action buttons keep their
+existing dimensions.

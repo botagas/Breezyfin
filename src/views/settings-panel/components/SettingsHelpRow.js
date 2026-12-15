@@ -35,6 +35,8 @@ const SettingsHelpRow = ({settingKey, help, children}) => {
 			{cloneElement(children, {'data-settings-primary': true})}
 			<PanelActionButton
 				size="small"
+				minWidth={false}
+				focusEffect="static"
 				className={css.settingHelpButton}
 				data-settings-help
 				aria-label={`Help: ${TECHNICAL_SETTINGS_HELP[settingKey].title}`}

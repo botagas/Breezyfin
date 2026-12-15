@@ -292,6 +292,8 @@ Run these before packaging a release candidate:
 ### 0.2.3 playback and settings regression matrix
 
 - Open technical setting help with pointer and 5-way input in Classic and Elegant.
+  Verify the question-mark action remains circular rather than expanding into a wide
+  text button, including while focused or hovered.
   Verify RIGHT enters help, LEFT returns, and UP/DOWN moves to the adjacent setting row.
   Verify ENTER on the setting retains its existing action and clicking help does not
   change the setting. Disabled settings must retain an actionable help button.
