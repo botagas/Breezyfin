@@ -258,6 +258,9 @@ video and create persistent A/V desynchronization.
 - `usePlayerAudioTransition` pauses on the current frame and keeps the active source attached
   during PlaybackInfo preparation. It then commits a generation-bound replacement source
   and restores the prior position and play/pause state.
+- When a user accepts a supported alternative during a track switch, the player
+  starts a controlled replacement from the pre-prompt position and play state.
+  Initial playback decisions and explicit audio conversion keep the restart path.
 - The replacement uses DirectPlay, DirectStream, or Transcode negotiation for the requested
   audio track.
 - For explicit multi-track DirectPlay, the startup coordinator selects the native
@@ -278,8 +281,18 @@ video and create persistent A/V desynchronization.
   before startup. A failed committed swap restores the previous source in a fresh paused
   generation; preparation failure leaves the original paused source attached.
 - During initial DirectPlay startup, the startup coordinator can select an explicit native
-  audio track through `AudioTrackList`. Its bounded discovery deadline is not an
-  audible-readiness timer.
+  audio track through `AudioTrackList`. The coordinator allows 10 seconds for metadata
+  and then 1.8 seconds for track discovery. A successful selection releases the audio
+  gate immediately. The coordinator checks the list again at each deadline because
+  a runtime may omit track events. These deadlines do not measure audible readiness.
+- The coordinator selects native audio before restoring the position. It allows
+  five seconds for a requested seek to emit `seeked` with `seeking` false and
+  the position within 0.35 seconds of the target. A matching timestamp alone
+  does not confirm that the decoder completed a seek.
+- For a nonzero native audio resume, the coordinator requires at least 0.25 seconds
+  of forward playback before it confirms startup. Paused replacements stay paused.
+  On an SDR native audio stall, the player can retry with DirectPlay disabled
+  without forcing a video encode. Jellyfin determines whether it can copy video.
 - If the client cannot select the native audio track during initial DirectPlay startup, it
   can use the server remux/transcode fallback.
 - HLS.js remains in-place only when the current instance emits the matching

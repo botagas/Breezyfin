@@ -62,6 +62,7 @@ export const usePlayerPlaybackDecision = ({
 		decisionMediaSourceId = mediaSourceId,
 		seekSeconds = resolveVideoSeekSeconds(videoRef.current) || currentTimeRef.current || 0,
 		extra = {},
+		newAudioSelection = false,
 		toast = null,
 		loadingMessage = 'Restarting stream...'
 	} = {}) => {
@@ -83,7 +84,7 @@ export const usePlayerPlaybackDecision = ({
 		} catch (fallbackError) {
 			console.warn('Failed while preparing playback decision restart:', fallbackError);
 		}
-		return await loadVideoRef.current?.();
+		return await loadVideoRef.current?.(false, null, {newAudioSelection});
 	}, [
 		currentAudioTrack,
 		currentSubtitleTrack,
@@ -259,8 +260,8 @@ export const usePlayerPlaybackDecision = ({
 		});
 	}, [requestPlaybackDecision]);
 
-	const handleConfirmPlaybackDecision = useCallback(async (action) => {
-		if (!playbackDecisionPrompt) return;
+	const handleConfirmPlaybackDecision = useCallback(async (action, requestAudioTransition) => {
+		if (!playbackDecisionPrompt || playbackDecisionPromptRef.current !== playbackDecisionPrompt || exitInProgressRef.current) return;
 		if (
 			playbackDecisionPrompt.itemId !== itemId ||
 			playbackDecisionPrompt.generation !== playbackGenerationRef.current ||
@@ -297,8 +298,12 @@ export const usePlayerPlaybackDecision = ({
 			const convert = action === 'audio-only' && playbackDecisionPrompt.canTranscodeAudio;
 			const proposedAudioIndex = convert ? pendingAudioStreamIndex : playbackDecisionPrompt.proposedTrack?.index;
 			if (!Number.isInteger(proposedAudioIndex)) return;
+			if (!convert && playbackDecisionPrompt.pendingAudioSelection && playbackDecisionPrompt.audioSnapshot) {
+				return requestAudioTransition(proposedAudioIndex, playbackDecisionPrompt.audioSnapshot);
+			}
 			const result = await restartWithPlaybackOverride({
 				audioStreamIndex: proposedAudioIndex,
+				newAudioSelection: !convert,
 				subtitleStreamIndex,
 				extra: {audioOnlyTranscode: Boolean(convert)},
 				decisionMediaSourceId: playbackDecisionPrompt.mediaSourceId || mediaSourceId,
@@ -395,6 +400,7 @@ export const usePlayerPlaybackDecision = ({
 		audioTracks,
 		commitPlaybackDecisionPrompt,
 		currentAudioTrack,
+		exitInProgressRef,
 		itemId,
 		mediaSourceId,
 		playbackDecisionPrompt,

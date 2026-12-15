@@ -1,4 +1,5 @@
 import {act, renderHook} from '@testing-library/react';
+import {usePlayerPlaybackDecision} from '../usePlayerPlaybackDecision';
 
 import {
 	AUDIO_TRANSITION_PROGRESS_BARRIER_TIMEOUT_MS,
@@ -76,7 +77,51 @@ describe('usePlayerAudioTransition', () => {
 		jest.useRealTimers();
 	});
 
-	it('retries failed native selection once with the same position and track', async () => {
+	it.each([true, false])('accepts a suggested track through the controlled switch (paused=%s)', async (paused) => {
+		const props = createProps();
+		props.videoRef.current.paused = paused;
+		props.handleStop = jest.fn();
+		props.setLoading = jest.fn();
+		props.setLoadingStatusMessage = jest.fn();
+		props.preparePlaybackPlan.mockResolvedValueOnce({
+			session: {playSessionId: 'unsupported'},
+			tracks: {selectedAudioStreamIndex: 3},
+			decision: {required: {type: 'unsupported-audio-switch', proposedTrack: {index: 2}}}
+		});
+		const {result} = renderHook(() => {
+			const decision = usePlayerPlaybackDecision(props);
+			const audio = usePlayerAudioTransition({...props, requestPlaybackDecision: decision.requestPlaybackDecision});
+			return {...decision, ...audio};
+		});
+		await act(async () => { await result.current.requestAudioTransition(3); });
+		expect(props.videoRef.current.paused).toBe(true);
+		props.videoRef.current.currentTime = 0;
+		let transition;
+		await act(async () => {
+			const confirm = () => result.current.handleConfirmPlaybackDecision('confirm', result.current.requestAudioTransition);
+			transition = confirm();
+			await confirm();
+		});
+		expect(props.handleStop).not.toHaveBeenCalled();
+		expect(props.loadVideo).toHaveBeenCalledTimes(1);
+		expect(props.loadVideo.mock.calls[0][2]).toMatchObject({newAudioSelection: true, deferTrackState: true});
+		expect(props.playbackOverrideRef.current).toMatchObject({
+			audioStreamIndex: 2, subtitleStreamIndex: 4, seekSeconds: 42,
+			audioTransition: {startPaused: paused, seekSeconds: 42}
+		});
+		expect(props.saveAudioSelection).not.toHaveBeenCalled();
+		await act(async () => {
+			result.current.handleAudioTransitionReady(props.nativeSourceTokenRef.current);
+			await transition;
+		});
+		expect(props.saveAudioSelection).toHaveBeenCalledWith(2, props.audioTracks);
+		expect(props.appendPlaybackDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+			stage: 'transition-result',
+			message: expect.stringContaining(`requested=2 negotiated=2 applied=2 alternativeFor=3 startPaused=${paused}`)
+		}));
+	});
+
+	it.each(['native-track-verification-failed', 'native-audio-stalled'])('retries %s once with the same position and track', async (reason) => {
 		const props = createProps();
 		props.preparePlaybackPlan.mockResolvedValueOnce({
 			playMethod: 'DirectPlay', session: {playSessionId: 'native'}
@@ -89,9 +134,10 @@ describe('usePlayerAudioTransition', () => {
 		await act(async () => { transition = result.current.requestAudioTransition(2); });
 		const failedToken = props.nativeSourceTokenRef.current;
 		await act(async () => {
-			result.current.handleAudioTransitionFailed(failedToken, 'native-track-verification-failed');
+			result.current.handleAudioTransitionFailed(failedToken, reason);
 		});
 		expect(result.current.handleAudioTransitionReady(failedToken)).toBe(false);
+		expect(props.loadVideo.mock.calls[1][2].newAudioSelection).toBe(false);
 		expect(props.preparePlaybackPlan.mock.calls[1][0].playbackOverride).toMatchObject({
 			audioStreamIndex: 2, subtitleStreamIndex: 4, disableDirectPlay: true, seekSeconds: 42
 		});

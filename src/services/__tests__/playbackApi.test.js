@@ -1067,6 +1067,28 @@ describe('playbackApi', () => {
 		}));
 	});
 
+	it('offers compatible Japanese audio before the saved English preference without changing the explicit selection', async () => {
+		const service = createService();
+		const source = createMediaSource('DV', {
+			supportsDirectPlay: true,
+			supportsDirectStream: true,
+			defaultAudioStreamIndex: 0,
+			audioStreams: [
+				{Index: 0, Codec: 'dts-hd', Language: 'jpn', Channels: 8},
+				{Index: 1, Codec: 'eac3', Language: 'eng', Channels: 6, IsDefault: true},
+				{Index: 2, Codec: 'aac', Language: 'jpn', Channels: 2}
+			]
+		});
+		global.fetch.mockResolvedValue({ok: true, json: async () => ({MediaSources: [source]})});
+		const playbackInfo = await getItemPlaybackInfo(service, 'item-1', {audioStreamIndex: 0, preferredAudioLanguage: 'eng'});
+		expect(playbackInfo.__breezyfin.requiredDecision).toEqual(expect.objectContaining({
+			type: 'unsupported-audio-switch',
+			selectedTrack: expect.objectContaining({index: 0, language: 'jpn'}),
+			proposedTrack: expect.objectContaining({index: 2, language: 'jpn'})
+		}));
+		expect(JSON.parse(global.fetch.mock.calls[0][1].body).AudioStreamIndex).toBe(0);
+	});
+
 	it('does not auto-replace an unsupported audio track remapped from explicit intent', async () => {
 		const service = createService();
 		arrangeExplicitDtsAudioFallback();

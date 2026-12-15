@@ -179,6 +179,24 @@ describe('Dolby Vision playback safety', () => {
 });
 
 describe('explicit audio compatibility decisions', () => {
+	it.each([
+		['jpn', 'eng', true, 3],
+		[' JPN ', 'eng', true, 3],
+		['jpn', 'eng', false, 2],
+		['', 'eng', true, 2]
+	])('ranks alternatives for selected language %p before preference %p (same-language available: %p)', (language, preference, sameLanguageAvailable, expectedIndex) => {
+		const result = findSupportedAudioSwitch({
+			mediaSource: createDolbyVisionSource({audioStreams: [
+				{Index: 1, Codec: 'dts-hd', Language: language, Channels: 8},
+				{Index: 2, Codec: 'eac3', Language: 'eng', Channels: 6, IsDefault: true},
+				{Index: 3, Codec: sameLanguageAvailable ? 'aac' : 'dts', Language: 'jpn', Channels: 2}
+			]}),
+			selectedAudioStreamIndex: 1,
+			preferredAudioLanguage: preference
+		});
+		expect(result.proposedTrack.index).toBe(expectedIndex);
+	});
+
 	it('proposes a supported same-language alternative for DTS-HD', () => {
 		const result = findSupportedAudioSwitch({
 			mediaSource: createDolbyVisionSource({

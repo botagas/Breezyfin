@@ -614,16 +614,28 @@ const PlayerPanel = ({
 	const trackTransitionActive = audioTransition.active || inlineAudioSwitchActive;
 
 	const handleInitialNativeAudioFallback = useCallback(async ({
+		sourceToken,
 		reason,
 		audioStreamIndex,
 		subtitleStreamIndex
 	}) => {
+		if (!sourceToken || exitInProgressRef.current || sourceToken !== nativeSourceTokenRef.current) return;
+		const recoveryClaim = playbackRecoveryLedger.claim(
+			sourceToken.generation,
+			PLAYBACK_RECOVERY_KEYS.nativeAudioFallback
+		);
+		if (!recoveryClaim.accepted) {
+			if (recoveryClaim.reason === 'already-claimed' || recoveryClaim.reason === 'generation-not-started') {
+				showPlaybackError('The selected audio track could not be started. Retry or select another track.', {detachMedia: true});
+			}
+			return;
+		}
 		const overrideCandidate = buildPlaybackOverride({
 			baseOptions: playbackOptions,
 			mediaSourceId: mediaSourceData?.Id,
 			audioStreamIndex,
 			subtitleStreamIndex,
-			seekSeconds: resolveVideoSeekSeconds(videoRef.current) || currentTime || 0,
+			seekSeconds: resolveVideoSeekSeconds(videoRef.current) || playbackOverrideRef.current?.seekSeconds || currentTime || 0,
 			extra: {
 				disableDirectPlay: true,
 				initialNativeAudioFallback: true
@@ -646,14 +658,6 @@ const PlayerPanel = ({
 			console.warn('Failed while preparing native audio fallback:', fallbackError);
 		}
 		if (!isRecoveryTransactionCurrent(recoveryOperation)) {
-			completeRecoveryTransaction(recoveryOperation);
-			return;
-		}
-		const recoveryClaim = playbackRecoveryLedger.claim(
-			playbackGenerationRef.current,
-			PLAYBACK_RECOVERY_KEYS.nativeAudioFallback
-		);
-		if (!recoveryClaim.accepted) {
 			completeRecoveryTransaction(recoveryOperation);
 			return;
 		}
@@ -693,7 +697,7 @@ const PlayerPanel = ({
 		playbackOptions,
 		playbackOverrideRef,
 		playbackRecoveryLedger,
-		playbackGenerationRef,
+		showPlaybackError,
 		nativeSourceTokenRef,
 		setLoading,
 		setLoadingStatusMessage,
@@ -727,6 +731,7 @@ const PlayerPanel = ({
 	), [requestSubtitleRendererFallback]);
 	const {
 		status: playbackStartupStatus,
+		awaitingProgress,
 		registerPlaybackSource,
 		invalidatePlaybackSource,
 		reportPlaybackEngineReady,
@@ -1193,13 +1198,13 @@ const PlayerPanel = ({
 			onPause: handleVideoPause,
 			onClick: trackTransitionActive ? undefined : groupSessions.handleSurfaceClick,
 			error,
-			loading,
+			loading: loading && !awaitingProgress,
 			loadingStatusMessage,
 			backdropUrls: getPlayerBackdropCandidates(item, jellyfinService),
 			showBackdrop: Boolean(
 				error ||
 				playbackDecisionPrompt ||
-				(loading && !audioTransition.active)
+				(loading && !awaitingProgress && !audioTransition.active)
 			),
 			seekFeedback,
 			externalSubtitleLayerRef,
@@ -1231,7 +1236,7 @@ const PlayerPanel = ({
 		playbackDecision: {
 			open: Boolean(playbackDecisionPrompt),
 			prompt: playbackDecisionPrompt,
-			onConfirm: handleConfirmPlaybackDecision,
+			onConfirm: () => handleConfirmPlaybackDecision('confirm', audioTransition.requestAudioTransition),
 			onAlternate: handleAlternatePlaybackDecision,
 			onDecline: handleDeclinePlaybackDecision,
 			onBack: handlePlaybackDecisionBack,

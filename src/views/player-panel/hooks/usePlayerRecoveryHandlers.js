@@ -452,12 +452,18 @@ export const usePlayerRecoveryHandlers = ({
 			});
 			return false;
 		}
+		const token = nativeSourceTokenRef.current;
+		const retryServerAudio = (reasonText === 'playback stalled' || reasonText === 'startup-no-progress') &&
+			token?.playMethod === 'DirectPlay' && token.runtimeContext?.requiresInitialNativeAudioSelection &&
+			token.runtimeContext.dynamicRange?.id === 'SDR' &&
+			!playbackRecoveryLedger?.get(token.generation)?.claims?.nativeAudioFallback;
 		const overrideCandidate = buildPlaybackOverride({
 			baseOptions: playbackOptions,
 			mediaSourceId: mediaSourceData?.Id,
 			audioStreamIndex: currentAudioTrackRef.current,
 			subtitleStreamIndex: currentSubtitleTrackRef.current,
-			seekSeconds: resolveVideoSeekSeconds(videoRef.current)
+			seekSeconds: resolveVideoSeekSeconds(videoRef.current),
+			extra: retryServerAudio ? {disableDirectPlay: true, initialNativeAudioFallback: true} : {}
 		});
 		const recoveryOperation = beginRecoveryTransaction('transcode-fallback', overrideCandidate);
 		try {
@@ -472,35 +478,35 @@ export const usePlayerRecoveryHandlers = ({
 		}
 		const transcodeClaim = playbackRecoveryLedger?.claim(
 			playbackGenerationRef.current,
-			recoveryAction.claim
+			retryServerAudio ? PLAYBACK_RECOVERY_KEYS.nativeAudioFallback : recoveryAction.claim
 		);
 		if (transcodeClaim && !transcodeClaim.accepted) {
 			completeRecoveryTransaction(recoveryOperation);
 			return false;
 		}
-		transcodeFallbackAttemptedRef.current = true;
-		console.warn('[Player] Attempting transcode fallback. Reason:', reason);
+		if (!retryServerAudio) transcodeFallbackAttemptedRef.current = true;
 		appendPlaybackDiagnostic?.({
 			scope: 'runtime-fallback',
-			stage: 'transcode-fallback',
+			stage: retryServerAudio ? 'server-audio-retry' : 'transcode-fallback',
 			status: 'applied',
 			reason: String(reason || 'playback-failure'),
-			message: 'Retrying playback with forced transcoding.'
+			message: retryServerAudio ? 'Retrying selected audio with DirectPlay disabled.' : 'Retrying playback with forced transcoding.'
 		});
 		playbackOverrideRef.current = recoveryOperation.overrideCandidate;
-		setToastMessage(recoveryAction.toast);
+		setToastMessage(retryServerAudio ? 'Retrying selected audio through Jellyfin...' : recoveryAction.toast);
 		setError(null);
 		setLoading(true);
 		setLoadingStatusMessage('Restarting stream...');
 		try {
 			if (loadVideoRef.current) {
-				await loadVideoRef.current(true);
+				await loadVideoRef.current(!retryServerAudio);
 			}
 		} finally {
 			completeRecoveryTransaction(recoveryOperation);
 		}
 		return true;
 	}, [
+		nativeSourceTokenRef,
 		beginRecoveryTransaction,
 		completeRecoveryTransaction,
 		handleStop,

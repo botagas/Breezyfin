@@ -273,12 +273,12 @@ export const findSupportedAudioSwitch = ({
 			isSupportedAudioCodec(stream?.Codec)
 		))
 		.sort((left, right) => {
-			const leftPreferred = preferredLanguage && left.language === preferredLanguage;
-			const rightPreferred = preferredLanguage && right.language === preferredLanguage;
-			if (leftPreferred !== rightPreferred) return rightPreferred ? 1 : -1;
 			const leftSameLanguage = selectedLanguage && left.language === selectedLanguage;
 			const rightSameLanguage = selectedLanguage && right.language === selectedLanguage;
 			if (leftSameLanguage !== rightSameLanguage) return rightSameLanguage ? 1 : -1;
+			const leftPreferred = preferredLanguage && left.language === preferredLanguage;
+			const rightPreferred = preferredLanguage && right.language === preferredLanguage;
+			if (leftPreferred !== rightPreferred) return rightPreferred ? 1 : -1;
 			if (left.stream.IsDefault !== right.stream.IsDefault) return left.stream.IsDefault ? -1 : 1;
 			if (left.codecPriority !== right.codecPriority) return right.codecPriority - left.codecPriority;
 			if (left.channels !== right.channels) return right.channels - left.channels;

@@ -56,6 +56,20 @@ describe('usePlayerPlaybackDecision', () => {
 		expect(props.playbackOverrideRef.current).toBeNull();
 	});
 
+	it('starts a new audio selection when accepting a supported alternative', async () => {
+		const props = createProps();
+		const {result} = renderHook(() => usePlayerPlaybackDecision(props));
+		await act(async () => {
+			await result.current.requestPlaybackDecision({
+				type: 'unsupported-audio-switch', proposedTrack: {index: 1},
+				audioStreamIndex: 2, subtitleStreamIndex: -1, itemId: 'item-1', generation: 4
+			});
+		});
+		await act(async () => { await result.current.handleConfirmPlaybackDecision(); });
+		expect(props.loadVideoRef.current).toHaveBeenCalledWith(false, null, {newAudioSelection: true});
+		expect(props.playbackOverrideRef.current).toMatchObject({audioStreamIndex: 1, subtitleStreamIndex: -1});
+	});
+
 	it('keeps the original stream and subtitles Off for audio conversion', async () => {
 		const props = createProps();
 		const {result} = renderHook(() => usePlayerPlaybackDecision(props));

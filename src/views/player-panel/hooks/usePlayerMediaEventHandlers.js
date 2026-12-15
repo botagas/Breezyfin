@@ -1,3 +1,4 @@
+import {ownsAudioPosition} from './nativeAudioPreparation';
 import {useCallback} from 'react';
 import {redactSensitiveUrl} from '../../../utils/sensitiveData';
 
@@ -81,7 +82,7 @@ export const usePlayerMediaEventHandlers = ({
 
 	const handleLoadedMetadata = useCallback((event) => {
 		if (!isCurrentNativeEvent(event)) return;
-		if (videoRef.current) {
+		if (videoRef.current && !ownsAudioPosition(nativeSourceTokenRef.current)) {
 			const overrideSeek = playbackOverrideRef.current?.seekSeconds;
 			if (typeof overrideSeek === 'number') {
 				videoRef.current.currentTime = overrideSeek;
@@ -142,7 +143,8 @@ export const usePlayerMediaEventHandlers = ({
 			setCurrentTime(actualTime);
 			checkSkipSegments(actualTime);
 			lastProgressRef.current = {time: actualTime, timestamp: Date.now()};
-			if (videoRef.current.paused === false && Math.abs(actualTime - previousTime) >= 0.25) {
+			if (videoRef.current.paused === false && !videoRef.current.seeking &&
+				(actualTime - previousTime >= 0.25 || (ownsAudioPosition(nativeSourceTokenRef.current) && actualTime > previousTime))) {
 				onPlaybackEvidence?.('timeline-progress', nativeSourceTokenRef.current);
 			}
 		}

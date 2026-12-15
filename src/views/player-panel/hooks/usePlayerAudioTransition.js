@@ -200,18 +200,19 @@ export const usePlayerAudioTransition = ({
 		stopTransitionSession
 	]);
 
-	const requestAudioTransition = useCallback(async (trackIndex) => {
+	const requestAudioTransition = useCallback(async (trackIndex, audioSnapshot = null) => {
 		if (
 			operationRef.current ||
 			!Number.isInteger(trackIndex) ||
-			trackIndex === currentAudioTrack ||
+			(trackIndex === currentAudioTrack && !audioSnapshot) ||
+			exitInProgressRef.current ||
 			!videoRef.current
 		) return false;
 		const video = videoRef.current;
-		const localPosition = resolveVideoSeekSeconds(video);
+		const localPosition = audioSnapshot?.position ?? resolveVideoSeekSeconds(video);
 		const position = Number(resolveTransitionPosition?.(localPosition));
 		const resolvedPosition = Number.isFinite(position) ? Math.max(0, position) : localPosition;
-		const wasPlaying = video.paused === false && video.ended !== true;
+		const wasPlaying = audioSnapshot?.wasPlaying ?? (video.paused === false && video.ended !== true);
 		const sourceDescriptor = captureSourceDescriptor?.();
 		if (!sourceDescriptor) return false;
 		const completion = createCompletion();
@@ -237,6 +238,19 @@ export const usePlayerAudioTransition = ({
 			}
 		};
 		operationRef.current = operation;
+		const startedAt = Date.now();
+		const logTransition = (stage, status, applied = null) => {
+			appendPlaybackDiagnostic?.({
+				scope: 'audio-track', stage, status,
+				reason: operation.id,
+				message: [
+					`requested=${trackIndex} negotiated=${operation.resolvedTrackIndex ?? '-'} applied=${applied ?? '-'}`,
+					`alternativeFor=${audioSnapshot?.requestedIndex ?? '-'} startPaused=${!wasPlaying} paused=${video.paused}`,
+					`target=${resolvedPosition} elapsedMs=${Date.now() - startedAt}`
+				].join(' ')
+			});
+		};
+		logTransition('transition-request', 'requested');
 		setPhase('preparing');
 		video.pause();
 		setToastMessage({
@@ -292,6 +306,7 @@ export const usePlayerAudioTransition = ({
 				: trackIndex;
 			const requiredDecision = playbackPlan?.decision?.required || null;
 			if (requiredDecision) {
+				logTransition('transition-decision', 'pending');
 				stopTransitionSession(
 					operation,
 					operation.replacementSession,
@@ -302,6 +317,7 @@ export const usePlayerAudioTransition = ({
 					...requiredDecision,
 					audioStreamIndex: operation.resolvedTrackIndex,
 					pendingAudioSelection: true,
+					audioSnapshot: {position: resolvedPosition, wasPlaying, requestedIndex: trackIndex},
 					generation: operation.generation,
 					itemId: sourceDescriptor.runtimeContext?.itemId,
 					mediaSourceId: requiredDecision.mediaSourceId || preparedSource?.Id || mediaSourceData?.Id,
@@ -313,11 +329,14 @@ export const usePlayerAudioTransition = ({
 				return false;
 			}
 			const attach = async (plan, nextOverride) => {
+				logTransition('transition-attach', 'requested');
 				setPhase('swapping');
 				playbackOverrideRef.current = nextOverride;
+				const newAudioSelection = Boolean(audioSnapshot) && !operation.swapped;
 				operation.swapped = true;
 				const loadResult = await loadVideo(false, null, {
 					playbackPlan: plan,
+					newAudioSelection,
 					transitionId: operation.id,
 					deferDecisions: true,
 					deferTrackState: true,
@@ -340,7 +359,7 @@ export const usePlayerAudioTransition = ({
 			let outcome = await attach(playbackPlan, override);
 			if (
 				isOperationCurrent(operation) && playbackPlan.playMethod === 'DirectPlay' &&
-				['native-track-discovery-timeout', 'native-track-verification-failed'].includes(outcome?.reason)
+				['native-track-discovery-timeout', 'native-track-verification-failed', 'native-audio-stalled'].includes(outcome?.reason)
 			) {
 				const failedToken = nativeSourceTokenRef.current;
 				const retry = {...override, disableDirectPlay: true, initialNativeAudioFallback: true};
@@ -367,7 +386,11 @@ export const usePlayerAudioTransition = ({
 				finishOperation(operation);
 				return false;
 			}
-			if (!outcome?.success) return rollback(operation, outcome?.reason || 'replacement-startup-failed');
+			if (!outcome?.success) {
+				logTransition('transition-result', 'failed');
+				return rollback(operation, outcome?.reason || 'replacement-startup-failed');
+			}
+			logTransition('transition-result', 'ready', operation.resolvedTrackIndex);
 			stopTransitionSession(
 				operation,
 				operation.snapshot.playbackSession,
@@ -403,6 +426,7 @@ export const usePlayerAudioTransition = ({
 		captureSourceDescriptor,
 		currentAudioTrack,
 		currentSubtitleTrack,
+		exitInProgressRef,
 		finishOperation,
 		isOperationOwned,
 		isOperationCurrent,

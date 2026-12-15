@@ -75,7 +75,7 @@ export const createPlaybackRecoveryLedger = ({
 		}
 	};
 
-	const beginGeneration = (generation, {itemId = activeItemId} = {}) => {
+	const beginGeneration = (generation, {itemId = activeItemId, newAudioSelection = false} = {}) => {
 		if (!isGeneration(generation)) return null;
 		const existingRecord = records.get(generation);
 		if (existingRecord) {
@@ -95,6 +95,8 @@ export const createPlaybackRecoveryLedger = ({
 			itemId || activeItemId,
 			canCarryItemScope ? previousRecord : null
 		);
+		// An accepted alternative is a new selection, not another automatic recovery.
+		if (newAudioSelection) record.claims.nativeAudioFallback = false;
 		records.set(generation, record);
 		activeGeneration = generation;
 		activeItemId = record.itemId;

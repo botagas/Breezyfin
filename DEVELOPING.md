@@ -207,9 +207,10 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   A session rebuild must await load admission instead of scheduling an untracked restart.
   Recovery budgets are then claimed atomically through `createPlaybackRecoveryLedger`
   before replacement side effects. HLS, subtitle, dynamic-range, reload, and terminal state reset per
-  generation. Session rebuild, transcode fallback, and native-audio fallback carry across
-  replacement generations for the same item and reset only for a new item or explicit
-  Retry.
+  generation. Session rebuild and transcode fallback carry across replacements for
+  the same item and reset only for a new item or explicit Retry. Native audio follows
+  the same rule except that accepting a supported alternative starts a new audio
+  selection. Claim its single server retry before stopping the source.
 - Player startup authority belongs to `usePlayerStartupCoordinator`. Source and loader
   hooks must not add competing playback-start timers. Engine bootstrap, client-subtitle
   preparation, and post-`play()` progress have independent deadlines. The subtitle
@@ -217,7 +218,11 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   renderer diagnostics rerender. Playback startup completion and Jellyfin `PlaybackStart`
   reporting are committed once from the active generation after its engine is ready,
   its `play()` request has been issued, and that request resolves or produces `playing`
-  or genuine timeline advancement.
+  or genuine timeline advancement. For a nonzero resume with native audio selection,
+  the coordinator must confirm forward progress after position restoration before
+  it commits startup. The media surface may hide the loading overlay and backdrop
+  on an active, unpaused `playing` event while the progress check remains active.
+  A paused track replacement does not start playback.
 - The startup coordinator's reducer is authority only for visible lifecycle phase and
   legal generation/source transitions. Media objects, source tokens, timers, current
   time, and final event-validity checks remain in refs. `sourceVersion` remains an effect
@@ -661,3 +666,12 @@ The pipeline arms its fallback before registering engine readiness. The startup 
 uses that token to extend its post-play watchdog without changing other engines' budgets.
 Do not read live Settings from an active timeout callback or restart timers on Settings
 rerenders. Keep explicit-error recovery and dynamic-range eligibility authoritative.
+
+## Explicit audio compatibility suggestions
+
+When the explicitly selected audio codec is unsupported, the compatibility prompt must
+prefer a supported track in the selected track's language before the saved language
+preference. If no same-language candidate exists, the saved preference remains the next
+choice. Preserve the existing default-track, codec, channel, and source-order tie breakers.
+The prompt must still require confirmation; ranking a candidate must not replace an
+explicit selection automatically or change subtitle preferences.

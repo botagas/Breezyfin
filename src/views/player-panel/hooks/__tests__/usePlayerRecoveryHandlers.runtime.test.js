@@ -220,6 +220,24 @@ describe('usePlayerRecoveryHandlers runtime isolation', () => {
 		expect(props.loadVideoRef.current).not.toHaveBeenCalled();
 	});
 
+	it.each(['Playback stalled', 'startup-no-progress'])('permits stream copy before forcing transcode for %s', async (reason) => {
+		const {props} = createProps();
+		props.nativeSourceTokenRef.current = {
+			playMethod: 'DirectPlay', generation: 3,
+			runtimeContext: {requiresInitialNativeAudioSelection: true, dynamicRange: {id: 'SDR'}}
+		};
+		props.playbackRecoveryLedger = {get: jest.fn(), claim: jest.fn(() => ({accepted: true}))};
+		const {result} = renderHook(() => usePlayerRecoveryHandlers(props));
+		await act(async () => { await result.current.attemptTranscodeFallback(reason); });
+		expect(props.playbackOverrideRef.current).toMatchObject({
+			disableDirectPlay: true, initialNativeAudioFallback: true,
+			audioStreamIndex: 1, subtitleStreamIndex: -1, seekSeconds: 14
+		});
+		expect(props.playbackRecoveryLedger.claim).toHaveBeenCalledWith(3, 'nativeAudioFallback');
+		expect(props.loadVideoRef.current).toHaveBeenCalledWith(false);
+		expect(props.transcodeFallbackAttemptedRef.current).toBe(false);
+	});
+
 	it('awaits and commits one current transcode recovery', async () => {
 		const {props} = createProps();
 		const stopped = createDeferred();

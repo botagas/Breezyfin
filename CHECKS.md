@@ -55,6 +55,20 @@ Run these before packaging a release candidate:
 - Test a Japanese-default MKV where Jellyfin returns the requested Korean index
   as `DefaultAudioStreamIndex`. Start with subtitles Off. Check that only Korean
   is enabled, then switch to English and back while playing and paused.
+- Delay DirectPlay metadata beyond 1.8 seconds. Verify immediate selection when
+  tracks appear. Check `initial-native-selection` for `metadataMs`, `firstTrackMs`,
+  and native and source counts. Without metadata or tracks, expect
+  `native-metadata-timeout` at 10 seconds. With metadata but no matching track,
+  expect `native-track-discovery-timeout` 1.8 seconds after metadata. Check that
+  Back and source replacement cancel both waits.
+- Start a multi-track MKV with non-default AC3 from zero and from a saved position.
+  Switch to another AC3 track while playing and paused. Verify the audible track,
+  position, A/V sync, subtitle selection, and forward progress. A requested seek
+  must finish before playback. Test Back during the seek and during recovery.
+- Simulate `playing` without progress on an SDR native audio resume. Check the
+  stall diagnostic before teardown. Verify the first eligible server retry keeps
+  the audio index and position without forcing video transcoding. Check video
+  copy in the server logs. Verify HDR/DV consent and rollback on a failed switch.
 - Simulate missing native tracks and a reset at startup. Verify at most one server
   retry, position and pause-state restoration, rollback on failure, and Back during
   negotiation. Check that a stale source cannot save a preference.
@@ -62,6 +76,12 @@ Run these before packaging a release candidate:
   Back with pointer and 5-way input. For audio conversion, confirm the requested
   index, video copy, and unchanged HDR/DV. Disable transcoding or remove server
   support and verify that the conversion action is absent.
+- Accept a supported alternative during playback and while paused. Check the
+  original play state, position, subtitles, and audible language. Verify that
+  the preference changes only after the replacement is ready. Compare the
+  requested, negotiated, and applied audio indices in Diagnostics.
+- On a native audio resume, check that the loading overlay disappears on
+  `playing`. Without forward progress, the startup timeout must still run.
 - Verify a saved subtitle selection restores across episodes with equivalent codes.
   Check HLS selection, distinct script and region tags, duplicate tracks, and subtitles
   Off. If the original 28-track file is unavailable, record issue #43 as unverified on
@@ -134,6 +154,13 @@ Run these before packaging a release candidate:
   comments and drawing coordinates do not become visible captions. Retain literal braces
   in non-ASS captions. Measure dense-frame rendering on TV before claiming performance parity.
 
+- After a native audio timeout and successful server fallback, select an unsupported
+  track in the same movie and accept **Use supported track**. Force a second native
+  timeout. Verify one new server request for the alternative, the correct language,
+  position and subtitle selection, or a recoverable error. The player must not stay
+  on **Preparing selected audio**. With subtitles Off, verify that the closing
+  audio prompt does not flash a subtitle burn-in question. Repeat with Back
+  during discovery.
 - After initial native-audio fallback has been used, select Retry for the same item. Verify
   the fallback is available once again and remains limited across automatic replacement
   generations.
@@ -283,3 +310,7 @@ Run these before packaging a release candidate:
 - Validate the supported webOS baseline on available hardware. Record webOS 6 as
   experimental and unverified when no webOS 6 TV is available; do not infer support
   from the Simulator or from firmware version numbers.
+- Set the preferred audio language to English, then explicitly select an unsupported
+  Japanese track with a supported Japanese alternative present. Verify the compatibility
+  prompt proposes Japanese and still requires confirmation. Repeat without a compatible
+  Japanese alternative and verify the saved English preference is used when available.

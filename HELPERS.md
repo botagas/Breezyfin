@@ -569,14 +569,26 @@ usePlayerInteractionReveal({
 - File: `src/views/player-panel/hooks/usePlayerStartupCoordinator.js`
 - Purpose:
   - register and invalidate generation-bound source tokens
+  - use `prepareNativeAudio` in `src/views/player-panel/hooks/nativeAudioPreparation.js` for native audio
+    selection and audio replacement seeks. `ownsAudioPosition` prevents a second
+    seek from the metadata handler. The runtime context stores `resumeSeconds`.
+  - use `describePlaybackStall` before recovery to record media time, buffered
+    duration, frame count, enabled audio indices, readiness, and media error code
   - invoke the latest initial-audio fallback callback after discovery delays while
     rejecting replaced source tokens
+  - report initial native selection status, track counts, elapsed time, metadata and
+    first-track timing, media readiness, network state, buffered range count, and
+    media error code. An unavailable track list differs from an empty list. When a
+    user accepts a supported alternative, `usePlayerVideoLoader` passes
+    `newAudioSelection` to the recovery ledger for that load only. Automatic
+    replacements retain the existing retry limit.
   - combine source-engine, generation-matched client-subtitle, and SyncPlay readiness
   - request native playback after assignment without waiting for `canplay`
   - request HLS.js playback only after the first current-generation fragment is buffered
   - keep SyncPlay paused until its authoritative `Unpause`
   - accept `play()` resolution, `playing`, or genuine timeline movement only after the
-    current engine is ready and its `play()` request has been issued
+    current engine is ready and its `play()` request has been issued. A playing
+    native audio resume at a nonzero position requires timeline movement.
   - own the single post-`play()` startup deadline and DirectPlay fallback
   - finalize loading/reporting exactly once
 
@@ -592,6 +604,11 @@ usePlayerInteractionReveal({
   - show persistent switching status immediately and bound the best-effort paused-progress
     reporting barrier to five seconds
   - serialize one runtime audio transition and lock Player actions other than Back
+  - pass the pre-prompt position and play state through `audioSnapshot` when the
+    user accepts a compatible track during playback. Preserve SyncPlay authority.
+  - record requested, negotiated, and applied indices, pause state, and elapsed
+    time in transition diagnostics. Startup diagnostics distinguish overlay
+    dismissal from confirmed progress.
   - commit a replacement after negotiation and allow one server retry for native selection failure
   - restore metadata position before releasing startup and preserve the prior play state
   - save the selected preference only after the replacement becomes ready

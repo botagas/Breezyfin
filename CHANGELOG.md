@@ -46,6 +46,8 @@ All notable changes to Breezyfin are documented in this file.
   fallback windows. Explicit errors and HDR/DV fallback restrictions remain unchanged.
 - Suppressed skip and next-episode prompts during loading, incomplete startup, errors,
   playback decisions, and audio transitions, including hidden-prompt focus and Back handling.
+- Prioritized supported audio in the explicitly selected track's language before the saved
+  preferred language when proposing a compatibility switch. Confirmation remains required.
 
 ## 0.2.2
 

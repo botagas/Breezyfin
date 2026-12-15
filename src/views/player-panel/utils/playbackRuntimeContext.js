@@ -8,6 +8,7 @@ export const createPlaybackRuntimeContext = ({
 	selectedAudioTrack,
 	selectedSubtitleTrack,
 	playbackOptions,
+	resumeSeconds = 0,
 	audioTransition = null,
 	requiresInitialNativeAudioSelection = false
 }) => Object.freeze({
@@ -21,6 +22,7 @@ export const createPlaybackRuntimeContext = ({
 	selectedAudioTrack,
 	selectedSubtitleTrack,
 	playbackOptions: Object.freeze({...playbackOptions}),
+	resumeSeconds: Math.max(0, Number(resumeSeconds) || 0),
 	audioTransition: audioTransition ? Object.freeze({...audioTransition}) : null,
 	requiresInitialNativeAudioSelection: requiresInitialNativeAudioSelection === true
 });

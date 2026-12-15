@@ -118,6 +118,8 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
   - Verify native AudioTrackList availability/reliability for non-default tracks.
   - Improve readiness/error classification for native audio selection.
   - Later separate audio-transition loading UI from full-player loading/backdrop.
+  - Profile sluggish audio and subtitle popup interactions during active playback
+    on webOS. Compare paused playback before changing rendering or switching behavior.
 - Investigate whether supported webOS generations expose a decoder-level readiness or
   cooldown signal after native audio changes or source replacement. Compare DirectPlay,
   DirectStream, and native HLS across TV models and codecs. Do not reintroduce a fixed

@@ -195,6 +195,7 @@ describe('usePlayerStartupCoordinator state', () => {
 
 	const startWithNativeTracks = async (state) => {
 		const view = createCoordinatorProps();
+		Object.defineProperty(view.video, 'readyState', {value: 1});
 		const nativeTracks = [
 			{language: 'en', label: 'English', enabled: true},
 			{language: 'ja', label: 'Japanese', enabled: false}
@@ -261,12 +262,14 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(view.props.onInitialAudioSelectionFallback).not.toHaveBeenCalled();
 	});
 
-	it.each([false, true])('uses the latest initial-audio fallback while rejecting a replaced source (%s)', async (replaceSource) => {
+	const createDiscoveryView = (resumeSeconds = 0) => {
 		jest.useFakeTimers();
 		const view = createCoordinatorProps();
 		const runtimeContext = createPlaybackRuntimeContext({
 			generation: 1,
 			itemId: 'item-1',
+			resumeSeconds,
+			dynamicRange: {id: 'SDR'},
 			mediaSourceData: {Id: 'source-1', MediaStreams: [{Type: 'Audio', Index: 2, Language: 'jpn'}]},
 			playMethod: 'DirectPlay',
 			selectedAudioTrack: 2,
@@ -275,6 +278,112 @@ describe('usePlayerStartupCoordinator state', () => {
 		view.sourceToken = createNativePlaybackSourceToken({runtimeContext, video: view.video, sourceUrl: 'video.mkv'});
 		view.props.playbackRuntimeContextRef.current = runtimeContext;
 		view.props.nativeSourceTokenRef.current = view.sourceToken;
+		view.props.onInitialAudioSelectionFallback = jest.fn();
+		return view;
+	};
+
+	it('does not accept currentTime alone when seeked never arrives', () => {
+		const view = createDiscoveryView(42);
+		Object.defineProperty(view.video, 'audioTracks', {value: [{language: 'ja', enabled: true}]});
+		const {result} = renderHook(() => usePlayerStartupCoordinator(view.props));
+		act(() => {
+			result.current.registerPlaybackSource(view.sourceToken);
+			view.video.dispatchEvent(new Event('loadedmetadata'));
+			jest.advanceTimersByTime(5000);
+		});
+		expect(view.video.currentTime).toBe(42);
+		expect(view.video.play).not.toHaveBeenCalled();
+		expect(view.props.onInitialAudioSelectionFallback).toHaveBeenCalledWith(
+			expect.objectContaining({reason: 'position-restore-timeout'})
+		);
+	});
+
+	it.each(['progress', 'stall', 'cancel'])('waits for the native resume seek and advancing media time: %s', async (action) => {
+		const view = createDiscoveryView(42);
+		const tracks = Object.assign(new EventTarget(), {length: 0});
+		Object.defineProperty(view.video, 'audioTracks', {value: tracks});
+		const {result} = renderHook(() => usePlayerStartupCoordinator(view.props));
+		act(() => {
+			result.current.registerPlaybackSource(view.sourceToken);
+			view.video.dispatchEvent(new Event('loadedmetadata'));
+		});
+		expect(view.video.currentTime).toBe(0);
+		act(() => {
+			tracks[0] = {language: 'ja', enabled: false};
+			tracks.length = 1;
+			tracks.dispatchEvent(new Event('addtrack'));
+		});
+		expect(tracks[0].enabled).toBe(true);
+		expect(view.video.currentTime).toBe(42);
+		expect(view.video.play).not.toHaveBeenCalled();
+		if (action === 'cancel') act(() => result.current.invalidatePlaybackSource());
+		await act(async () => { view.video.dispatchEvent(new Event('seeked')); });
+		expect(view.video.play).toHaveBeenCalledTimes(action === 'cancel' ? 0 : 1);
+		expect(result.current.awaitingProgress).toBe(false);
+		Object.defineProperty(view.video, 'paused', {value: false});
+		act(() => { result.current.reportPlaybackEvidence('playing-event'); });
+		expect(result.current.awaitingProgress).toBe(action !== 'cancel');
+		expect(view.props.reportPlaybackStartedOnce).not.toHaveBeenCalled();
+		if (action === 'progress') {
+			view.video.currentTime = 42.3;
+			act(() => { result.current.reportPlaybackEvidence('timeline-progress'); });
+		}
+		await act(async () => { jest.advanceTimersByTime(PLAYER_PLAYBACK_START_TIMEOUT_MS); });
+		expect(result.current.awaitingProgress).toBe(false);
+		expect(view.props.reportPlaybackStartedOnce).toHaveBeenCalledTimes(action === 'progress' ? 1 : 0);
+		expect(view.props.attemptTranscodeFallback).toHaveBeenCalledTimes(action === 'stall' ? 1 : 0);
+	});
+
+	it.each(['addtrack', 'silent'])('selects late tracks after slow metadata (%s)', async (arrival) => {
+		const view = createDiscoveryView();
+		const {result} = renderHook(() => usePlayerStartupCoordinator(view.props));
+		act(() => { result.current.registerPlaybackSource(view.sourceToken); });
+		const tracks = Object.assign(new EventTarget(), {length: 0});
+		act(() => {
+			jest.advanceTimersByTime(9500);
+			Object.defineProperty(view.video, 'audioTracks', {value: tracks});
+			view.video.dispatchEvent(new Event('loadedmetadata'));
+			jest.advanceTimersByTime(1000);
+		});
+		expect(view.video.play).not.toHaveBeenCalled();
+		await act(async () => {
+			tracks[0] = {language: 'ja', enabled: false};
+			tracks.length = 1;
+			if (arrival === 'addtrack') tracks.dispatchEvent(new Event('addtrack'));
+			else jest.advanceTimersByTime(800);
+		});
+		expect(tracks[0].enabled).toBe(true);
+		expect(view.video.play).toHaveBeenCalledTimes(1);
+		expect(view.props.onInitialAudioSelectionFallback).not.toHaveBeenCalled();
+		expect(view.props.appendPlaybackDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+			stage: 'initial-native-selection', status: 'applied', message: expect.stringContaining('metadataMs=9500')
+		}));
+	});
+
+	it.each(['timeout', 'invalidate', 'unmount'])('bounds the post-metadata wait: %s', (action) => {
+		const view = createDiscoveryView();
+		Object.defineProperty(view.video, 'audioTracks', {value: []});
+		const {result, unmount} = renderHook(() => usePlayerStartupCoordinator(view.props));
+		act(() => {
+			result.current.registerPlaybackSource(view.sourceToken);
+			view.video.dispatchEvent(new Event('loadedmetadata'));
+			jest.advanceTimersByTime(1799);
+			view.video.dispatchEvent(new Event('loadedmetadata'));
+		});
+		const fallback = view.props.onInitialAudioSelectionFallback;
+		expect(fallback).not.toHaveBeenCalled();
+		if (action === 'invalidate') act(() => result.current.invalidatePlaybackSource());
+		if (action === 'unmount') unmount();
+		act(() => { jest.advanceTimersByTime(1); });
+		const expectedReasons = action === 'timeout' ? ['native-track-discovery-timeout'] : [];
+		expect(fallback.mock.calls.map(([outcome]) => outcome.reason)).toEqual(expectedReasons);
+		act(() => { jest.advanceTimersByTime(12000); });
+		expect(fallback).toHaveBeenCalledTimes(action === 'timeout' ? 1 : 0);
+		expect(view.video.play).not.toHaveBeenCalled();
+	});
+
+	it.each([false, true])('uses the latest initial-audio fallback while rejecting a replaced source (%s)', async (replaceSource) => {
+		const view = createDiscoveryView();
 		const previousFallback = jest.fn();
 		const currentFallback = jest.fn();
 		const {result, rerender} = renderHook((props) => usePlayerStartupCoordinator(props), {
@@ -286,12 +395,14 @@ describe('usePlayerStartupCoordinator state', () => {
 			view.props.nativeSourceTokenRef.current = null;
 		}
 		await act(async () => {
-			jest.advanceTimersByTime(1800);
+			jest.advanceTimersByTime(9999);
+			expect(currentFallback).not.toHaveBeenCalled();
+			jest.advanceTimersByTime(1);
 			await Promise.resolve();
 		});
 		expect(previousFallback).not.toHaveBeenCalled();
 		const expectedFallback = expect.objectContaining({
-			sourceToken: view.sourceToken, audioStreamIndex: 2, reason: 'native-track-discovery-timeout'
+			sourceToken: view.sourceToken, audioStreamIndex: 2, reason: 'native-metadata-timeout'
 		});
 		expect(currentFallback.mock.calls).toEqual(replaceSource ? [] : [[expectedFallback]]);
 	});
@@ -349,6 +460,7 @@ describe('usePlayerStartupCoordinator state', () => {
 		act(() => {
 			readyState = 1;
 			view.video.dispatchEvent(new Event('loadedmetadata'));
+			view.video.dispatchEvent(new Event('seeked'));
 		});
 
 		await waitFor(() => expect(view.props.onAudioTransitionReady).toHaveBeenCalledWith(
@@ -464,6 +576,7 @@ describe('usePlayerStartupCoordinator state', () => {
 		act(() => {
 			readyState = 1;
 			view.video.dispatchEvent(new Event('loadedmetadata'));
+			view.video.dispatchEvent(new Event('seeked'));
 		});
 
 		await waitFor(() => expect(view.props.onAudioTransitionReady).toHaveBeenCalled());
