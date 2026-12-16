@@ -16,9 +16,16 @@ regression risk.
 
 - Remove the deprecated `jellyfinAuth` read-and-migrate path no earlier than `0.4.0`, after the managed `breezyfin_servers` migration has shipped for multiple release cycles.
   Before removal, document that users upgrading directly from older releases may need to sign in again and verify logout, switch-user, cache clearing, and multi-server restoration remain correct.
+
 ## Medium changes / issues
 
 Expected scope: bounded work spanning a small number of services, scripts, tests, or UI surfaces.
+
+- Move CI and both release workflows to a supported Node.js LTS version. Pin the
+  webOS packaging CLI to a tested version. Keep the Enact runtime generation unchanged.
+- Update vulnerable development dependencies independently of the Enact migration.
+  Prioritize the local development server, process launchers and build-time parsers.
+  Review pinned overrides and upstream constraints before changing the lockfile.
 
 - Add a bundled, versioned announcement Popup for important release notices.
   - Store dismissed announcement IDs instead of storing only the last-seen version.
@@ -76,7 +83,7 @@ Expected scope: architectural work, a new feature surface, or changes spanning s
     prove equivalent reset and carry behavior.
 - Expand contextual settings help beyond the completed technical playback and subtitle controls.
   Cover remaining settings with the shared sibling help action and popup lifecycle.
-- After the bounded placement slice passes TV validation, define the next Breezyfin Lightweight ASS/SSA compatibility slice.
+- Define the next Breezyfin Lightweight ASS/SSA compatibility slice.
   Candidate gaps are advanced collision behavior, arbitrary text vector masks, mixed inline `\org` transforms, advanced vertical layout/collision behavior, and transform/vector edge cases; avoid pursuing full libass parity without representative files and real-TV performance evidence.
 - Add bounded attachment-font delivery and lifecycle handling for client subtitle renderers.
   The Apothecary Diaries S01E12 LostYears sample requests Albino and Iwata Mincho Old Pro-Fate B. Lightweight
@@ -110,16 +117,13 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
     semantics, Performance modes, and webOS compatibility files.
   - Consolidate one primitive family at a time with rendered and real-TV validation. Do
     not replace intentional panel-specific composition with one universal component.
-- Investigate a single-surface Player transition presentation for audio replacements.
-  Freeze and retain the current video surface, then delay the loading overlay for a short
-  threshold and commit the replacement only after readiness. Do not pre-load a second native
-  surface without webOS evidence that the approach is safe.
-  - Validate DirectPlay audio replacement and A/V sync across webOS generations.
-  - Verify native AudioTrackList availability/reliability for non-default tracks.
-  - Improve readiness/error classification for native audio selection.
-  - Later separate audio-transition loading UI from full-player loading/backdrop.
-  - Profile sluggish audio and subtitle popup interactions during active playback
-    on webOS. Compare paused playback before changing rendering or switching behavior.
+- Investigate shorter audio replacements and less disruptive switching feedback.
+  The player already retains the current frame during negotiation and restores
+  position before playback. Measure preparation, source attachment, seek and
+  first-frame latency separately. Do not preload a second native surface without
+  webOS evidence that the approach is safe.
+- Profile sluggish audio and subtitle popup interactions during active playback
+  on webOS. Compare paused playback before changing rendering or switching behavior.
 - Investigate whether supported webOS generations expose a decoder-level readiness or
   cooldown signal after native audio changes or source replacement. Compare DirectPlay,
   DirectStream, and native HLS across TV models and codecs. Do not reintroduce a fixed
@@ -143,7 +147,7 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
   - Accept a change only if it does not regress line wrapping, source colors, or TV
     performance.
 - Evaluate Enact 5, Limestone, and React 19 only when Breezyfin can raise its minimum webOS requirement or maintain separate legacy and modern builds.
-  Include Enact CLI/toolchain advisories in that isolated investigation; do not mix it into Enact 4/React 18 release maintenance.
+  Keep that framework migration separate from routine tooling security updates.
 - Investigate server discovery for manual login, including SSDP/webOS constraints and fallback discovery approaches when multicast is unavailable through VPNs or segmented networks.
 - Investigate a proper navbar/search scroll-under overlay using Enact-supported layout and virtual-list insets.
   Avoid negative-margin, transform, or duplicated-scroll workarounds.
@@ -156,7 +160,6 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
   - Show focusable previous and next controls only when multiple images exist.
   - Let metadata use the full width when artwork is unavailable.
   - Allow season selection for series before the future authenticated Seerr Request action.
-
 
 ## Deferred compatibility work
 

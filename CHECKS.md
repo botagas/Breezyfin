@@ -1,52 +1,71 @@
-# Breezyfin Checks
+# Breezyfin checks
 
-This file is the single place for recurring validation commands and test runbooks.
-
-Use this instead of `TODOS.md` for test/check execution tracking.
-
-Rule:
-- Do not duplicate active `TODOS.md` entries here.
-- Add/update checks in this file only after the related TODO entry is complete.
+Use this runbook for implemented behavior. Keep unfinished work in [TODOS.md](./TODOS.md).
+See [QUALITY.md](./QUALITY.md) for audit scope, triage and diagnostic rules.
 
 ## Core recurring checks
 
-Run these before merging or publishing:
+Before merging or publishing, run these commands from the repository root.
+Run `npm ci` first on clean checkouts and after dependency changes.
 
-1. `npm run lint`
-2. `npm run test -- --watch=false --runInBand`
-3. `npm run audit`
-4. `npm audit --omit=dev --audit-level=high`
+```sh
+npm run lint
+npm run test -- --watch=false --runInBand
+npm run audit
+npm audit --omit=dev --audit-level=high
+npm run pack
+```
 
-The repository audit and npm security audit are separate checks. Contributors must run both.
-
-After updating dependencies, repeat `npm ci` before the production security audit.
-Confirm `audit:runtime-deps` rejects unclassified extraneous Enact CLI entries.
-Those entries must be pruned by lockfile regeneration or remain development-only;
-do not exclude an application dependency to suppress a security finding.
+Run the focused checks for the affected features. Record the revision, device,
+webOS version, results, and skipped checks. For UI changes, use pointer and
+5-way input, both themes, and the affected performance modes.
 
 ## Release-oriented checks
 
-Run these before packaging a release candidate:
-
-1. `npm run lint`
-2. `npm run test -- --watch=false --runInBand`
-3. `npm run audit`
-4. Require `npm audit --omit=dev --audit-level=high` to pass; review the separate unscoped audit's CLI-only findings using `QUALITY.md` rather than applying broad automatic fixes.
-5. Verify `npm run audit:runtime-deps`, `npm run audit:licenses`, and `npm run audit:repository-hygiene` pass as part of the aggregate audit.
-6. Production build: `CI=true npm run pack-p`
-7. Run `npm run report:package-size` and confirm the package contains `LICENSE` and `THIRD_PARTY_NOTICES.txt` but no production subtitle declarations or unnecessary source maps.
-8. Inspect `dist/index.html` and confirm JavaScript/CSS entry assets are relative (`./...`), never `/...` or an HTTP repository path; postpack enforces this for `file://` webOS startup.
-9. Stable webOS packaging smoke check when the webOS CLI is available: `ares-package dist`
-10. For develop/non-stable release candidates, rebuild production assets with develop flags: `REACT_APP_ENABLE_PERSISTENT_LOGS=1 REACT_APP_RELEASE_CHANNEL=develop CI=true npm run pack-p`
-11. For develop/non-stable release candidates, package that flagged `dist/` immediately after step 10: `ares-package dist`
+1. Run the core checks on a clean install. Review the full `npm audit` separately.
+   Confirm that the runtime, notice and hygiene audits passed. Do not waive a
+   production failure because a second copy of a package is development-only.
+2. Build the candidate with the intended channel. For stable, run
+   `REACT_APP_ENABLE_PERSISTENT_LOGS=1 REACT_APP_RELEASE_CHANNEL=stable CI=true npm run pack-p`.
+   For develop, substitute `REACT_APP_RELEASE_CHANNEL=develop`. Package each
+   build before rebuilding into the same directory.
+3. Run `npm run report:package-size`. Check relative entry URLs in `dist/index.html`,
+   the app ID and version, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. Look for
+   unintended source maps, declarations, sensitive paths, and development assets.
+4. Run `ares-package dist` with the webOS CLI. Inspect the IPK, not only the build
+   directory. Keep stable and develop packages separate.
+5. On webOS 22 (webOS 7) or newer, check sign-in, browsing, playback, Back,
+   and resume. Test the changed features below. Record unavailable hardware and
+   integrations as unverified. Treat webOS 6 as experimental. A Simulator result
+   does not establish physical TV compatibility.
 
 ## Focused regression checks
 
-### Shared media presentation
+### Diagnostics and performance
 
-- None.
+- Start with Diagnostics off. Confirm optional logs, overlays and subtitle sampling
+  stay off. Enable Diagnostics, reproduce playback, and inspect Logs for redaction.
+  Turn Diagnostics off again. Recovery and subtitle fallback must still work.
+- Compare performance on the same device, item and settings with Diagnostics off.
+  Record explicitly when the measurement requires an overlay.
+- Verify idle screensaver activation during browsing, suppression during playback,
+  and dismissal with the remote without activating the underlying control.
 
-### Track language aliases
+### Settings help and pickers
+
+- Open technical setting help with pointer and 5-way input in Classic and Elegant.
+  Verify the question-mark action remains circular rather than expanding into a wide
+  text button, including while focused or hovered.
+  Verify RIGHT enters help, LEFT returns, and UP/DOWN moves to the adjacent setting row.
+  Verify ENTER on the setting retains its existing action and clicking help does not
+  change the setting. Disabled settings must retain an actionable help button.
+- Open and close help through Close and Back. Verify the first action receives focus,
+  content remains visible through hide, and focus returns only to an active origin.
+  Leave Settings during hide and verify focus is not restored into the old panel.
+- Verify bitrate and ASS/bitmap renderer pickers retain their options, selected marker,
+  initial focus, and persistence. Repeat in normal, Performance, and Performance+ modes.
+
+### Track selection and native audio
 
 - On TV, use an MKV with a selected non-default Korean audio track. Confirm a Jellyfin
   `kor` stream maps to the native `ko` track, including when another language has a
@@ -65,13 +84,15 @@ Run these before packaging a release candidate:
   Switch to another AC3 track while playing and paused. Verify the audible track,
   position, A/V sync, subtitle selection, and forward progress. A requested seek
   must finish before playback. Test Back during the seek and during recovery.
-- Simulate `playing` without progress on an SDR native audio resume. Check the
-  stall diagnostic before teardown. Verify the first eligible server retry keeps
-  the audio index and position without forcing video transcoding. Check video
-  copy in the server logs. Verify HDR/DV consent and rollback on a failed switch.
-- Simulate missing native tracks and a reset at startup. Verify at most one server
-  retry, position and pause-state restoration, rollback on failure, and Back during
-  negotiation. Check that a stale source cannot save a preference.
+- On a native audio resume, check that the loading overlay disappears on
+  `playing`. Without forward progress, the startup timeout must still run.
+- Verify a saved subtitle selection restores across episodes with equivalent codes.
+  Check HLS selection, distinct script and region tags, duplicate tracks, and
+  subtitles Off. Record whether the original 28-track file from #43 was available.
+- Set the preferred audio language to English, then explicitly select an unsupported
+  Japanese track with a supported Japanese alternative present. Verify the compatibility
+  prompt proposes Japanese and still requires confirmation. Repeat without a compatible
+  Japanese alternative and verify the saved English preference is used when available.
 - Select unsupported audio with a compatible alternative. Check both choices and
   Back with pointer and 5-way input. For audio conversion, confirm the requested
   index, video copy, and unchanged HDR/DV. Disable transcoding or remove server
@@ -80,57 +101,65 @@ Run these before packaging a release candidate:
   original play state, position, subtitles, and audible language. Verify that
   the preference changes only after the replacement is ready. Compare the
   requested, negotiated, and applied audio indices in Diagnostics.
-- On a native audio resume, check that the loading overlay disappears on
-  `playing`. Without forward progress, the startup timeout must still run.
-- Verify a saved subtitle selection restores across episodes with equivalent codes.
-  Check HLS selection, distinct script and region tags, duplicate tracks, and subtitles
-  Off. If the original 28-track file is unavailable, record issue #43 as unverified on
-  the reporter's file and request a retest once the candidate is available.
 
-### Plugin and realtime integration validation
+### Audio recovery and cancellation
 
-- Return a `404`, malformed, disabled, or `auth_enabled=false` token response. Verify
-  JellyWatchParty remains hidden.
-- Test room creation, password-protected join, leave, reconnect, and host transfer.
-- Test ready, buffering, Play, Pause, and Seek synchronization.
-- Verify the room accepts 500-character input and retains at most 50 messages.
-- Enable `hide_native_sync_button`. Verify Breezyfin hides the native SyncPlay action.
-- Verify Breezyfin does not persist JWTs, passwords, or chat messages.
-- Cause token refresh to fail. Verify the panel shows an unavailable state with Retry.
-- Press Back during a pending room-item lookup. Verify the completed lookup cannot open
-  Player.
-- Open the SyncPlay queue-replacement decision and WatchParty popup with 5-way input.
-    Verify the decision and WatchParty surfaces focus their first actions, pending actions
-    cannot be submitted twice, failures remain visible, and the suspended-playback
-    notification never steals focus.
-- Reconnect SyncPlay while a newer `PlayQueue` update is arriving. Verify the delayed
-  group lookup cannot restore an older item, queue revision, or participant session.
-- Fail same-item SyncPlay resume after selecting explicit tracks. Verify a later resume does
-  not reuse those failed local track options.
-- Delay a SyncPlay resume request, then leave the group, switch users, replace the server
-  session, or receive a newer reconnect. Verify the stale completion does not enter follow
-  mode or clear newer notices and playback options.
+- Simulate `playing` without progress on an SDR native audio resume. Check the
+  stall diagnostic before teardown. Verify the first eligible server retry keeps
+  the audio index and position without forcing video transcoding. Check video
+  copy in the server logs. Verify HDR/DV consent and rollback on a failed switch.
+- Simulate missing native tracks and a reset at startup. Verify at most one server
+  retry, position and pause-state restoration, rollback on failure, and Back during
+  negotiation. Check that a stale source cannot save a preference.
+- After a native audio timeout and successful server fallback, select an unsupported
+  track in the same movie and accept **Use supported track**. Force a second native
+  timeout. Verify one new server request for the alternative, the correct language,
+  position and subtitle selection, or a recoverable error. The player must not stay
+  on **Preparing selected audio**. With subtitles Off, verify that the closing
+  audio prompt does not flash a subtitle burn-in question. Repeat with Back
+  during discovery.
+- After initial native-audio fallback has been used, select Retry for the same item. Verify
+  the fallback is available once again and remains limited across automatic replacement
+  generations.
+- Delay the paused progress report for more than five seconds. Verify the persistent
+  switching status appears immediately, negotiation continues after the deadline, and Back
+  cancels the wait without a later transition.
+- Fail an audio replacement, then press Back while restoration is pending. Verify the
+  cancelled restoration does not publish a fatal playback error.
+- Supersede an audio replacement with playback recovery. Verify the stale replacement
+  does not restore an older source or stop the active recovery session.
 
-### Diagnostics/logging validation
+### Resume, HLS and playback recovery
 
-- None.
-
-### Playback/path validation
-
-- For #44, play an episode past the server resume threshold, then press Back.
+- Play an episode past the server resume threshold, then press Back.
   Check Jellyfin for one stop at the current position and no trailing stop at zero.
   Reopen and verify resume. Repeat with Next Episode and autoplay. Confirm that
   cleanup does not report a stop for the new episode before playback starts.
   Check separate session stops during audio switching by PlaySessionId.
+- Select each native-HLS timeout (5, 10, 15, 20, and 30 seconds). Verify an existing
+  playback attempt retains its timing and the next attempt uses the saved value.
+  Reset storage or provide an invalid value and verify the ten-second default.
+- Delay eligible SDR native-HLS startup beyond twelve seconds with a longer timeout.
+  Verify the startup watchdog does not preempt fallback. Verify immediate native errors
+  still recover without waiting and HLS.js retains its independent bootstrap deadline.
+  Verify HDR/DV sources do not acquire an otherwise-ineligible HLS.js fallback.
+- Cancel or replace playback before fallback. Verify old timers cannot attach a source.
+  Verify DirectPlay and non-HLS DirectStream retain their original startup deadlines.
+- With the default timeout, delay native startup but supply evidence before ten seconds.
+  Verify the native engine stays attached.
+- Force a server-side transcode startup failure and verify the Player reports
+  `Server transcoding failed` rather than generic format support. With Diagnostics
+  enabled, verify the runtime trail includes the exit-code 159/systemd syscall-policy
+  guidance; DirectPlay failures and failures after playback starts must retain their
+  existing classifications.
+- On an eligible DirectPlay startup failure outside native audio recovery, verify
+  one transcode retry and preservation of HDR/DV and subtitle consent.
+- Enter a skippable segment while playback is preparing, loading, recovering, or showing
+  a playback decision. Verify prompts stay hidden and cannot capture focus, shortcuts,
+  or Back. Resume playback and verify only currently eligible, non-dismissed prompts
+  appear. Repeat around an outro, a seek, an audio replacement, and an item replacement.
 
-- Start native HLS from a slow or cold server that takes more than 3.5 seconds to
-  produce startup evidence. Verify playback can start before the 10-second fallback
-  without switching engines. Force a native error and verify immediate fallback.
-  Press Back before the timeout and verify no later engine switch or playback starts.
-
-- Start DirectPlay with an explicit non-default audio track that the runtime does
-  not expose. Confirm the delayed fallback uses the current media source and position.
-  Replace playback before discovery times out and confirm the old source cannot restart.
+### Subtitles and controls
 
 - Start managed lightweight captions and let a subtitle gap pass. Verify the first
   cue after each gap fits inside its stage, including explicit per-run sizes. Resize or
@@ -148,7 +177,8 @@ Run these before packaging a release candidate:
   source replacement, and leaving Player cancel pending measurements.
 - Toggle controls during multi-layer lyric text with an animated colored glow and a
   plain foreground. Verify the foreground does not move away from the coloring. Use the
-  S01E12 local reference at `00:47` for top and bottom lyrics. Repeat after seeking and
+  local reference (The Apothecary Diaries S01E12, `00:47`) for top and bottom
+  lyrics. Repeat after seeking and
   track replacement, with both themes and performance modes. Ordinary dialogue with
   inline colors, outlines, and shadows must still move as a complete cue.
 - Render SRT/VTT and structured events with nested italics, colors, escaped formatting,
@@ -159,66 +189,17 @@ Run these before packaging a release candidate:
   nested parameter parentheses, animation boundaries, and repeated seeks. Verify override
   comments and drawing coordinates do not become visible captions. Retain literal braces
   in non-ASS captions. Measure dense-frame rendering on TV before claiming performance parity.
-
-- After a native audio timeout and successful server fallback, select an unsupported
-  track in the same movie and accept **Use supported track**. Force a second native
-  timeout. Verify one new server request for the alternative, the correct language,
-  position and subtitle selection, or a recoverable error. The player must not stay
-  on **Preparing selected audio**. With subtitles Off, verify that the closing
-  audio prompt does not flash a subtitle burn-in question. Repeat with Back
-  during discovery.
-- After initial native-audio fallback has been used, select Retry for the same item. Verify
-  the fallback is available once again and remains limited across automatic replacement
-  generations.
-- Force a server-side transcode startup failure and verify the Player reports
-  `Server transcoding failed` rather than generic format support. With Diagnostics
-  enabled, verify the runtime trail includes the exit-code 159/systemd syscall-policy
-  guidance; DirectPlay failures and failures after playback starts must retain their
-  existing classifications.
-- Force a genuine native DirectPlay startup failure. Verify Breezyfin shows
-  `Direct playback did not start. Retrying with server transcoding.`, retries once, and
-  preserves the existing HDR/DV and subtitle consent prompts where applicable.
-- Delay the paused progress report for more than five seconds. Verify the persistent
-  switching status appears immediately, negotiation continues after the deadline, and Back
-  cancels the wait without a later transition.
-
 - Set subtitle X/Y offsets, then toggle `Apply Offsets to Entire Styled Layer`. Compare
   lightweight ASS, an external ASS renderer, and PGS. Verify authored signs and dialogue
   move together only when enabled. Verify clips remain aligned and offsets are not doubled.
   Ordinary top and middle captions must retain their positions. Repeat with Player
   controls shown and hidden in Classic and Elegant themes on supported webOS versions.
-- Fail an audio replacement, then press Back while restoration is pending. Verify the
-  cancelled restoration does not publish a fatal playback error.
-- Supersede an audio replacement with playback recovery. Verify the stale replacement
-  does not restore an older source or stop the active recovery session.
+- Select libbitsub for a PGS subtitle track, then repeatedly return to Details during
+  subtitle initialization. Include declining an unsupported-audio switch, remote Back,
+  and rapid item replacement. Verify no global `null.load` error, stale loaded callback,
+  or subtitle canvas remains. Verify ordinary PGS playback still works afterward.
 
-### Navigation/focus validation
-
-- Launch a Home card with the client closed, browsing and already playing. Confirm a matching
-  item is not restarted. Confirm Player Back returns to Details, then Breezyfin Home.
-- Compare Home and in-app playback for resume, multiple audio languages, subtitles Off,
-  forced/preferred subtitles, source versions and HDR/DV or subtitle consent.
-- Use mismatched server/user sessions and expired credentials. Confirm Choose account closes
-  the popup before sign-in; matching sign-in continues playback. Cancel and Back must abandon it.
-- Delay server/item requests, then cancel, hide the app, change account or launch a newer card.
-  Confirm stale results cannot open Player. Repeat with an existing SyncPlay group and preserve
-  its normal queue-replacement decision.
-- Verify launch requests contain no credentials or media URLs. Test malformed parameters,
-  duplicate request IDs, unavailable items and ordinary app-icon launches.
-- Return missing server identity or an unavailable item for a Home launch. Verify the
-  notice identifies the validation failure. Reject a lookup and verify the notice uses
-  generic guidance without raw exception text. Cancel or launch a newer card before the
-  old lookup fails. Verify the old failure cannot replace the current notice.
-- Receive a Home relaunch while Breezyfin is already hidden. Confirm preparation waits for
-  foreground. Hide during server/item lookup and return; no loading notice may remain stuck.
-- Open a Home item, then use Settings cache wipe with and without keeping login. Confirm the
-  reload cannot replay the old Home request or reopen its account notice. A new Home card
-  activation must still work.
-- Recover from a crash with missing or expired saved credentials. Complete manual sign-in,
-  then activate a fresh Home card. The old crash action must not block playback or restore
-  another account's navigation. Repeat with an unavailable user lookup and Return Home recovery.
-
-### Login flow validation
+### Login and account recovery
 
 - Resume an expired saved account, then return from credentials with Back. Verify the
   saved account no longer shows `Opening...`.
@@ -226,13 +207,13 @@ Run these before packaging a release candidate:
 - Return a non-JSON `400` or `401` response from the authentication endpoint. Verify the
   Login panel reports the HTTP failure instead of a JSON parser error.
 
-### Browse and Home regression validation
+### Browse, Home and Watchlist
 
 - On Home, Watchlist, and Calendar rows with overflow, hover clipped cards at both edges.
   Verify each card becomes visible without opening the item or changing vertical scroll.
   Keep the pointer stationary and verify scrolling stops. Leave and re-enter the row, then
   verify another reveal works. Repeat after wheel scrolling and with 5-way LEFT/RIGHT input
-  in Classic and Elegant themes, all performance modes, and a legacy webOS runtime.
+  in both themes and all performance modes. Include a legacy TV when available.
 
 - Configure more than eight server Home rows. Scroll with the pointer or wheel while
   the cursor stays between cards. Verify pending rows load and later rows appear.
@@ -249,7 +230,7 @@ Run these before packaging a release candidate:
   unfiltered request succeeds. Verify My Requests uses the bounded fallback scan.
   Return a valid empty filtered response and verify no fallback scan starts.
 
-### Media Details validation
+### Media Details
 
 - Change Favorite, Watched, and Watchlist state outside the current card, then open
   that card. Verify fresh details update all three buttons and the next action uses
@@ -281,48 +262,57 @@ Run these before packaging a release candidate:
   the file default is selected when no saved or preferred-language choice matches. Verify
   saved and global `None` still turn subtitles off.
 
-### TV performance validation
+### SyncPlay and optional JellyWatchParty integration
 
-- None.
+Test native SyncPlay independently. Use a configured JellyWatchParty server for room checks.
 
-### Loading and screensaver validation
+- Return a `404`, malformed, disabled, or `auth_enabled=false` token response. Verify
+  JellyWatchParty remains hidden.
+- Test room creation, password-protected join, leave, reconnect, and host transfer.
+- Test ready, buffering, Play, Pause, and Seek synchronization.
+- Verify the room accepts 500-character input and retains at most 50 messages.
+- Enable `hide_native_sync_button`. Verify Breezyfin hides the native SyncPlay action.
+- Verify Breezyfin does not persist JWTs, passwords, or chat messages.
+- Cause token refresh to fail. Verify the panel shows an unavailable state with Retry.
+- Press Back during a pending room-item lookup. Verify the completed lookup cannot open
+  Player.
+- Open the SyncPlay queue-replacement decision and WatchParty popup with 5-way input.
+  Verify the decision and WatchParty surfaces focus their first actions, pending actions
+  cannot be submitted twice, failures remain visible, and the suspended-playback
+  notification never steals focus.
+- Reconnect SyncPlay while a newer `PlayQueue` update is arriving. Verify the delayed
+  group lookup cannot restore an older item, queue revision, or participant session.
+- Fail same-item SyncPlay resume after selecting explicit tracks. Verify a later resume does
+  not reuse those failed local track options.
+- Delay a SyncPlay resume request, then leave the group, switch users, replace the server
+  session, or receive a newer reconnect. Verify the stale completion does not enter follow
+  mode or clear newer notices and playback options.
 
-- None.
+### Optional Breezyfin Home companion
 
-### 0.2.3 playback and settings regression matrix
+Use the separate companion app or launch fixtures from [HOME_LAUNCH.md](./HOME_LAUNCH.md).
+These checks do not apply to ordinary built-in Home rows.
 
-- Open technical setting help with pointer and 5-way input in Classic and Elegant.
-  Verify the question-mark action remains circular rather than expanding into a wide
-  text button, including while focused or hovered.
-  Verify RIGHT enters help, LEFT returns, and UP/DOWN moves to the adjacent setting row.
-  Verify ENTER on the setting retains its existing action and clicking help does not
-  change the setting. Disabled settings must retain an actionable help button.
-- Open and close help through Close and Back. Verify the first action receives focus,
-  content remains visible through hide, and focus returns only to an active origin.
-  Leave Settings during hide and verify focus is not restored into the old panel.
-- Verify bitrate and ASS/bitmap renderer pickers retain their options, selected marker,
-  initial focus, and persistence. Repeat in normal, Performance, and Performance+ modes.
-- Select each native-HLS timeout (5, 10, 15, 20, and 30 seconds). Verify an existing
-  playback attempt retains its timing and the next attempt uses the saved value.
-  Reset storage or provide an invalid value and verify the ten-second default.
-- Delay eligible SDR native-HLS startup beyond twelve seconds with a longer timeout.
-  Verify the startup watchdog does not preempt fallback. Verify immediate native errors
-  still recover without waiting and HLS.js retains its independent bootstrap deadline.
-  Verify HDR/DV sources do not acquire an otherwise-ineligible HLS.js fallback.
-- Cancel or replace playback before fallback. Verify old timers cannot attach a source.
-  Verify DirectPlay and non-HLS DirectStream retain their original startup deadlines.
-- Enter a skippable segment while playback is preparing, loading, recovering, or showing
-  a playback decision. Verify prompts stay hidden and cannot capture focus, shortcuts,
-  or Back. Resume playback and verify only currently eligible, non-dismissed prompts
-  appear. Repeat around an outro, a seek, an audio replacement, and an item replacement.
-- Validate the supported webOS baseline on available hardware. Record webOS 6 as
-  experimental and unverified when no webOS 6 TV is available; do not infer support
-  from the Simulator or from firmware version numbers.
-- Set the preferred audio language to English, then explicitly select an unsupported
-  Japanese track with a supported Japanese alternative present. Verify the compatibility
-  prompt proposes Japanese and still requires confirmation. Repeat without a compatible
-  Japanese alternative and verify the saved English preference is used when available.
-- Select libbitsub for a PGS subtitle track, then repeatedly return to Details during
-  subtitle initialization. Include declining an unsupported-audio switch, remote Back,
-  and rapid item replacement. Verify no global `null.load` error, stale loaded callback,
-  or subtitle canvas remains. Verify ordinary PGS playback still works afterward.
+- Launch a Home card with the client closed, browsing and already playing. Confirm a matching
+  item is not restarted. Confirm Player Back returns to Details, then Breezyfin Home.
+- Compare Home and in-app playback for resume, multiple audio languages, subtitles Off,
+  forced/preferred subtitles, source versions and HDR/DV or subtitle consent.
+- Use mismatched server/user sessions and expired credentials. Confirm Choose account closes
+  the popup before sign-in; matching sign-in continues playback. Cancel and Back must abandon it.
+- Delay server/item requests, then cancel, hide the app, change account or launch a newer card.
+  Confirm stale results cannot open Player. Repeat with an existing SyncPlay group and preserve
+  its normal queue-replacement decision.
+- Verify launch requests contain no credentials or media URLs. Test malformed parameters,
+  duplicate request IDs, unavailable items and ordinary app-icon launches.
+- Return missing server identity or an unavailable item for a Home launch. Verify the
+  notice identifies the validation failure. Reject a lookup and verify the notice uses
+  generic guidance without raw exception text. Cancel or launch a newer card before the
+  old lookup fails. Verify the old failure cannot replace the current notice.
+- Receive a Home relaunch while Breezyfin is already hidden. Confirm preparation waits for
+  foreground. Hide during server/item lookup and return; no loading notice may remain stuck.
+- Open a Home item, then use Settings cache wipe with and without keeping login. Confirm the
+  reload cannot replay the old Home request or reopen its account notice. A new Home card
+  activation must still work.
+- Recover from a crash with missing or expired saved credentials. Complete manual sign-in,
+  then activate a fresh Home card. The old crash action must not block playback or restore
+  another account's navigation. Repeat with an unavailable user lookup and Return Home recovery.
