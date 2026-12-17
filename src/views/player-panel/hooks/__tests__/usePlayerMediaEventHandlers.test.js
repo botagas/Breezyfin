@@ -2,7 +2,7 @@ import {act, renderHook} from '@testing-library/react';
 
 import {usePlayerMediaEventHandlers} from '../usePlayerMediaEventHandlers';
 
-const createProps = () => {
+const createProps = (context = {}) => {
 	const video = document.createElement('video');
 	Object.defineProperty(video, 'currentTime', {configurable: true, writable: true, value: 0});
 	Object.defineProperty(video, 'paused', {configurable: true, writable: true, value: true});
@@ -10,7 +10,8 @@ const createProps = () => {
 		generation: 4,
 		itemId: 'item-1',
 		mediaSourceId: 'source-1',
-		playMethod: 'DirectPlay'
+		playMethod: 'DirectPlay',
+		...context
 	});
 	const sourceToken = Object.freeze({
 		generation: 4,
@@ -63,6 +64,17 @@ const createProps = () => {
 };
 
 describe('usePlayerMediaEventHandlers', () => {
+	it.each([{requiresInitialNativeAudioSelection: true}, {audioTransition: {id: 'switch', seekSeconds: 42}}])(
+		'leaves audio startup seeks to the coordinator: %j', (context) => {
+			const view = createProps(context);
+			view.props.playbackOverrideRef.current = {seekSeconds: 42};
+			const {result} = renderHook(() => usePlayerMediaEventHandlers(view.props));
+			act(() => result.current.handleLoadedMetadata({currentTarget: view.video}));
+			expect(view.video.currentTime).toBe(0);
+			expect(view.props.appendPlaybackDiagnostic).toHaveBeenCalled();
+		}
+	);
+
 	it('accepts only genuine unpaused timeline progress as startup evidence', () => {
 		const view = createProps();
 		const {result} = renderHook(() => usePlayerMediaEventHandlers(view.props));

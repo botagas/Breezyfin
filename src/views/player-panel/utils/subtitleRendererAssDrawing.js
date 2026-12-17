@@ -1,6 +1,6 @@
+import {scanAssOverrideBlocks} from './subtitleRendererAssSyntax';
 import {normalizeAssColorHex} from './subtitleRendererAssColors';
 
-const ASS_OVERRIDE_BLOCK_PATTERN = /\{\\[^}]*\}/g;
 const ASS_DRAWING_MODE_PATTERN = /\\p\s*(-?\d+)/i;
 const ASS_DRAWING_TOKEN_PATTERN = /[mnlbspc]|-?\d+(?:\.\d+)?/ig;
 const ASS_DRAWING_COLOR_TAG_PATTERN = /\\([134]?c)\s*(&H[0-9a-f]+&?)/ig;
@@ -271,24 +271,21 @@ const offsetDrawingBounds = (bounds, baselineOffset = 0) => ({
 	maxY: bounds.maxY + baselineOffset
 });
 
-export const buildAssDrawingFromRaw = (raw, playResX, playResY, sourceStyle = {}) => {
+export const buildAssDrawingFromRaw = (raw, playResX, playResY, sourceStyle = {}, blocks = scanAssOverrideBlocks(raw, {assDocument: true})) => {
 	if (!/\\p\s*-?\d+/i.test(String(raw || ''))) return null;
-	const overridePattern = new RegExp(ASS_OVERRIDE_BLOCK_PATTERN.source, 'g');
 	let mode = 0;
 	let cursor = 0;
 	let state = buildInitialDrawingState(sourceStyle);
 	const drawings = [];
-	let match = overridePattern.exec(String(raw || ''));
-	while (match) {
+	for (const match of blocks) {
 		if (mode > 0) {
 			const segment = String(raw || '').slice(cursor, match.index);
 			const drawingPath = buildAssDrawingPathFromText(segment, mode);
 			if (drawingPath) drawings.push({drawingPath, state: {...state}});
 		}
-		state = updateDrawingStateFromBlock(match[0], state);
-		mode = getAssDrawingModeFromBlock(match[0], mode);
-		cursor = match.index + match[0].length;
-		match = overridePattern.exec(String(raw || ''));
+		state = updateDrawingStateFromBlock(match.staticBlock, state);
+		mode = getAssDrawingModeFromBlock(match.staticBlock, mode);
+		cursor = match.end;
 	}
 	if (mode > 0) {
 		const drawingPath = buildAssDrawingPathFromText(String(raw || '').slice(cursor), mode);

@@ -2,6 +2,15 @@
 
 This guide covers top-level panels and panel-local modules in `src/views/`.
 
+Player subtitle presentation separates authored ASS stage layout from managed captions.
+`src/views/player-panel/hooks/useSubtitleCueFit.js` owns the managed measurement lifecycle.
+The overlay remains presentational; parsing, markup normalization, and coordinate
+derivation remain in Player-local utilities. Authored cues retain the styled-layer
+offset opt-in and do not inherit ordinary caption safe-area insets.
+Normalization protects matching multi-layer ASS lyric text composites from controls
+avoidance as a unit. Ordinary inline colors, outlines, and shadows remain descendants
+of the moved dialogue cue.
+
 ## Structure
 
 - Keep each major panel in `src/views/<PanelName>.js`.
@@ -83,3 +92,16 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 - [`DEVELOPING.md`](./DEVELOPING.md)
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+## Technical Settings Help
+
+Settings technical controls use sibling help actions rather than nested buttons.
+`SettingsHelpRow` owns directional transfer between the primary control and help.
+`SettingsPopupFrame` owns the Settings popup surface and first focus.
+`SettingsOptionPickerPopup` shares selected-option presentation for bitrate and subtitle
+renderer pickers. Numeric, confirmation, and log popups retain their existing composition.
+
+Player skip prompts share one effective visibility policy. Loading, incomplete startup,
+errors, playback decisions, inactive panels, and audio transitions suppress the prompt
+without clearing segment dismissal state. Suppression cancels pending skip-focus work
+and must not reveal or focus transport controls beneath a blocking surface.

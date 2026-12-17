@@ -2,6 +2,31 @@
 
 This document is the detailed developer guide for architecture patterns, shared building blocks, styling conventions, and panel decomposition.
 
+## Local development
+
+Use the Node.js version from [CI](./.github/workflows/ci.yml) and the committed lockfile.
+
+```sh
+git clone https://github.com/botagas/Breezyfin.git
+cd Breezyfin
+npm ci
+npm run serve
+```
+
+Open [localhost:8080](http://localhost:8080) in a browser. To include persistent
+logging capability, start the server with
+`REACT_APP_ENABLE_PERSISTENT_LOGS=1 npm run serve` instead. Turn on **Settings >
+Diagnostics > Enable Diagnostics** to collect optional logs. This setting defaults
+to off. Critical and previously captured entries remain available in **Logs**.
+
+## Production build
+
+Run `npm run pack-p` to build production assets in `dist/`. The package includes
+`LICENSE` and the generated `THIRD_PARTY_NOTICES.txt`. The matching release tag
+identifies the package source. See [release checks](./CHECKS.md#release-oriented-checks)
+for packaging commands and [Homebrew release flow](./docs/homebrew-release-flow.md)
+for stable and development channels.
+
 ## Core principles
 
 External Home playback follows [HOME_LAUNCH.md](HOME_LAUNCH.md). The early launch inbox
@@ -121,6 +146,10 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   must remain functional while Diagnostics is disabled.
 - Shared toast UI primitive (Player/Media Details/Settings): `src/components/BreezyToast.js`
 - Track preference persistence: `src/hooks/useTrackPreferences.js`
+  Track language comparisons must use `normalizeTrackLanguage`. Keep source codes in
+  metadata, requests, and saved identities. Saved ordinals retain their raw-code grouping.
+  Runtime ordinal matching across equivalent spellings requires equal group sizes and one
+  raw spelling per group. Do not remove the equal-total-count guard for positional matching.
 - Image fallback handling: `src/hooks/useImageErrorFallback.js`
 - App panel history snapshots: `src/App/hooks/usePanelHistory.js`
 - App panel back handler registry: `src/App/hooks/usePanelBackHandlerRegistry.js`
@@ -203,9 +232,10 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   A session rebuild must await load admission instead of scheduling an untracked restart.
   Recovery budgets are then claimed atomically through `createPlaybackRecoveryLedger`
   before replacement side effects. HLS, subtitle, dynamic-range, reload, and terminal state reset per
-  generation. Session rebuild, transcode fallback, and native-audio fallback carry across
-  replacement generations for the same item and reset only for a new item or explicit
-  Retry.
+  generation. Session rebuild and transcode fallback carry across replacements for
+  the same item and reset only for a new item or explicit Retry. Native audio follows
+  the same rule except that accepting a supported alternative starts a new audio
+  selection. Claim its single server retry before stopping the source.
 - Player startup authority belongs to `usePlayerStartupCoordinator`. Source and loader
   hooks must not add competing playback-start timers. Engine bootstrap, client-subtitle
   preparation, and post-`play()` progress have independent deadlines. The subtitle
@@ -213,7 +243,11 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   renderer diagnostics rerender. Playback startup completion and Jellyfin `PlaybackStart`
   reporting are committed once from the active generation after its engine is ready,
   its `play()` request has been issued, and that request resolves or produces `playing`
-  or genuine timeline advancement.
+  or genuine timeline advancement. For a nonzero resume with native audio selection,
+  the coordinator must confirm forward progress after position restoration before
+  it commits startup. The media surface may hide the loading overlay and backdrop
+  on an active, unpaused `playing` event while the progress check remains active.
+  A paused track replacement does not start playback.
 - The startup coordinator's reducer is authority only for visible lifecycle phase and
   legal generation/source transitions. Media objects, source tokens, timers, current
   time, and final event-validity checks remain in refs. `sourceVersion` remains an effect
@@ -230,10 +264,15 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   replacement is ready, close the superseded Jellyfin PlaySession without affecting active reporting;
   on rollback close the failed replacement first, and on cancellation close whichever
   non-active prepared/superseded session normal Player teardown will not own.
-- Initial explicit DirectPlay audio selection is a separate pre-start exception: the
-  startup coordinator may inspect `AudioTrackList` through metadata/addtrack/change and
-  apply it before playback. Its bounded discovery deadline triggers a communicated
-  server remux/transcode; it must never be treated as audible readiness.
+- For multi-track DirectPlay, enforce explicit audio selection even when Jellyfin
+  returns the requested index as `DefaultAudioStreamIndex`. That value does not identify
+  the container default. Use `IsDefault` or the first audio stream for implicit selection.
+  Check the native enabled flags again at startup confirmation. These flags do not
+  prove audible output. Retry failed discovery or verification once with DirectPlay
+  disabled. A runtime retry must retain the transition and its rollback snapshot.
+- The unsupported-audio decision may offer conversion when the server provides an
+  audio encode for the requested index with video copy. Validate the new response
+  before attachment. Never replace this consent with permission to encode video.
 - The SyncPlay startup bridge also exposes the current server-clock playback target for
   local source replacement. A transition reports Ready after restoration and waits for
   authoritative Unpause rather than starting playback locally.
@@ -295,8 +334,47 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   source-layout and pixel-aspect scaling, but it must not replace PlayRes positioning.
 - Preserve authored positions, moves, origins, rotations, drawings, clips, and intentional
   off-screen placement. Do not apply style margins or safe-area correction to those cues.
-- Apply the bounded measured containment pass only to ordinary unpositioned cues.
+- Normalized cues use `layoutMode: ass` for raw ASS/SSA and server events with ASS style
+  or geometry metadata. Other events use `layoutMode: managed`; alignment overrides alone
+  do not establish authored layout.
+- Margin-positioned ASS cues use the visible stage, not the theme caption insets.
+  Preserve event-margin overrides and style-margin fallback. Use source typography without
+  theme padding or theme line spacing. Controls may temporarily shift unpositioned top
+  or bottom dialogue clear of the corresponding measured control bar. Positions, moves,
+  origins, clips,
+  drawings, transformed runs, and timed lyric effects must remain fixed.
+- Resolve missing PlayRes dimensions together with libass-compatible inference, including
+  the legacy `1280x1024` exceptions. Use `384x288` when neither dimension is valid.
+- `src/views/player-panel/utils/subtitleRendererMarkup.js` sanitizes supported caption
+  markup and converts it to structured runs across ASS override boundaries. Raw ASS/SSA
+  keeps literal HTML-looking text and uses ASS overrides for formatting.
+- `src/views/player-panel/hooks/useSubtitleCueFit.js` owns managed-caption measurement,
+  font readiness, resize observation, visual scaling, and cancellation. Scale the complete
+  caption box around its alignment anchor; do not reduce only the parent font size.
+- The same hook owns the bounded controls-only dialogue offset. Use the existing controls
+  ref and `data-player-top-controls` or `data-player-bottom-controls` boundary, retain
+  collision-stack spacing, and cap the offset at the visible video stage.
+  Do not change authored margins or saved offsets.
+  Restore the authored transform when controls hide. External renderers retain their
+  existing whole-layer controls handling; the per-cue policy applies to Lightweight.
+- Normalization marks synchronized multi-layer ASS text composites with
+  `controlsProtected`. If matching text, timing, margin geometry, and distinct layers
+  establish a composite with a protected component, all matching components must remain
+  fixed when controls appear. Do not classify the plain foreground independently from
+  its animated coloring. Compute the protection once per source, not on playback ticks.
+  Do not associate unrelated text, different timing, or positioned drawings by proximity.
+- Apply the bounded measured containment pass only to managed unpositioned cues.
+  Authored ASS margins, positions, and intentional overflow must not enter that pass.
 - Clip all subtitle output to the visible video stage.
+- `src/views/player-panel/utils/subtitleRendererAssSyntax.js` scans override blocks and
+  balanced transform parameters once during normalization. Text, runs, drawings, and
+  animation compilation must use the same block boundaries and top-level static tags.
+  Raw ASS comments are hidden. Non-ASS captions retain braces unless a recognized
+  override tag establishes an ASS block.
+- Cue `transforms` is an internal ordered program of static assignments and timed,
+  property-scoped updates. Evaluate the program from its initial state at each media
+  timestamp. Do not reparse ASS, accumulate state across seeks, or let later animations
+  reset unrelated properties. RGB and alpha updates retain independent channel ownership.
 
 ### Renderer options and diagnostics
 
@@ -603,3 +681,29 @@ service options when the caller must distinguish a failed fetch from a valid emp
 result. Existing callers retain their default array fallback. Home must not cache a
 failed refresh as successful content. Home cache restoration must preserve the original
 fetch time and must not cross authenticated session generations.
+
+## Configurable native-HLS startup policy
+
+Playback preparation snapshots `nativeHlsStartupTimeoutSeconds` through the shared
+normalizer. The commit passes that value to the source pipeline. Only fallback-eligible
+native HLS receives a nonzero immutable `nativeHlsFallbackTimeoutMs` source-token field.
+The pipeline arms its fallback before registering engine readiness. The startup coordinator
+uses that token to extend its post-play watchdog without changing other engines' budgets.
+Do not read live Settings from an active timeout callback or restart timers on Settings
+rerenders. Keep explicit-error recovery and dynamic-range eligibility authoritative.
+
+## Explicit audio compatibility suggestions
+
+When the explicitly selected audio codec is unsupported, the compatibility prompt must
+prefer a supported track in the selected track's language before the saved language
+preference. If no same-language candidate exists, the saved preference remains the next
+choice. Preserve the existing default-track, codec, channel, and source-order tie breakers.
+The prompt must still require confirmation; ranking a candidate must not replace an
+explicit selection automatically or change subtitle preferences.
+
+## libbitsub PGS teardown
+
+PGS teardown safety for libbitsub is applied through the version-guarded asset preparation
+step, not through delayed Player teardown or global exception suppression. Keep the
+libbitsub pin, source-hash guards, packaged-chunk validation, and WA-011 removal condition
+aligned when updating the dependency.

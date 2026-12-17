@@ -2,20 +2,20 @@ import {useCallback, useEffect, useRef} from 'react';
 import {
 	createAudioPreference,
 	createSubtitlePreference,
-	normalizeLanguageCode,
 	readScopedTrackPreference,
 	writeScopedTrackPreference
 } from '../utils/trackPreferences';
+import {normalizeTrackLanguage} from '../utils/trackLanguage';
 import {readBreezyfinSettings} from '../utils/settingsStorage';
 import {getLanguageOrdinal, getTrackTitle, normalizeTrackToken} from '../utils/trackMatching';
 import {isSupportedAudioCodec} from '../utils/playbackSelection';
 
 const isInteger = (value) => Number.isInteger(value);
 
-const matchesLanguage = (stream, language) =>
-	Boolean(stream?.Language) &&
-	Boolean(language) &&
-	normalizeLanguageCode(stream.Language) === normalizeLanguageCode(language);
+const matchesLanguage = (stream, language) => {
+	const preferredLanguage = normalizeTrackLanguage(language);
+	return Boolean(preferredLanguage) && normalizeTrackLanguage(stream?.Language) === preferredLanguage;
+};
 
 const SUBTITLES_OFF = 'none';
 
@@ -61,7 +61,7 @@ const matchesAudioDetails = (stream, preference) => {
 const matchesAudioOrdinal = (stream, streams, preference) => {
 	if (!stream || !preference) return false;
 	if (!preference.language || !Number.isInteger(preference.languageOrdinal)) return false;
-	if (!matchesLanguage(stream, preference.language)) return false;
+	if (normalizeTrackToken(stream.Language) !== normalizeTrackToken(preference.language)) return false;
 	return getLanguageOrdinal(streams, stream) === preference.languageOrdinal;
 };
 

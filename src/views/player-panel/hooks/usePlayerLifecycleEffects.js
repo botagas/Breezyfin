@@ -1,7 +1,8 @@
 import {useEffect} from 'react';
-import {buildMediaSegmentsLoadDiagnostic} from '../utils/playerDiagnostics';
+import {buildMediaSegmentsLoadDiagnostic, describePlaybackStall} from '../utils/playerDiagnostics';
 
 export const usePlayerLifecycleEffects = ({
+	allowPlaybackFocus = true,
 	item,
 	resetRecoveryGuards,
 	playSessionRebuildAttemptsRef,
@@ -95,15 +96,18 @@ export const usePlayerLifecycleEffects = ({
 		const interval = setInterval(() => {
 			const now = Date.now();
 			const last = lastProgressRef.current;
-			if (playing && now - last.timestamp > 12000) {
+			if (playbackStartedRef.current && now - last.timestamp > 12000) {
 				if (videoRef.current && Math.abs(videoRef.current.currentTime - last.time) < 0.5) {
-					console.warn('[Player] Playback stall detected, attempting transcode fallback');
+					appendPlaybackDiagnostic?.({
+						scope: 'runtime-fallback', stage: 'stall', status: 'failed',
+						reason: 'no-progress', message: describePlaybackStall(videoRef.current, last.time)
+					});
 					attemptTranscodeFallback('Playback stalled');
 				}
 			}
 		}, 5000);
 		return () => clearInterval(interval);
-	}, [attemptTranscodeFallback, isCurrentTranscoding, lastProgressRef, mediaSourceData, playing, videoRef]);
+	}, [appendPlaybackDiagnostic, playbackStartedRef, attemptTranscodeFallback, isCurrentTranscoding, lastProgressRef, mediaSourceData, playing, videoRef]);
 
 	useEffect(() => () => {
 		if (skipFocusRetryTimerRef.current) {
@@ -125,6 +129,11 @@ export const usePlayerLifecycleEffects = ({
 		const becameHidden = !skipOverlayVisible && wasSkipOverlayVisibleRef.current;
 		wasSkipOverlayVisibleRef.current = skipOverlayVisible;
 
+		if (!skipOverlayVisible && skipFocusRetryTimerRef.current) {
+			clearTimeout(skipFocusRetryTimerRef.current);
+			skipFocusRetryTimerRef.current = null;
+		}
+		if (!allowPlaybackFocus) return undefined;
 		if (becameVisible) {
 			focusTimer = setTimeout(() => {
 				focusSkipOverlayAction();
@@ -146,6 +155,8 @@ export const usePlayerLifecycleEffects = ({
 			}
 		};
 	}, [
+		allowPlaybackFocus,
+		skipFocusRetryTimerRef,
 		focusPlayerWakeAction,
 		focusSkipOverlayAction,
 		lastInteractionRef,

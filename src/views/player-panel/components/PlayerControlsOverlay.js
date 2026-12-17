@@ -51,7 +51,7 @@ const PlayerControlsOverlay = ({
 
 	return (
 		<div className={css.controls} ref={controlsRef}>
-			<div className={css.topBar}>
+			<div className={css.topBar} data-player-top-controls="true">
 				<Button
 					onClick={handleBackButton}
 					size="large"
@@ -71,7 +71,7 @@ const PlayerControlsOverlay = ({
 				<BodyText className={css.title}>{getPlayerHeaderTitle(item)}</BodyText>
 			</div>
 
-			<div className={css.bottomBar} data-player-actions-locked={actionsLocked ? 'true' : undefined}>
+			<div className={css.bottomBar} data-player-bottom-controls="true" data-player-actions-locked={actionsLocked ? 'true' : undefined}>
 				<div className={css.progressContainer} data-seekable="true">
 					<BodyText className={css.time}>
 						{formatPlaybackTime(currentTime)}

@@ -1,3 +1,4 @@
+import {scanAssOverrideBlocks, scanAssTags, splitAssTransformArguments} from './subtitleRendererAssSyntax';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {
 	DEFAULT_ASS_PLAY_RES_Y,
@@ -5,9 +6,6 @@ import {
 } from './subtitleRendererAssDimensions';
 import {buildAssSourceFontSize} from './subtitleRendererAssFontSize';
 
-export const ASS_TRANSFORM_PATTERN = /\\t\s*\(([^}]*)\)/ig;
-
-const ASS_OVERRIDE_BLOCK_PATTERN = /\{\\[^}]*\}/g;
 const SUPPORTED_ASS_TRANSFORM_TAGS = new Set([
 	'1a',
 	'1c',
@@ -71,9 +69,6 @@ const ASS_TRANSFORM_STEP_KEYS = [
 	'borderStyle'
 ];
 
-export const stripAssTransformBlocks = (value) => String(value || '')
-	.replace(new RegExp(ASS_TRANSFORM_PATTERN.source, 'ig'), '');
-
 const normalizeAssNumber = (value) => {
 	const raw = String(value ?? '').trim();
 	if (!raw) return null;
@@ -83,7 +78,7 @@ const normalizeAssNumber = (value) => {
 
 const parseAssTransformPayload = (payload) => {
 	const raw = String(payload || '');
-	const parts = raw.split(',');
+	const parts = splitAssTransformArguments(raw);
 	const numbers = parts.map((part) => normalizeAssNumber(part));
 	let tagSource = raw;
 	let startMs = 0;
@@ -110,74 +105,62 @@ const parseAssTransformPayload = (payload) => {
 	};
 };
 
+const TAG_STATE_KEYS = {
+	b: ['bold'], i: ['italic'], u: ['underline'], s: ['strikeOut'],
+	fn: ['fontFamily', 'verticalText'], fs: ['fontSize', 'fontSizeValue'],
+	fscx: ['scaleX'], fscy: ['scaleY'], fsp: ['letterSpacing'],
+	fr: ['rotationZ'], frz: ['rotationZ'], frx: ['rotationX'], fry: ['rotationY'],
+	fax: ['skewX'], fay: ['skewY'], bord: ['outline'], xbord: ['outline'], ybord: ['outline'],
+	shad: ['shadow'], xshad: ['shadowX'], yshad: ['shadowY'], blur: ['blur'], be: ['blur'],
+	c: ['textColor'], '1c': ['textColor'], '2c': ['secondaryColor'], '3c': ['outlineColor'], '4c': ['shadowColor'],
+	a: ['textColor'], '1a': ['textColor'], '2a': ['secondaryColor'], '3a': ['outlineColor'], '4a': ['shadowColor'],
+	alpha: ['textColor', 'secondaryColor', 'outlineColor', 'shadowColor']
+};
+
 export const parseAssTransforms = ({
-	raw,
-	playResY,
-	sourceStyle,
-	sourceStyles,
-	buildAssStyleState,
-	getAssStyle,
-	applyAssOverrideBlockToState,
-	getAssStyleObjectFromState
+	raw, blocks = scanAssOverrideBlocks(raw), playResY, sourceStyle, sourceStyles,
+	buildAssStyleState, getAssStyle, applyAssOverrideBlockToState
 } = {}) => {
-	const transforms = [];
 	const baseState = buildAssStyleState(sourceStyle, playResY);
-	const resolveStyleState = (styleName) => {
+	const resolveStyleState = name => {
 		if (!(sourceStyles instanceof Map)) return null;
-		const style = getAssStyle(sourceStyles, styleName);
+		const style = getAssStyle(sourceStyles, name);
 		return style ? buildAssStyleState(style, playResY) : null;
 	};
 	let state = {...baseState};
-	const overridePattern = new RegExp(ASS_OVERRIDE_BLOCK_PATTERN.source, 'g');
-	for (const blockMatch of String(raw || '').matchAll(overridePattern)) {
-		const block = blockMatch[0];
-		const stateBeforeTransform = applyAssOverrideBlockToState(
-			stripAssTransformBlocks(block),
-			state,
-			playResY,
-			baseState,
-			resolveStyleState
-		);
-		for (const transformMatch of block.matchAll(ASS_TRANSFORM_PATTERN)) {
-			const {
-				startMs,
-				endMs,
-				accel,
-				tagSource
-			} = parseAssTransformPayload(transformMatch[1]);
-			const fromState = {...stateBeforeTransform};
-			const targetState = applyAssOverrideBlockToState(
-				`{${tagSource}}`,
-				{...stateBeforeTransform},
-				playResY,
-				baseState,
-				resolveStyleState
-			);
-			const targetStyle = getAssStyleObjectFromState(targetState);
-			const unsupportedTags = [...tagSource.matchAll(/\\([a-z0-9]+)/ig)]
-				.map((tagMatch) => tagMatch[1].toLowerCase())
-				.filter((tag) => !SUPPORTED_ASS_TRANSFORM_TAGS.has(tag));
-			if (Object.keys(targetStyle).length > 0 || unsupportedTags.length > 0) {
-				transforms.push({
-					startMs,
-					endMs,
-					accel,
-					playResY,
-					fromState,
-					targetState,
-					targetStyle,
-					unsupportedTags
-				});
+	const operations = [];
+	const compileTag = (tag, animated) => {
+		const name = /^\\fn/i.test(tag.text) ? 'fn' : (/^\\r/i.test(tag.text) ? 'r' : tag.text.match(/^\\([1-4][ac]|[a-z]+)/i)?.[1]?.toLowerCase());
+		if (!name || (animated && !SUPPORTED_ASS_TRANSFORM_TAGS.has(name))) return null;
+		const reset = /^\\r/i.test(tag.text);
+		if (!reset && !TAG_STATE_KEYS[name]) return null;
+		const target = applyAssOverrideBlockToState('{'+tag.text+'}', state, playResY, baseState, resolveStyleState);
+		const keys = reset ? Object.keys(target) : TAG_STATE_KEYS[name];
+		const values = Object.fromEntries(keys.filter(key => target[key] !== undefined).map(key => [key, target[key]]));
+		if (!animated) state = target;
+		if (!reset && Object.keys(values).length === 0) return null;
+		const colorChannel = /^(?:[1-4]?a|alpha)$/.test(name) ? 'alpha' : (/^[1-4]?c$/.test(name) ? 'rgb' : null);
+		return {values, reset, colorChannel};
+	};
+	for (const block of blocks) {
+		for (const tag of block.tags) {
+			if (!tag.complete) continue;
+			if (!tag.transform) {
+				const update = compileTag(tag, false);
+				if (update) operations.push({kind: 'static', updates: [update]});
+				continue;
 			}
+			const timing = parseAssTransformPayload(tag.payload);
+			const targets = scanAssTags(timing.tagSource);
+			const updates = targets.filter(target => target.complete && !target.transform).map(target => compileTag(target, true)).filter(Boolean);
+			const unsupportedTags = [...timing.tagSource.matchAll(/\\([a-z0-9]+)/ig)]
+				.map(match => match[1].toLowerCase()).filter(name => !SUPPORTED_ASS_TRANSFORM_TAGS.has(name));
+			operations.push({kind: 'transform', ...timing, tagSource: undefined, playResY, updates, unsupportedTags});
 		}
-		state = stateBeforeTransform;
 	}
-	return transforms;
-};
-
-const parseCssVhNumber = (value) => {
-	const match = String(value || '').trim().match(/^(-?\d+(?:\.\d+)?)vh$/);
-	return match ? Number(match[1]) : null;
+	if (!operations.some(operation => operation.kind === 'transform')) return [];
+	operations[0].initialState = baseState;
+	return operations;
 };
 
 const parseCssColor = (value) => {
@@ -212,15 +195,6 @@ const interpolateNumber = (fromValue, toValue, progress) => {
 	if (!Number.isFinite(toNumber)) return Number.isFinite(fromNumber) ? fromNumber : null;
 	const safeFrom = Number.isFinite(fromNumber) ? fromNumber : 0;
 	return safeFrom + ((toNumber - safeFrom) * progress);
-};
-
-const interpolateCssValue = (fromValue, toValue, progress) => {
-	const fromVh = parseCssVhNumber(fromValue);
-	const toVh = parseCssVhNumber(toValue);
-	if (fromVh !== null && toVh !== null) {
-		return `${(fromVh + ((toVh - fromVh) * progress)).toFixed(3)}vh`;
-	}
-	return progress >= 1 ? toValue : fromValue;
 };
 
 const interpolateCssColorValue = (fromValue, toValue, progress) => {
@@ -281,30 +255,36 @@ const interpolateAssStyleState = (fromState = {}, targetState = {}, progress = 0
 	return nextState;
 };
 
+const applyCompiledUpdate = (state, update, progress, playResY, animated = true) => {
+	const target = {...update.values};
+	if (update.colorChannel) {
+		for (const key of ASS_TRANSFORM_COLOR_KEYS) {
+			const from = parseCssColor(state[key]);
+			const to = parseCssColor(target[key]);
+			if (!from || !to) continue;
+			target[key] = formatCssColor(update.colorChannel === 'alpha' ? {...from, alpha: to.alpha} : {...to, alpha: from.alpha});
+		}
+	}
+	const initial = update.reset ? {} : state;
+	return animated ? interpolateAssStyleState(initial, target, progress, playResY) : {...initial, ...target};
+};
+
 export const applyAssTransformsAtTicks = (event, currentTicks, {getAssStyleObjectFromState} = {}) => {
-	const transforms = Array.isArray(event?.transforms) ? event.transforms : [];
-	if (transforms.length === 0) return null;
-	const elapsedMs = ((currentTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND) * 1000;
-	return transforms.reduce((style, transform) => {
-		const endMs = transform.endMs ?? (((event.endTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND) * 1000);
-		if (elapsedMs < transform.startMs) return style;
-		const duration = Math.max(1, endMs - transform.startMs);
-		const linearProgress = Math.max(0, Math.min(1, (elapsedMs - transform.startMs) / duration));
-		const progress = Math.pow(linearProgress, transform.accel || 1);
-		const interpolatedStyle = transform.fromState && transform.targetState && typeof getAssStyleObjectFromState === 'function'
-			? getAssStyleObjectFromState(interpolateAssStyleState(
-				transform.fromState,
-				transform.targetState,
-				progress,
-				transform.playResY || event?.sourceFontSize?.playResY || DEFAULT_ASS_PLAY_RES_Y
-			))
-			: Object.entries(transform.targetStyle || {}).reduce((nextStyle, [key, targetValue]) => ({
-				...nextStyle,
-				[key]: interpolateCssValue(nextStyle[key], targetValue, progress)
-			}), style);
-		return {
-			...style,
-			...interpolatedStyle
-		};
-	}, {...(event.sourceStyle || {})});
+	const operations = event?.transforms || [];
+	if (!operations.length || typeof getAssStyleObjectFromState !== 'function') return null;
+	const elapsedMs = (currentTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND * 1000;
+	let state = {...operations[0].initialState};
+	for (const operation of operations) {
+		let progress = 1;
+		if (operation.kind === 'transform') {
+			if (elapsedMs < operation.startMs) continue;
+			const endMs = operation.endMs ?? (event.endTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND * 1000;
+			progress = endMs <= operation.startMs ? 1 : Math.min(1, Math.max(0, (elapsedMs - operation.startMs) / (endMs - operation.startMs)));
+			progress = Math.pow(progress, operation.accel || 1);
+		}
+		for (const update of operation.updates) {
+			state = applyCompiledUpdate(state, update, progress, operation.playResY, operation.kind === 'transform');
+		}
+	}
+	return getAssStyleObjectFromState(state);
 };

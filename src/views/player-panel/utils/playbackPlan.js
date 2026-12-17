@@ -6,7 +6,7 @@ import {
 import {
 	buildMediaSourceDebugData,
 	resolveInitialTrackSelection,
-	resolveDefaultAudioStreamIndex,
+	needsNativeAudioSelection,
 	resolvePlaybackVideoUrl
 } from './playerVideoLoaderHelpers';
 
@@ -158,11 +158,12 @@ export const buildPlaybackPlan = ({
 		serverBurnIn: getSourceBurnInState(subtitlePolicy, sourceUrl.videoUrl),
 		useTranscoding: sourceUrl.useTranscoding
 	};
-	const defaultAudioStreamIndex = resolveDefaultAudioStreamIndex({mediaSource, audioStreams});
-	const requiresInitialNativeAudioSelection = (
-		resolvedPlayMethod === 'DirectPlay' &&
-		Number.isInteger(selectedTracks.selectedAudio) &&
-		selectedTracks.selectedAudio !== defaultAudioStreamIndex
+	const requiresInitialNativeAudioSelection = needsNativeAudioSelection(
+		resolvedPlayMethod,
+		audioStreams,
+		selectedTracks.selectedAudio,
+		Number.isInteger(playbackOverride?.audioStreamIndex) ||
+			Number.isInteger(options.audioStreamIndex) || Boolean(options.audioTrackIntent)
 	);
 	const planItemId = String(itemId || item?.Id || '');
 

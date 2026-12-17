@@ -256,14 +256,20 @@ video and create persistent A/V desynchronization.
 **Implementation:**
 
 - `usePlayerAudioTransition` pauses on the current frame and keeps the active source attached
-  during PlaybackInfo preparation. It then commits one generation-bound replacement source
+  during PlaybackInfo preparation. It then commits a generation-bound replacement source
   and restores the prior position and play/pause state.
+- When a user accepts a supported alternative during a track switch, the player
+  starts a controlled replacement from the pre-prompt position and play state.
+  Initial playback decisions and explicit audio conversion keep the restart path.
 - The replacement uses DirectPlay, DirectStream, or Transcode negotiation for the requested
   audio track.
-- For a non-default DirectPlay track, the startup coordinator selects the native
-  `AudioTrackList` track before startup completes.
-- If native audio selection fails during a runtime transition, the transition uses the
-  controlled rollback path.
+- For explicit multi-track DirectPlay, the startup coordinator selects the native
+  track even if Jellyfin reports the selected index as its default. On webOS the
+  container default can remain enabled instead. Recheck the enabled flags when
+  playback starts and reapply the selection if the runtime reset them.
+- If discovery or verification fails, retry once with DirectPlay disabled. The
+  server URL must identify the requested audio stream. If the retry fails or needs
+  new consent, restore the previous source during runtime switching.
 - The paused progress snapshot is awaited before preparation. Successful readiness closes
   the captured old PlaySession; rollback closes the failed replacement before restoring the
   old paused session. Cancelled or decision-blocked preparations close only the session that
@@ -275,8 +281,18 @@ video and create persistent A/V desynchronization.
   before startup. A failed committed swap restores the previous source in a fresh paused
   generation; preparation failure leaves the original paused source attached.
 - During initial DirectPlay startup, the startup coordinator can select an explicit native
-  audio track through `AudioTrackList`. Its bounded discovery deadline is not an
-  audible-readiness timer.
+  audio track through `AudioTrackList`. The coordinator allows 10 seconds for metadata
+  and then 1.8 seconds for track discovery. A successful selection releases the audio
+  gate immediately. The coordinator checks the list again at each deadline because
+  a runtime may omit track events. These deadlines do not measure audible readiness.
+- The coordinator selects native audio before restoring the position. It allows
+  five seconds for a requested seek to emit `seeked` with `seeking` false and
+  the position within 0.35 seconds of the target. A matching timestamp alone
+  does not confirm that the decoder completed a seek.
+- For a nonzero native audio resume, the coordinator requires at least 0.25 seconds
+  of forward playback before it confirms startup. Paused replacements stay paused.
+  On an SDR native audio stall, the player can retry with DirectPlay disabled
+  without forcing a video encode. Jellyfin determines whether it can copy video.
 - If the client cannot select the native audio track during initial DirectPlay startup, it
   can use the server remux/transcode fallback.
 - HLS.js remains in-place only when the current instance emits the matching
@@ -327,3 +343,39 @@ correct classification. Keep application security findings blocking.
 **Validation:** Run the package-graph tests, `npm ci`, `npm run audit:runtime-deps`,
 `npm audit --omit=dev --audit-level=high`, lint, workspace tests and release builds.
 Review remaining unscoped build-tool advisories separately using `QUALITY.md`.
+
+### WA-008 timing configuration
+
+The native-HLS fallback window is snapshotted during playback preparation. Settings
+provides 5, 10, 15, 20, and 30 seconds, with a ten-second default. Only sources already
+eligible for HLS.js fallback receive this window. The pipeline arms fallback before
+notifying the startup coordinator. The coordinator uses the larger of twelve seconds
+and the selected window for that source's post-play watchdog. HLS.js bootstrap and
+subtitle deadlines remain independent. Explicit native errors do not wait for the timer.
+
+## WA-011: libbitsub PGS parsing after disposal
+
+**Status:** Active for pinned libbitsub 1.10.1.
+
+**Constraint:** libbitsub queues main-thread PGS parsing through `requestIdleCallback`
+or `setTimeout`. Disposal clears `pgsParser` without canceling the queued callback.
+Leaving Player during subtitle initialization can therefore cause a global `null.load`
+error. Exceptions thrown by the scheduled parser also escape the original load promise.
+
+**Implementation:** `scripts/subtitle-assets/libbitsubLifecyclePatch.cjs` adds disposal
+checks at PGS loading boundaries, captures parser identity, and routes scheduled parsing
+errors through promise rejection. Disposed loads must not publish loaded/error callbacks.
+`scripts/prepare-subtitle-package-assets.cjs` applies the patch before builds. Exact
+version and PGS-source hashes validate pristine and already-patched installations.
+`scripts/copy-subtitle-assets.cjs` rejects renderer chunks that retain the unsafe parser
+dereference. The patch does not enable VobSub or alter video/audio negotiation.
+
+**Removal condition:** Upgrade only after an upstream release handles PGS disposal
+across deferred parsing and worker completion. Verify the teardown regression on TV,
+then remove the version pin and packaging patch together. Preserve cancellation tests.
+
+**Validation:** Run the lifecycle patch tests before and after asset preparation.
+Repeat preparation to verify idempotency. Build and inspect development and production
+packages from a clean install. On TV, return to Details while PGS subtitles are loading,
+including when declining an audio switch. No global error or late loaded notification
+may occur. Normal bitmap subtitles must still render.

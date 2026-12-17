@@ -7,6 +7,76 @@ import {
 	resolveRuntimeTrackIndex,
 	resolveSubtitleTrackIndex
 } from '../trackMatching';
+import {normalizeTrackLanguage} from '../trackLanguage';
+
+describe('track language aliases', () => {
+	it.each([
+		[' KOR ', 'ko'], ['fre', 'fr'], ['fra', 'fr'], ['chi', 'zh'], ['zho', 'zh'],
+		['zho_Hant', 'zh-hant'], ['por-BR', 'pt-br'], ['por-PT', 'pt-pt'],
+		['XYZ', 'xyz'], ['  ', ''], [null, '']
+	])('normalizes %p to %p', (value, expected) => {
+		expect(normalizeTrackLanguage(value)).toBe(expected);
+	});
+
+	it('enables Korean on native playback when an unrelated English track is missing', () => {
+		const video = {audioTracks: [{language: 'en', enabled: true}, {language: 'ko', enabled: false}]};
+		const result = applyNativeAudioTrackSelection({
+			video, mediaTracks: [
+				{Index: 1, Language: 'eng'}, {Index: 2, Language: 'eng'}, {Index: 20, Language: 'kor', Codec: 'aac'}
+			], selectedTrackIndex: 20
+		});
+		expect(result).toMatchObject({applied: true, index: 1, method: 'language-details'});
+		expect(video.audioTracks.map(track => track.enabled)).toEqual([false, true]);
+	});
+
+	it.each([['kor', 'ko'], ['fre', 'fra'], ['xyz', 'XYZ']])('matches HLS audio and subtitle metadata: %s to %s', (source, runtime) => {
+		for (const codec of ['aac', 'webvtt']) {
+			expect(resolveRuntimeTrackIndex({
+				mediaTracks: [{Index: 7, Language: source, Codec: codec}],
+				runtimeTracks: [{lang: 'en', codec}, {lang: runtime, codec}],
+				selectedTrackIndex: 7
+			})).toEqual({index: 1, method: 'language-details'});
+		}
+	});
+
+	it.each([
+		[['kor', 'kor'], ['ko', 'ko'], 1],
+		[['kor', 'kor'], ['ko'], -1],
+		[['kor', 'ko'], ['KOR', 'kor'], -1],
+		[['kor', 'kor'], ['kor', 'ko'], -1]
+	])('uses an alias ordinal only for aligned language groups: %j and %j', (media, runtime, index) => {
+		expect(resolveRuntimeTrackIndex({
+			mediaTracks: media.map((Language, Index) => ({Index, Language})),
+			runtimeTracks: runtime.map(lang => ({lang})),
+			selectedTrackIndex: 1
+		}).index).toBe(index);
+	});
+
+	it.each([['por-BR', 'pt-PT'], ['zho-Hant', 'zh-Hans'], ['zho', 'zh-Hant'], ['xyz', 'abc'], ['', '']])(
+		'does not use %p as language evidence for %p', (source, runtime) => {
+			expect(resolveRuntimeTrackIndex({
+				mediaTracks: [{Index: 7, Language: source, Codec: 'aac'}],
+				runtimeTracks: [{language: runtime, codec: 'aac'}],
+				selectedTrackIndex: 7
+			}).index).toBe(-1);
+		}
+	);
+
+	it('preserves raw-code ordinals in saved identities and refuses unverifiable alias ordinals', () => {
+		const tracks = [{Index: 2, Language: 'ko'}, {Index: 3, Language: 'kor'}];
+		const intent = createAudioTrackIdentity(tracks[1], tracks);
+		expect(intent).toMatchObject({language: 'kor', languageOrdinal: 0});
+		expect(resolveAudioTrackIndex({intent, audioStreams: [{Index: 7, Language: 'ko'}]}).method).toBe('no-match');
+	});
+
+	it('restores audio and subtitle intents by language and codec across spelling changes', () => {
+		const intent = {index: 1, language: 'kor', codec: 'aac'};
+		expect(resolveAudioTrackIndex({intent, audioStreams: [{Index: 3, Language: 'ko', Codec: 'aac'}]}).index).toBe(3);
+		const subtitleStreams = [{Index: 4, Language: 'ko', Codec: 'srt'}];
+		expect(resolveSubtitleTrackIndex({intent: {...intent, codec: 'srt'}, subtitleStreams}).index).toBe(4);
+		expect(resolveSubtitleTrackIndex({intent: {off: true}, subtitleStreams}).index).toBe(-1);
+	});
+});
 
 const audio = (Index, Language, DisplayTitle, extra = {}) => ({
 	Index,

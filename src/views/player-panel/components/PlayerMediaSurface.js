@@ -26,6 +26,7 @@ const PlayerMediaSurface = ({
 	showBackdrop,
 	seekFeedback,
 	externalSubtitleLayerRef,
+	controlsRef,
 	showControls,
 	subtitleCues,
 	mediaSourceData,
@@ -90,6 +91,7 @@ const PlayerMediaSurface = ({
 				aria-hidden
 			/>
 			<PlayerSubtitleOverlay
+				controlsRef={controlsRef}
 				controlsVisible={showControls}
 				cues={subtitleCues}
 				diagnosticsEnabled={diagnosticsEnabled}

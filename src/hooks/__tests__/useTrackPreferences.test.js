@@ -40,4 +40,24 @@ describe('scoped subtitle preference fallback', () => {
 			{Type: 'Subtitle', Index: 3, Language: 'eng'}
 		]).selectedSubtitleTrack).toBe(3);
 	});
+
+	it('restores a saved subtitle selection across episodes with different language spellings', () => {
+		const {result} = renderHook(() => useTrackPreferences('series-1'));
+		act(() => result.current.saveSubtitleSelection(2, [
+			{Type: 'Subtitle', Index: 2, Language: 'fre', Title: 'Dialogue'}
+		]));
+		expect(result.current.resolveDefaultTrackSelection([
+			{Type: 'Subtitle', Index: 3, Language: 'eng', IsDefault: true},
+			{Type: 'Subtitle', Index: 4, Language: 'fr', Title: 'Dialogue'}
+		]).selectedSubtitleTrack).toBe(4);
+	});
+
+	it('uses an equivalent global language without preferring a different script', () => {
+		localStorage.setItem('breezyfinSettings', JSON.stringify({preferredSubtitleLanguage: 'zho_Hant'}));
+		const {result} = renderHook(() => useTrackPreferences('movie-1'));
+		expect(result.current.resolveDefaultTrackSelection([
+			{Type: 'Subtitle', Index: 2, Language: 'zh-Hans', IsDefault: true},
+			{Type: 'Subtitle', Index: 3, Language: 'zh-Hant'}
+		]).selectedSubtitleTrack).toBe(3);
+	});
 });

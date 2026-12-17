@@ -129,7 +129,10 @@ export const usePlayerVideoLoader = ({
 				reason: 'new-playback-load'
 			});
 			generation = playbackGenerationAllocator.allocate('new-playback-load');
-			playbackRecoveryLedger.beginGeneration(generation, {itemId: item.Id});
+			playbackRecoveryLedger.beginGeneration(generation, {
+				itemId: item.Id,
+				newAudioSelection: loadOptions?.newAudioSelection === true
+			});
 			playbackRuntimeContextRef.current = null;
 			resetRecoveryGuards();
 			playbackStartedRef.current = false;

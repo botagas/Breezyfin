@@ -1,3 +1,4 @@
+import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {redactSensitiveUrl} from '../../../utils/sensitiveData';
 import {createPlaybackRuntimeContext} from '../utils/playbackRuntimeContext';
 
@@ -141,6 +142,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 		selectedAudioTrack: selectedAudio,
 		selectedSubtitleTrack: selectedSubtitle,
 		playbackOptions: playbackSettingsSnapshot,
+		resumeSeconds: refs.playbackOverride.current?.seekSeconds ?? (Number(item.UserData?.PlaybackPositionTicks) || 0) / JELLYFIN_TICKS_PER_SECOND,
 		audioTransition: refs.playbackOverride.current?.audioTransition || null,
 		requiresInitialNativeAudioSelection:
 			playbackPlan.runtimeInput.requiresInitialNativeAudioSelection
@@ -166,6 +168,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 		isHdrLikeStream: playbackPlan.source.isHdrLikeStream,
 		playMethod: resolvedPlayMethod,
 		serverBurnIn: playbackPlan.source.serverBurnIn,
+		nativeHlsStartupTimeoutSeconds: playbackSettingsSnapshot.nativeHlsStartupTimeoutSeconds,
 		runtimeContext: playbackRuntimeContext,
 		onEngineSelected: (engine) => {
 			if (isStale()) return;

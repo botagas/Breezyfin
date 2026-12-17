@@ -24,6 +24,7 @@ export const createVideoAudioMediaSource = ({
 			Width: videoWidth
 		},
 		...audioStreams.map((stream) => ({
+			...stream,
 			Type: 'Audio',
 			Codec: stream?.Codec || '',
 			Index: Number.isInteger(stream?.Index) ? stream.Index : 0,

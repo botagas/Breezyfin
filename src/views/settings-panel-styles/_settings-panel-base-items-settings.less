@@ -49,3 +49,25 @@
 	justify-content: center;
 	padding: 2rem;
 }
+
+.technicalSettingRow {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--settings-row-divider);
+
+	> :first-child {
+		flex: 1 1 0;
+		min-width: 0;
+		border-bottom: none;
+	}
+}
+
+.settingHelpButton {
+	flex: 0 0 auto;
+	width: 2.25rem;
+	height: 2.25rem;
+	min-width: 2.25rem !important;
+	padding: 0 !important;
+	border-radius: 50% !important;
+	margin: 0 0.3rem;
+}

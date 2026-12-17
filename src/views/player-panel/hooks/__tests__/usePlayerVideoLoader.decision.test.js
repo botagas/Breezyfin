@@ -2,7 +2,7 @@ import {act, renderHook} from '@testing-library/react';
 import jellyfinService from '../../../../services/jellyfinService';
 import {usePlayerVideoLoader} from '../usePlayerVideoLoader';
 import {createPlaybackGenerationAllocator} from '../../utils/playbackGeneration';
-import {createPlaybackRecoveryLedger} from '../../utils/playbackRecoveryLedger';
+import {createPlaybackRecoveryLedger, PLAYBACK_RECOVERY_KEYS} from '../../utils/playbackRecoveryLedger';
 
 jest.mock('../../../../services/jellyfinService', () => ({
 	__esModule: true,
@@ -74,6 +74,31 @@ const createProps = () => {
 };
 
 describe('usePlayerVideoLoader blocking playback decisions', () => {
+	it('allows one new audio fallback after consent without resetting other recovery limits', async () => {
+		const {props} = createProps();
+		const ledger = props.playbackRecoveryLedger;
+		const {nativeAudioFallback, transcodeFallback} = PLAYBACK_RECOVERY_KEYS;
+		props.attachPlaybackSource.mockReturnValue({engine: 'native'});
+		ledger.beginGeneration(0, {itemId: props.item.Id});
+		ledger.claim(0, nativeAudioFallback);
+		ledger.claim(0, transcodeFallback);
+		jellyfinService.getPlaybackInfo.mockResolvedValue({
+			MediaSources: [{Id: 'source-1', SupportsDirectPlay: true, MediaStreams: [
+				{Type: 'Audio', Index: 1, Language: 'jpn', Codec: 'flac'},
+				{Type: 'Audio', Index: 16, Language: 'kor', Codec: 'ac3'}
+			]}]
+		});
+		props.playbackOverrideRef.current = {audioStreamIndex: 1, subtitleStreamIndex: -1};
+		const {result} = renderHook(() => usePlayerVideoLoader(props));
+		await act(async () => { await result.current(false, null, {newAudioSelection: true}); });
+		const generation = props.playbackGenerationRef.current;
+		expect(ledger.claim(generation, nativeAudioFallback).accepted).toBe(true);
+		expect(ledger.claim(generation, nativeAudioFallback).accepted).toBe(false);
+		expect(ledger.claim(generation, transcodeFallback).accepted).toBe(false);
+		await act(async () => { await result.current(); });
+		expect(ledger.claim(props.playbackGenerationRef.current, nativeAudioFallback).accepted).toBe(false);
+	});
+
 	it('prepares PlaybackInfo without detaching or mutating the active media source', async () => {
 		const {props} = createProps();
 		const playbackInfo = {MediaSources: [{

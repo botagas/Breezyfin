@@ -257,13 +257,14 @@ export const getSubtitleCueTextStyle = (baseTextStyle = {}, cue = {}, stageGeome
 		: convertStageRelativeStyle(getCueSourceStyle(cue), stageGeometry, cue);
 	return {
 		...baseTextStyle,
+		...(cue.layoutMode === 'ass' ? {padding: 0, lineHeight: 'normal', maxWidth: '100%'} : {}),
 		...(cue.runLines || cue.drawing ? {
 			background: 'transparent',
 			boxShadow: 'none',
 			...(cue.drawing ? {padding: 0} : {})
 		} : {}),
 		...sourceStyle,
-		...(largeCue ? {
+		...(largeCue && cue.layoutMode !== 'ass' ? {
 			lineHeight: 1.12,
 			maxWidth: '100%',
 			padding: '0.08em 0.28em'

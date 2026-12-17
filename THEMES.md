@@ -15,6 +15,19 @@ Breezyfin uses a layered theme model:
 
 All theme files are loaded from `src/index.js`.
 
+Lightweight subtitles separate authored ASS layout from managed captions. Theme caption
+insets, padding, line spacing, and theme-based controls shifts apply only to managed layout.
+Authored ASS margins use the visible video stage and source typography. The existing
+styled-layer offset setting remains the owner of optional offsets for authored cues.
+While controls are visible, Lightweight may shift unpositioned top or bottom dialogue
+clear of the corresponding measured control bar without changing its authored margins.
+This temporary offset does not
+move positioned signs, drawings, or lyric effects and is not a theme animation.
+Matching foreground and animated-color ASS text layers remain fixed together. Inline
+fill, outline, and shadow layers must share the dialogue cue's geometry transform.
+Managed fitting uses a geometry transform, not a decorative animation. Performance modes
+must not disable that transform.
+
 ## 2) Runtime attributes
 
 The app sets the theme/mode/platform attributes in `src/App/App.js`.
@@ -241,3 +254,13 @@ Also verify:
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`VIEWS.md`](./VIEWS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+### Technical Settings help controls
+
+Technical Settings rows compose the existing setting control with a sibling
+`PanelActionButton`. Help uses the existing shared button tokens and Settings popup
+surface. The row uses flex layout and margins without new theme colors, blur effects,
+or animations. Compatibility-specific adjustments must remain in compat files.
+The question-mark action disables Sandstone's text-button minimum width and uses a
+fixed 2.25rem circle with static focus geometry. Other panel action buttons keep their
+existing dimensions.
