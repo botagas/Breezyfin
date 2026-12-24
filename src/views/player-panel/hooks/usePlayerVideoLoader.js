@@ -203,7 +203,7 @@ export const usePlayerVideoLoader = ({
 						...playbackSettingsSnapshot,
 						...playbackOverrideOptions
 					};
-					// Refresh resume data and preview metadata together, never on a prepared replacement.
+					// An explicit position must never wait for item metadata.
 					const refresh = !admittedOverride && !options.syncPlay &&
 						options.seekSeconds == null && options.startTimeTicks == null &&
 						(item.Type === 'Movie' || item.Type === 'Episode');
@@ -212,7 +212,7 @@ export const usePlayerVideoLoader = ({
 						refresh ? jellyfinService.getItem(item.Id, {includeTrickplay: true}).catch(() => null) : null
 					]);
 					playbackInfo = info;
-					if (latest?.Id === item.Id) manifest = latest.Trickplay ?? item.Trickplay;
+					if (latest?.Id === item.Id) manifest = latest.Trickplay ?? manifest ?? {};
 					if (latest?.Id === item.Id && Number.isFinite(latest.UserData?.PlaybackPositionTicks)) {
 						resumeItem = {...item, UserData: latest.UserData};
 					}

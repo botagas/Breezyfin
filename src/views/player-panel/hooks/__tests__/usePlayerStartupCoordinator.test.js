@@ -175,6 +175,19 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(PLAYER_HLS_ENGINE_STARTUP_TIMEOUT_MS).toBe(30000);
 	});
 
+	it.each(['native', 'hls.js'])('protects the %s replacement target before metadata without an audio gate', (engine) => {
+		const {props, sourceToken} = createCoordinatorProps();
+		props.pendingResumeRef = {current: null};
+		const runtimeContext = {...sourceToken.runtimeContext, resumeSeconds: 609.163};
+		props.playbackRuntimeContextRef.current = runtimeContext;
+		props.nativeSourceTokenRef.current = {...sourceToken, runtimeContext, engine};
+		const {result} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => result.current.registerPlaybackSource(props.nativeSourceTokenRef.current, {engineReady: false}));
+		expect(props.pendingResumeRef.current).toBe(609.163);
+		act(() => result.current.invalidatePlaybackSource());
+		expect(props.pendingResumeRef.current).toBeNull();
+	});
+
 	it('waits for HLS.js engine readiness before requesting playback', async () => {
 		const view = createCoordinatorProps();
 		const {result} = renderHook(() => usePlayerStartupCoordinator(view.props));
@@ -263,13 +276,14 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(view.props.onInitialAudioSelectionFallback).not.toHaveBeenCalled();
 	});
 
-	const createDiscoveryView = (resumeSeconds = 0, range = 'SDR') => {
+	const createDiscoveryView = (resumeSeconds = 0, range = 'SDR', audioTransition = null) => {
 		jest.useFakeTimers();
 		const view = createCoordinatorProps();
 		const runtimeContext = createPlaybackRuntimeContext({
 			generation: 1,
 			itemId: 'item-1',
 			resumeSeconds,
+			audioTransition,
 			dynamicRange: {id: range},
 			mediaSourceData: {Id: 'source-1', MediaStreams: [{Type: 'Audio', Index: 2, Language: 'jpn'}]},
 			playMethod: 'DirectPlay',
@@ -417,6 +431,44 @@ describe('usePlayerStartupCoordinator state', () => {
 		};
 		return {result, unmount, ...view, update};
 	};
+
+	it.each([false, true])('defers paused native verification until Play (manual seek=%s)', async seek => {
+		const {video, props, sourceToken} = createDiscoveryView(42, 'SDR', {
+			id: 'switch', startPaused: true, seekSeconds: 1366.846
+		});
+		props.pendingResumeRef = {current: null};
+		Object.defineProperties(video, {
+			audioTracks: {value: [{language: 'ja', enabled: true}]},
+			readyState: {value: 2},
+			paused: {value: true, writable: true}
+		});
+		const {result} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => {
+			result.current.registerPlaybackSource(sourceToken);
+			video.dispatchEvent(new Event('seeked'));
+		});
+		act(() => jest.advanceTimersByTime(30000));
+		expect(video.play).not.toHaveBeenCalled();
+		expect(props.pendingResumeRef.current).toBeNull();
+		expect(video.muted).toBe(false);
+		if (seek) {
+			video.currentTime = 1347.007;
+			video.dispatchEvent(new Event('seeking'));
+			video.dispatchEvent(new Event('seeked'));
+		}
+		video.paused = false;
+		await act(async () => { await result.current.requestPlaybackStart(); });
+		expect(props.pendingResumeRef.current).toBe(seek ? null : 1366.846);
+		await act(async () => {
+			for (const position of [1347.007, 1347.307]) {
+				video.currentTime = position;
+				video.dispatchEvent(new Event('timeupdate'));
+			}
+		});
+		expect(props.attemptTranscodeFallback.mock.calls).toEqual(seek ? [] : [['native-position-rollback']]);
+		expect(props.reportPlaybackStartedOnce).toHaveBeenCalledTimes(seek ? 1 : 0);
+		expect(video.muted).toBe(false);
+	});
 
 	it('cancels a moving rollback if Back invalidates the source before retry', async () => {
 		const {props, update, video, result} = await startResume();

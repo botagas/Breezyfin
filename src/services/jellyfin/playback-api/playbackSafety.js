@@ -29,18 +29,24 @@ const getSearchParam = (searchParams, ...keys) => {
 	return '';
 };
 
-export const canDeliverServerAudio = (source, index, audioOnly = false) => {
+export const getServerAudioRejection = (source, index, audioOnly = false) => {
 	const params = parseTranscodingUrl(source?.TranscodingUrl);
-	if (!params || !Number.isInteger(index)) return false;
+	if (!params) return 'missing-transcoding-url';
 	const requested = getSearchParam(params, 'AudioStreamIndex', 'audioStreamIndex');
-	if (requested !== String(index)) return false;
-	if (!audioOnly) return true;
+	if (!Number.isInteger(index) || requested !== String(index)) return 'audio-index-unconfirmed';
+	if (!audioOnly) return null;
 	const video = getSearchParam(params, 'VideoCodec', 'videoCodec').toLowerCase();
 	const audio = getSearchParam(params, 'AudioCodec', 'audioCodec').toLowerCase();
 	const subtitle = getSearchParam(params, 'SubtitleMethod', 'subtitleMethod').toLowerCase();
-	return source.SupportsTranscoding !== false && video === 'copy' && subtitle !== 'encode' &&
-		Boolean(audio) && !audio.split(',').includes('copy');
+	if (source.SupportsTranscoding === false) return 'transcoding-unsupported';
+	if (video !== 'copy') return 'video-copy-unconfirmed';
+	if (subtitle === 'encode') return 'subtitle-encode';
+	if (!audio || audio.split(',').includes('copy')) return 'audio-encode-unconfirmed';
+	return null;
 };
+
+export const canDeliverServerAudio = (source, index, audioOnly = false) =>
+	!getServerAudioRejection(source, index, audioOnly);
 
 const parseTranscodeReasons = (searchParams) => {
 	const value = getSearchParam(searchParams, 'TranscodeReasons', 'transcodeReasons');

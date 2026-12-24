@@ -55,6 +55,8 @@ import {
 	MAX_PLAY_SESSION_REBUILD_ATTEMPTS
 } from './player-panel/constants';
 
+const getPreviewItem = itemId => jellyfinService.getItem(itemId, {includeTrickplay: true});
+
 const PlayerPanel = ({
 	item,
 	playbackOptions,
@@ -373,6 +375,7 @@ const PlayerPanel = ({
 		handleHlsRuntimeError,
 		handleHlsBootstrapTimeout
 	} = usePlayerRecoveryHandlers({
+		pendingResumeRef,
 		syncPlayStartupBridge,
 		itemId: item?.Id,
 		maxHlsNetworkRecoveryAttempts: MAX_HLS_NETWORK_RECOVERY_ATTEMPTS,
@@ -1212,6 +1215,8 @@ const PlayerPanel = ({
 			previewSeconds: audioTransition.previewSeconds ??
 				(awaitingPicture ? playbackRuntimeContextRef.current?.audioTransition?.seekSeconds : undefined),
 			getTileUrl: jellyfinService.getTrickplayTileUrl.bind(jellyfinService),
+			getPreviewItem,
+			previewScope: JSON.stringify([jellyfinService.serverUrl, jellyfinService.userId]),
 			backdropUrls: getPlayerBackdropCandidates(item, jellyfinService),
 			showBackdrop: Boolean(error || playbackDecisionPrompt || loading),
 			seekFeedback,

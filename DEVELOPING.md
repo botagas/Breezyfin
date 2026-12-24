@@ -253,7 +253,12 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   verification. A `playing` event alone does not establish accurate positioning.
   For ordinary Movie and Episode starts, refresh the resume data alongside
   PlaybackInfo. Explicit positions, replacements and SyncPlay retain their own targets.
+  If the player lacks Trickplay metadata, fetch it independently of the resume
+  refresh. Preview requests must not block source attachment, change playback
+  position or trigger playback recovery.
   A paused track replacement waits for current frame data without starting playback.
+  Keep the restored native position until the first Play request. If the user
+  seeks before Play, the new position supersedes the transition target.
   Engine confirmation and visual readiness are separate. The player must keep
   runtime stall detection active after engine confirmation while the picture
   remains covered. The visual check must not initiate transport recovery.
@@ -264,6 +269,9 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - Runtime native audio selection belongs to `usePlayerAudioTransition`. Preparation may
   request PlaybackInfo while the paused old source/frame remains attached, but only
   `usePlayerVideoLoader` may commit the prepared result through `usePlayerSourcePipeline`.
+  Accepting the active supported alternative must keep the original source.
+  The unsupported-audio diagnostic records why conversion is unavailable. A named
+  video codec does not confirm video copy, even for an audio-only incompatibility.
   A committed replacement must restore metadata position before startup, preserve the
   previous play state, and roll back in a new paused generation on failure. Fixed delays,
   `loadeddata`, and `canplay` do not prove audible-track readiness. HLS.js may switch in

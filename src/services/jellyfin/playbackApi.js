@@ -40,6 +40,7 @@ import {
 	buildDynamicRangeFallbackDecision,
 	classifyDolbyVisionPlaybackPath,
 	canDeliverServerAudio,
+	getServerAudioRejection,
 	findSupportedAudioSwitch,
 	isConfirmedDynamicRangeFallbackPath
 } from './playback-api/playbackSafety';
@@ -590,11 +591,12 @@ export const preparePlaybackNegotiation = async (service, itemId, options = {}) 
 				preferredAudioLanguage: options.preferredAudioLanguage
 			});
 			if (audioSwitch) {
+				const rejection = !enableTranscoding ? 'transcoding-disabled' : forceSubtitleBurnIn ?
+					'burn-in-required' : getServerAudioRejection(selectedSource, requestedAudioStreamIndex, true);
 				requiredDecision = {
 					type: 'unsupported-audio-switch',
 					audioStreamIndex: requestedAudioStreamIndex,
-					canTranscodeAudio: enableTranscoding && !forceSubtitleBurnIn &&
-						canDeliverServerAudio(selectedSource, requestedAudioStreamIndex, true),
+					canTranscodeAudio: !rejection,
 					reason: 'selected-audio-codec-unsupported',
 					mediaSourceId: selectedSource?.Id || null,
 					resumeTicks: decisionResumeTicks,
@@ -606,7 +608,7 @@ export const preparePlaybackNegotiation = async (service, itemId, options = {}) 
 					stage: 'unsupported-audio-decision',
 					status: 'pending-user-consent',
 					reason: requiredDecision.reason,
-					message: `Selected audio stream ${audioSwitch.selectedTrack?.index} is unsupported; stream ${audioSwitch.proposedTrack?.index} is available.`
+					message: `Selected audio stream ${audioSwitch.selectedTrack?.index} is unsupported; stream ${audioSwitch.proposedTrack?.index} is available. Audio-only: ${rejection || 'available'}.`
 				});
 			}
 		}

@@ -209,6 +209,23 @@ export const usePlayerAudioTransition = ({
 			!videoRef.current
 		) return false;
 		const video = videoRef.current;
+		const source = nativeSourceTokenRef?.current;
+		if (audioSnapshot?.sourceGeneration != null && source?.sourceGeneration !== audioSnapshot.sourceGeneration) return false;
+		if (trackIndex === currentAudioTrack && audioSnapshot && !audioOnlyTranscode) {
+			if (!source || source.generation !== playbackGenerationRef.current || source.itemId !== itemIdRef.current) return false;
+			saveAudioSelection(trackIndex, audioTracks);
+			if (audioSnapshot.wasPlaying && video.paused) {
+				try {
+					await video.play();
+				} catch {
+					if (nativeSourceTokenRef.current === source && !exitInProgressRef.current) {
+						setToastMessage({message: 'Unable to resume playback.', severity: 'warning'});
+					}
+					return false;
+				}
+			}
+			return true;
+		}
 		const localPosition = audioSnapshot?.position ?? resolveVideoSeekSeconds(video);
 		const position = Number(resolveTransitionPosition?.(localPosition));
 		const resolvedPosition = Number.isFinite(position) ? Math.max(0, position) : localPosition;
@@ -307,6 +324,9 @@ export const usePlayerAudioTransition = ({
 				: trackIndex;
 			const requiredDecision = playbackPlan?.decision?.required || null;
 			if (requiredDecision) {
+				// This plan is not attached, so its decision cannot reach the active source diagnostics.
+				const decisionEntry = playbackPlan.diagnostics?.find((entry) => entry.stage === 'unsupported-audio-decision');
+				if (decisionEntry) appendPlaybackDiagnostic?.(decisionEntry);
 				logTransition('transition-decision', 'pending');
 				stopTransitionSession(
 					operation,
@@ -318,7 +338,10 @@ export const usePlayerAudioTransition = ({
 					...requiredDecision,
 					audioStreamIndex: operation.resolvedTrackIndex,
 					pendingAudioSelection: true,
-					audioSnapshot: {position: resolvedPosition, wasPlaying, requestedIndex: trackIndex},
+					audioSnapshot: {
+						position: resolvedPosition, wasPlaying, requestedIndex: trackIndex,
+						sourceGeneration: operation.sourceToken?.sourceGeneration
+					},
 					generation: operation.generation,
 					itemId: sourceDescriptor.runtimeContext?.itemId,
 					mediaSourceId: requiredDecision.mediaSourceId || preparedSource?.Id || mediaSourceData?.Id,

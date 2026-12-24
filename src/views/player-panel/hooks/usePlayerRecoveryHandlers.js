@@ -31,6 +31,7 @@ import {PLAYBACK_RECOVERY_KEYS} from '../utils/playbackRecoveryLedger';
 import {createPlaybackRecoveryTransactionManager} from '../utils/playbackRecoveryTransaction';
 
 export const usePlayerRecoveryHandlers = ({
+	pendingResumeRef,
 	syncPlayStartupBridge,
 	itemId,
 	maxHlsNetworkRecoveryAttempts,
@@ -366,15 +367,15 @@ export const usePlayerRecoveryHandlers = ({
 		const context = token?.runtimeContext;
 		// webOS can roll the clock back after seeked but before the first decoded frame.
 		const startupFailure = reasonText === 'startup-no-progress' || reasonText === 'native-position-rollback';
+		const resumeTarget = context?.audioTransition ? pendingResumeRef?.current : context?.resumeSeconds;
 		const preserveResume = startupFailure && !playbackStartedRef.current &&
 			token?.generation === playbackGenerationRef.current && token?.playMethod === 'DirectPlay' &&
-			context?.requiresInitialNativeAudioSelection && !context.audioTransition &&
-			Number.isFinite(context.resumeSeconds);
+			context?.requiresInitialNativeAudioSelection && Number.isFinite(resumeTarget);
 		let seekSeconds = resolveVideoSeekSeconds(videoRef.current);
 		if (preserveResume) {
 			seekSeconds = syncPlayStartupBridge?.shouldBlockAutomaticStart()
-				? syncPlayStartupBridge.getAuthoritativePosition(context.resumeSeconds)
-				: context.resumeSeconds;
+				? syncPlayStartupBridge.getAuthoritativePosition(resumeTarget)
+				: resumeTarget;
 		}
 		const currentDynamicRangeCap = normalizeDynamicRangeCap(playbackSettingsRef.current.dynamicRangeCap);
 		const dynamicRangeInfo = getDynamicRangeInfo(mediaSourceData);
@@ -522,6 +523,7 @@ export const usePlayerRecoveryHandlers = ({
 		return true;
 	}, [
 		nativeSourceTokenRef,
+		pendingResumeRef,
 		playbackStartedRef,
 		syncPlayStartupBridge,
 		beginRecoveryTransaction,

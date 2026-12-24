@@ -84,15 +84,16 @@ export const usePlayerCoreControls = ({
 		tryFocus();
 	}, [focusSkipOverlayAction, playPauseButtonRef, skipFocusRetryTimerRef]);
 
-	const handleStop = useCallback(async ({positionSeconds} = {}) => {
+	const handleStop = useCallback(async ({positionSeconds, waitForReport = false} = {}) => {
 		cancelVideoMountAdmission(videoMountRetryTimerRef);
 		stopProgressReporting();
 		clearStartupDeadline();
 		// Back and effect cleanup can both stop the same source. Snapshot it before detach.
+		let stopReport;
 		if (item && playbackSessionRef.current) {
 			const time = positionSeconds ?? pendingResumeRef?.current ?? videoRef.current?.currentTime ?? lastProgressRef.current.time;
 			const positionTicks = Math.floor(Math.max(0, Number(time) || 0) * JELLYFIN_TICKS_PER_SECOND);
-			reportPlaybackStopped({positionTicks});
+			stopReport = reportPlaybackStopped({positionTicks});
 			playbackSessionRef.current = null;
 		}
 		detachPlaybackSource?.({
@@ -100,6 +101,7 @@ export const usePlayerCoreControls = ({
 			resetVideo: true,
 			reason: 'player-stop'
 		});
+		if (waitForReport) await stopReport;
 	}, [
 		clearStartupDeadline,
 		detachPlaybackSource,

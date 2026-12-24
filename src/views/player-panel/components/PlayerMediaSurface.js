@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {applyImageFormatFallbackFromEvent} from '../../../utils/imageFormat';
-import {getTransitionPreview} from '../utils/transitionPreview';
+import {useTransitionPreview} from '../hooks/useTransitionPreview';
 import PlayerLoadingOverlay from './PlayerLoadingOverlay';
 import PlayerSeekFeedback from './PlayerSeekFeedback';
 import PlayerSubtitleOverlay from './PlayerSubtitleOverlay';
@@ -12,9 +12,9 @@ const TransitionPreview = ({url, crop, fallback}) => {
 	const [status, setStatus] = useState('pending');
 	const handleError = useCallback(() => setStatus('failed'), []);
 	const handleLoad = useCallback(() => setStatus('ready'), []);
-	if (status === 'failed') return fallback;
+	if (status === 'failed') return crop ? fallback : null;
 	return (
-		<div className={css.transitionPreview} data-ready={status === 'ready'}>
+		<div hidden={!crop} className={css.transitionPreview} data-ready={status === 'ready'}>
 			<img alt="" src={url} style={crop} onLoad={handleLoad} onError={handleError} />
 		</div>
 	);
@@ -36,6 +36,8 @@ const PlayerMediaSurface = ({
 	loading,
 	loadingStatusMessage,
 	getTileUrl,
+	getPreviewItem,
+	previewScope,
 	previewSeconds,
 	backdropUrls = [],
 	showBackdrop,
@@ -61,14 +63,11 @@ const PlayerMediaSurface = ({
 		if (applyImageFormatFallbackFromEvent(event)) return;
 		setBackdropIndex((currentIndex) => currentIndex + 1);
 	}, []);
-	const preview = useMemo(() => (
-		loading && mediaSourceData?.__itemId === item?.Id && mediaSourceData?.Id
-			? getTransitionPreview(mediaSourceData, previewSeconds)
-			: null
-	), [item?.Id, loading, mediaSourceData, previewSeconds]);
-	const tileUrl = preview && getTileUrl?.(item.Id, mediaSourceData.Id, preview.width, preview.index);
-	const awaitingSource = loading && previewSeconds > 0 && !mediaSourceData?.Id;
-	const artwork = hasBackdrop && !awaitingSource ? (
+	const {sheet, crop, pending} = useTransitionPreview({
+		item, source: mediaSourceData, getTileUrl, getPreviewItem, previewScope,
+		seconds: showBackdrop && loading ? previewSeconds : null
+	});
+	const artwork = showBackdrop && hasBackdrop && !pending ? (
 		<img
 			key={`${item?.Id || 'unknown'}:${backdropUrl}`}
 			src={backdropUrl}
@@ -98,16 +97,10 @@ const PlayerMediaSurface = ({
 				playsInline
 				preload="auto"
 			/>
-			{showBackdrop ? (
-				<div className={`${css.errorBackdrop} ${hasBackdrop ? '' : css.errorBackdropFallback}`}>
-					{tileUrl ? (
-						<TransitionPreview
-							key={`${item.Id}:${mediaSourceData.Id}:${preview.width}:${preview.index}`}
-							url={tileUrl}
-							crop={preview.style}
-							fallback={artwork}
-						/>
-					) : artwork}
+			{showBackdrop || sheet ? (
+				<div hidden={!showBackdrop} className={`${css.errorBackdrop} ${hasBackdrop ? '' : css.errorBackdropFallback}`}>
+					{sheet ? <TransitionPreview key={sheet.key} url={sheet.url} crop={crop} fallback={artwork} /> : null}
+					{!crop && artwork}
 					<div className={css.errorBackdropGradient} />
 				</div>
 			) : null}

@@ -68,6 +68,23 @@ describe('runtime playback stalls', () => {
 		expect(props.showPlaybackError).toHaveBeenCalledWith(expect.stringMatching(/retry or go back/i), {detachMedia: true});
 	});
 
+	it.each(['decline', 'reject', 'replace', 'unmount', 'resume', 'handled'])('settles a single DirectPlay recovery: %s', async outcome => {
+		const {token, pipeline, props, unmount} = setup();
+		token.engine = 'native';
+		token.playMethod = 'DirectPlay';
+		let settle;
+		props.attemptTranscodeFallback.mockReturnValue(new Promise((resolve, reject) => {
+			settle = () => outcome === 'reject' ? reject(new Error('failed')) : resolve(outcome === 'handled');
+		}));
+		jest.advanceTimersByTime(60000);
+		expect(props.attemptTranscodeFallback).toHaveBeenCalledTimes(1);
+		if (outcome === 'replace') pipeline.getActiveSource.mockReturnValue({...token});
+		if (outcome === 'resume') token.video.currentTime += 1;
+		if (outcome === 'unmount') unmount();
+		await act(async () => { settle(); });
+		expect(props.showPlaybackError).toHaveBeenCalledTimes(['decline', 'reject'].includes(outcome) ? 1 : 0);
+	});
+
 	it('keeps DirectPlay on its original recovery path', () => {
 		const {token, pipeline, props} = setup();
 		token.engine = 'native';

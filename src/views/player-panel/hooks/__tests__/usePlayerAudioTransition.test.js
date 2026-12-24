@@ -73,6 +73,35 @@ const createProps = () => {
 };
 
 describe('usePlayerAudioTransition', () => {
+	it.each([[false, false], [true, false], [false, true]])('keeps the active alternative (paused=%s, replaced=%s)', async (paused, replaced) => {
+		const props = createProps();
+		const video = props.videoRef.current;
+		video.paused = paused;
+		video.play = jest.fn().mockResolvedValue(undefined);
+		props.nativeSourceTokenRef.current.sourceGeneration = 5;
+		const decisionEntry = {stage: 'unsupported-audio-decision', message: 'Audio-only: video-copy-unconfirmed.'};
+		props.preparePlaybackPlan.mockResolvedValueOnce({
+			diagnostics: [{stage: 'unrelated'}, decisionEntry],
+			session: {playSessionId: 'unsupported'},
+			tracks: {selectedAudioStreamIndex: 3},
+			decision: {required: {type: 'unsupported-audio-switch', proposedTrack: {index: 1}}}
+		});
+		const {result} = renderHook(() => usePlayerAudioTransition(props));
+		await act(async () => { await result.current.requestAudioTransition(3); });
+		const {audioSnapshot} = props.requestPlaybackDecision.mock.calls[0][0];
+		expect(props.appendPlaybackDiagnostic).toHaveBeenCalledWith(decisionEntry);
+		expect(props.appendPlaybackDiagnostic).not.toHaveBeenCalledWith({stage: 'unrelated'});
+		if (replaced) props.nativeSourceTokenRef.current = {...props.nativeSourceTokenRef.current, sourceGeneration: 6};
+		await act(async () => {
+			expect(await result.current.requestAudioTransition(1, audioSnapshot)).toBe(!replaced);
+		});
+		expect(video.play).toHaveBeenCalledTimes(paused || replaced ? 0 : 1);
+		expect(props.saveAudioSelection).toHaveBeenCalledTimes(replaced ? 0 : 1);
+		expect(props.preparePlaybackPlan).toHaveBeenCalledTimes(1);
+		expect(props.loadVideo).not.toHaveBeenCalled();
+		expect(props.playbackSessionRef.current.playSessionId).toBe('session-1');
+	});
+
 	afterEach(() => {
 		jest.useRealTimers();
 	});

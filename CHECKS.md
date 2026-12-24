@@ -109,6 +109,11 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   and does not appear on another item or version.
   Delay the first sheet request. Check that artwork does not flash before the
   preview. Move across thumbnail and sheet boundaries in both directions.
+  Start at an explicit position without cached Trickplay metadata. Check that
+  playback starts independently of the metadata response. Switch audio twice
+  within one sheet. Verify one lookup, sheet reuse and an updated crop.
+  Check missing metadata, a late response after version replacement and
+  UUIDs with different casing or hyphenation. No old preview may appear.
   Verify dimming, crop edges and the Performance+ no-blur fallback.
 - For a nonzero native DirectPlay audio resume, verify that `playing` alone does
   not reveal video, audio, subtitles, skip prompts or progress. Check the original
@@ -118,6 +123,9 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Expect one early `native-position-rollback` recovery with diagnostics on or off.
   Compare the picture and sound with a short rollback that recovers normally.
   Verify no early retry for paused replacements, SyncPlay, HDR/DV or manual seeks.
+  After a paused native audio switch, press Play at the restored position. Check
+  that an SDR rollback stays covered and silent and retries at the switch target.
+  Repeat with a seek before Play. Verify that playback uses the new position.
   Check `IsVideoDirect` and `IsAudioDirect` in the matching Jellyfin session.
   Requested codecs and the Transcode label alone do not prove re-encoding.
 - Verify a saved subtitle selection restores across episodes with equivalent codes.
@@ -131,6 +139,12 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Back with pointer and 5-way input. For audio conversion, confirm the requested
   index, video copy, and unchanged HDR/DV. Disable transcoding or remove server
   support and verify that the conversion action is absent.
+- With the suggested alternative already active, accept while playing and paused.
+  Verify the source generation, session, subtitles, and play state do not change.
+  Check the audio-only rejection reason when the server does not confirm video copy.
+- Select Off after text and bitmap subtitles. Verify no reload or position reset.
+  Repeat with burned-in subtitles and verify a replacement. Press Back before
+  replacement metadata arrives. Check the saved position and Continue label.
 - Accept a supported alternative or audio conversion during playback and while paused. Check the
   original play state, position, subtitles, and audible language. Verify that
   the preference changes only after the replacement is ready. Compare the
@@ -177,6 +191,9 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   DirectPlay, the audible language, the restored position, and subtitles Off.
 - Delay the HLS seek beyond five seconds. Verify success before fifteen seconds
   and rollback on timeout. DirectPlay keeps the five-second seek deadline.
+- Stall DirectPlay after startup with server recovery disabled or exhausted.
+  Expect one Retry/Back error. Delay recovery and verify no concurrent retries
+  and no late error after Back, source replacement, or resumed progress.
 - Stall native SDR HLS after playback starts. Verify HLS.js resumes at the stall
   position. Exhaust network recovery and check Retry and Back. Repeat with HDR/DV
   and verify no engine switch. Check pause, seek, buffer growth and replacement.

@@ -13,9 +13,12 @@ export const usePlayerStallMonitor = ({
 	useEffect(() => {
 		if (!active) return undefined;
 		let sample;
-		const check = () => {
+		let recovering;
+		let disposed = false;
+		const check = async () => {
 			const pipeline = sourcePipelineControlRef?.current;
 			const token = pipeline?.getActiveSource();
+			if (token && token === recovering) return;
 			const video = token?.video;
 			if (!video || !playbackStartedRef.current || !pipeline.isSourceTokenCurrent(token) ||
 				video.paused || video.ended || video.seeking || video.error || video.playbackRate === 0) {
@@ -65,10 +68,24 @@ export const usePlayerStallMonitor = ({
 				return;
 			}
 			record('direct-recovery');
-			handlers.attemptTranscodeFallback('Playback stalled');
+			recovering = token;
+			let handled = false;
+			try {
+				handled = await handlers.attemptTranscodeFallback('Playback stalled');
+			} catch {
+				// A rejected retry needs the same terminal UI as an unavailable retry.
+			} finally {
+				if (recovering === token) recovering = null;
+			}
+			const current = sourcePipelineControlRef.current;
+			if (!handled && !disposed && current?.getActiveSource() === token && current.isSourceTokenCurrent(token) &&
+				!video.paused && !video.ended && !video.seeking && video.currentTime === time) fail();
 		};
 		check();
 		const interval = setInterval(check, SAMPLE_MS);
-		return () => clearInterval(interval);
+		return () => {
+			disposed = true;
+			clearInterval(interval);
+		};
 	}, [active, sourcePipelineControlRef, playbackStartedRef]);
 };

@@ -81,14 +81,6 @@ const getSeriesPlayLabel = (item, episodes, selectedEpisode) => {
     return withBadge('Play');
 };
 
-const getItemPlayLabel = (item) => {
-    const userData = item.UserData;
-    if (!userData) return 'Play';
-    if ((userData.PlaybackPositionTicks || 0) > 0) return 'Continue';
-    const percentage = userData.PlayedPercentage || 0;
-    return percentage > 0 && percentage < 100 ? 'Continue' : 'Play';
-};
-
 const MediaDetailsContent = ({
                                  item,
                                  onBack,
@@ -147,6 +139,7 @@ const MediaDetailsContent = ({
 
     const {
         state,
+        itemPlayLabel,
         selectedEpisode,
         selectEpisode,
         selectSeason,
@@ -155,7 +148,7 @@ const MediaDetailsContent = ({
         toggleWatched,
         toggleWatchlist,
         openSeriesFromEpisode
-    } = useMediaDetailsData({item, onItemSelect: selectItem, showToast: setToastMessage});
+    } = useMediaDetailsData({item, isActive, onItemSelect: selectItem, showToast: setToastMessage});
     const {loading, seasons, episodes, selectedSeasonId, episodeNavList} = state;
 
     const seasonMetadata = useItemMetadata(selectedSeasonId, {
@@ -180,8 +173,8 @@ const MediaDetailsContent = ({
 
     const hasSecondarySection = cast.length > 0 || (isSeries && (seasons.length > 0 || episodes.length > 0));
     const playLabel = useMemo(() => (
-        isSeries ? getSeriesPlayLabel(item, episodes, selectedEpisode) : getItemPlayLabel(item)
-    ), [episodes, isSeries, item, selectedEpisode]);
+        isSeries ? getSeriesPlayLabel(item, episodes, selectedEpisode) : itemPlayLabel
+    ), [episodes, isSeries, item, itemPlayLabel, selectedEpisode]);
 
     const navigation = useMediaDetailsNavigation({
         containerRef,

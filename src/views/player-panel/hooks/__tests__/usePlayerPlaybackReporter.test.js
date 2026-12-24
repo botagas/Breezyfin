@@ -58,6 +58,23 @@ describe('usePlayerPlaybackReporter', () => {
 		});
 	};
 
+	it('detaches immediately but waits for the intended stop report on Back', async () => {
+		const props = createProps();
+		props.pendingResumeRef = {current: 609};
+		const report = createDeferred();
+		jellyfinService.reportPlaybackStopped.mockReturnValueOnce(report.promise);
+		const {result} = renderControls(props);
+		const navigate = jest.fn();
+		const stopped = result.current.handleStop({waitForReport: true}).then(navigate);
+		expect(props.videoRef.current.currentTime).toBe(0);
+		await waitFor(() => expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalled());
+		expect(jellyfinService.reportPlaybackStopped.mock.calls[0][1]).toBe(6090000000);
+		expect(navigate).not.toHaveBeenCalled();
+		report.resolve(true);
+		await stopped;
+		expect(navigate).toHaveBeenCalledTimes(1);
+	});
+
 	it('keeps the intended resume position on progress and Back during unconfirmed preroll', async () => {
 		const props = createProps();
 		props.videoRef.current.currentTime = 1347.007;

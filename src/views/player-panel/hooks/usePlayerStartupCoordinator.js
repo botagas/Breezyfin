@@ -202,14 +202,14 @@ export const usePlayerStartupCoordinator = ({
 		clearStartupDeadline();
 		clearSubtitleDeadline();
 		progressBaselineRef.current = null;
-		if (pendingResumeRef) pendingResumeRef.current = null;
+		const context = sourceToken.runtimeContext;
+		const targetSeconds = sourceToken.runtimeResumeSeconds ??
+			(requiresTransitionRestore ? Number(audioTransition.seekSeconds) : context?.resumeSeconds);
+		// A replacement element can report zero before metadata, even without a native audio gate.
+		if (pendingResumeRef) pendingResumeRef.current = Number.isFinite(targetSeconds) && targetSeconds > 0 ? targetSeconds : null;
 		setAwaitingProgress(false);
 		if (!audioSelectionReadyRef.current) {
-			const context = sourceToken.runtimeContext;
-			const targetSeconds = sourceToken.runtimeResumeSeconds ??
-				(requiresTransitionRestore ? Number(audioTransition.seekSeconds) : context.resumeSeconds);
-			const verifyResume = requiresAudioSelection && targetSeconds > 0 && !audioTransition?.startPaused;
-			if (verifyResume && pendingResumeRef) pendingResumeRef.current = targetSeconds;
+			const verifyResume = requiresAudioSelection && targetSeconds > 0;
 			const prepare = () => prepareNativeAudio({
 				sourceToken,
 				requiresAudioSelection,
@@ -475,6 +475,13 @@ export const usePlayerStartupCoordinator = ({
 		) return false;
 		const video = sourceToken.video || videoRef.current;
 		if (!video) return false;
+		// A paused replacement can be manually repositioned before its first Play.
+		if (sourceToken.runtimeContext?.audioTransition?.startPaused && progressBaselineRef.current !== null) {
+			if (video.seeking || video.currentTime !== progressBaselineRef.current) {
+				progressBaselineRef.current = null;
+			}
+			if (pendingResumeRef) pendingResumeRef.current = progressBaselineRef.current === null ? null : targetRef.current;
+		}
 		startInFlightRef.current = true;
 		const startAttempt = ++startAttemptRef.current;
 		dispatchLifecycle({
@@ -571,6 +578,7 @@ export const usePlayerStartupCoordinator = ({
 		commitPlaybackStarted,
 		diagnosticsEnabled,
 		handleStartupTimeout,
+		pendingResumeRef,
 		syncPlayStartupBridge,
 		isCurrentTranscoding,
 		isTokenCurrent,
@@ -714,6 +722,7 @@ export const usePlayerStartupCoordinator = ({
 			return undefined;
 		}
 		if (!Number.isFinite(sourceToken.runtimeResumeSeconds) && sourceToken.runtimeContext?.audioTransition?.startPaused === true) {
+			if (pendingResumeRef) pendingResumeRef.current = null;
 			dispatchLifecycle({
 				type: 'AUDIO_TRANSITION_READY',
 				generation: sourceToken.generation,
@@ -739,6 +748,7 @@ export const usePlayerStartupCoordinator = ({
 		playbackStartedRef,
 		playbackOverrideRef,
 		pendingOverrideClearRef,
+		pendingResumeRef,
 		requestPlaybackStart,
 		setLoading,
 		setLoadingStatusMessage,

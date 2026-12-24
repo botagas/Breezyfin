@@ -290,6 +290,18 @@ export const usePlayerSeekAndTrackSwitching = ({
 		const operationId = ++trackOperationIdRef.current;
 		closeSubtitlePopup();
 
+		const source = nativeSourceTokenRef?.current;
+		if (trackIndex === -1 && source?.serverBurnIn === false) {
+			const hls = hlsRef.current;
+			if (hls && hls.subtitleTrack >= 0) hls.subtitleTrack = -1;
+			for (const track of Array.from(videoRef.current?.textTracks || [])) {
+				if (track.kind === 'subtitles' || track.kind === 'captions') track.mode = 'disabled';
+			}
+			setCurrentSubtitleTrack(-1);
+			saveSubtitleSelection(-1, subtitleTracks);
+			return;
+		}
+
 		if (shouldForceSubtitleReload(trackIndex)) {
 			setToastMessage({
 				message: 'Subtitle burn-in requires stream reload.',
@@ -302,14 +314,14 @@ export const usePlayerSeekAndTrackSwitching = ({
 			return;
 		}
 
-		if (shouldUseClientSubtitleRenderer(trackIndex)) {
+		if (!source?.serverBurnIn && shouldUseClientSubtitleRenderer(trackIndex)) {
 			setCurrentSubtitleTrack(trackIndex);
 			saveSubtitleSelection(trackIndex, subtitleTracks);
 			setToastMessage('Rendering subtitles in app.');
 			return;
 		}
 
-		if (hlsRef.current) {
+		if (!source?.serverBurnIn && hlsRef.current) {
 			if (typeof hlsRef.current.subtitleTrack === 'number' && hlsRef.current.subtitleTracks) {
 				const hls = hlsRef.current;
 				const sourceToken = nativeSourceTokenRef?.current || null;
@@ -366,7 +378,8 @@ export const usePlayerSeekAndTrackSwitching = ({
 		shouldForceSubtitleReload,
 		shouldUseClientSubtitleRenderer,
 		setToastMessage,
-		subtitleTracks
+		subtitleTracks,
+		videoRef
 	]);
 
 	return {

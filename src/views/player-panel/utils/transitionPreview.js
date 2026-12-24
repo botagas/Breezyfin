@@ -2,9 +2,19 @@ const fitsPreview = ({Width, Height, TileWidth, TileHeight, Interval, ThumbnailC
 	[Width, Height, TileWidth, TileHeight, Interval, ThumbnailCount].every(n => Number.isSafeInteger(n) && n > 0) &&
 	Width * TileWidth <= 4096 && Height * TileHeight <= 4096;
 
-export const getTransitionPreview = (source, seconds) => {
+// Jellyfin can serialize the same UUID with or without separators.
+export const previewSourceKey = id => {
+	const key = String(id || '').toLowerCase();
+	return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(key) ? key.replace(/-/g, '') : key;
+};
+
+export const getTransitionPreview = (source, seconds, manifest = source?.__trickplay) => {
 	if (!(seconds > 0) || !Number.isFinite(seconds)) return null;
-	const sizes = Object.values(source?.__trickplay?.[source.Id] || {}).filter(Boolean);
+	const key = previewSourceKey(source?.Id);
+	if (!key || !manifest) return null;
+	const version = Object.keys(manifest).find(id => previewSourceKey(id) === key);
+	if (!version) return null;
+	const sizes = Object.values(manifest[version] || {}).filter(Boolean);
 	const info = sizes.filter(fitsPreview).sort((a, b) => a.Width - b.Width)[0];
 	if (!info) return null;
 	const {Width, TileWidth, TileHeight, Interval, ThumbnailCount} = info;

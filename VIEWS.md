@@ -67,6 +67,9 @@ of the moved dialogue cue.
 - `src/views/media-details/` owns the current Media Details page, presentational
   `sections/`, data loading, request caching, and delegated navigation.
   `src/views/media-details/MediaDetailsPage.js` provides the panel entry point.
+  The Play or Continue label uses fresh item progress. On reactivation, non-series
+  pages refresh progress without resetting track selections. Player Back waits for
+  the stop report within the existing 1.4-second navigation limit.
 - `src/views/media-details-panel/` retains shared pickers, the toast wrapper, track and
   credit hooks, and pure metadata helpers used by the current page.
 - `src/views/settings-panel/` (`components/`, `hooks/`, `constants.js`, `labels.js`, panel-local formatting helpers)
@@ -106,7 +109,10 @@ PlayerMediaSurface keeps the backdrop behind the loading indicator during blocki
 audio changes. While a matching trickplay sheet loads, the player shows the
 themed loading surface without artwork. Missing or failed previews use the
 normal artwork. The crop follows the transition target, not the decoder clock.
-The player must not wait for the preview or request a new manifest on track changes.
+The player must not wait for a preview. An explicit start can load missing
+metadata without refreshing the resume position. Keep one sheet hidden between
+transitions. Reuse it for nearby targets on the same source. Track changes
+must not repeat a completed lookup for that source.
 
 Player skip prompts share one effective visibility policy. Loading, incomplete startup,
 errors, playback decisions, inactive panels, and audio transitions suppress the prompt

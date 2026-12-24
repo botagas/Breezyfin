@@ -576,6 +576,9 @@ usePlayerInteractionReveal({
     `pendingResumeRef` protects progress and stop reports until confirmation.
     Only an active SyncPlay follower can override a saved audio transition position.
     Audio switches use their transition snapshot. Runtime stalls use the live clock.
+    Registration protects nonzero targets before metadata, including HLS.js and
+    sources without native audio selection. A paused switch releases the target
+    when ready and restores protection on Play only if the user did not seek.
     Defer HLS.js position restoration until the engine reports readiness.
   - use `guardNativeResume` in `src/views/player-panel/utils/nativeResume.js`
     to mute nonzero DirectPlay audio resumes during position verification. The
@@ -615,9 +618,13 @@ usePlayerInteractionReveal({
     the video element before play. Cancellation pauses the source before restoring
     the original mute state. The helper must not change system volume.
   - `src/views/player-panel/utils/transitionPreview.js` selects a bounded sprite
-    sheet and frame for the active version. `getItem` accepts `includeTrickplay`
-    on the resume refresh. The loader retains the admitted item's manifest through
-    source teardown and recovery. `getTrickplayTileUrl` requests the JPEG without WebP negotiation.
+    sheet and frame for the active version. Match source UUIDs regardless of case
+    and hyphenation. `getTrickplayTileUrl` requests the JPEG without WebP negotiation.
+  - `src/views/player-panel/hooks/useTransitionPreview.js` uses the manifest from
+    Details or the resume refresh. An empty object means the lookup found no
+    previews. If metadata is missing, request `getItem` with `includeTrickplay`
+    independently. Reuse the lookup and one sheet for the current server, user,
+    item and source across audio switches and recovery. Ignore stale responses.
 
   HLS engine bootstrap, client-rendered subtitle preparation, and post-`play()` progress
   use independent 30-, 15-, and 12-second deadlines. Server burn-in bypasses the client
@@ -634,6 +641,8 @@ usePlayerInteractionReveal({
   - pass the pre-prompt position and play state through `audioSnapshot` when the
     user accepts a compatible track or video-copy audio conversion during playback.
     Pass `audioOnlyTranscode` only for confirmed conversion. Preserve SyncPlay authority.
+    If the alternative is already active on the same source generation, save the
+    preference and restore the previous play state without attaching another source.
   - record requested, negotiated, and applied indices, pause state, and elapsed
     time in transition diagnostics. Startup diagnostics distinguish overlay
     dismissal from confirmed progress.
@@ -690,7 +699,9 @@ usePlayerInteractionReveal({
 - File: `src/views/player-panel/hooks/usePlayerSeekAndTrackSwitching.js`
 - Purpose: centralize seek behavior and track switching reload/session-override behavior for HLS/direct/transcode flows:
   - explicit same-item stream indexes replace stale cross-item semantic intents;
-  - HLS.js audio/subtitle assignments are registered before mutation and committed only
+  - Off disables local rendering, HLS.js subtitles, and native captions in place.
+    Removing burned-in subtitles requires source replacement;
+  - HLS.js audio/subtitle track selections are registered before mutation and committed only
     after the matching current-generation switch event;
   - failed/timed-out HLS audio changes enter `usePlayerAudioTransition`;
   - native runtime audio changes always enter the controlled prepare/swap flow.
@@ -1197,6 +1208,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/hooks/usePlayerStallMonitor.js`
   - samples the current source every three seconds after startup. Twelve seconds
     without timeline or buffer progress triggers direct recovery or `recoverHlsStall`.
+    Wait for one direct recovery at a time. If recovery fails or is unavailable,
+    show Retry and Back only for the same source while playback remains stalled.
   - `describePlaybackStall` records buffer, frame, engine and requested video codec
     evidence without source URLs. Player keeps at most 150 diagnostic entries per item.
 - `src/views/player-panel/hooks/useNativeSyncPlay.js`

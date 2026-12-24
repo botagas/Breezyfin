@@ -173,11 +173,11 @@ describe('playbackApi', () => {
 			}
 		]
 	});
-	const arrangeExplicitDtsAudioFallback = (params = '') => {
+	const arrangeExplicitDtsAudioFallback = (params = '', video = 'copy') => {
 		const source = createDvSourceWithAudioFallbackCandidate({
 			supportsDirectPlay: true,
 			supportsDirectStream: true,
-			transcodingUrl: '/Videos/item-1/master.m3u8?VideoCodec=copy&TranscodeReasons=AudioCodecNotSupported' + params,
+			transcodingUrl: '/Videos/item-1/master.m3u8?VideoCodec=' + video + '&TranscodeReasons=AudioCodecNotSupported' + params,
 			defaultAudioStreamIndex: 0
 		});
 		source.MediaStreams[1] = {
@@ -1024,6 +1024,17 @@ describe('playbackApi', () => {
 
 		expect(playbackInfo?.__breezyfin?.requiredDecision).toBeNull();
 		expect(playbackInfo?.__breezyfin?.playMethod).toBe('Transcode');
+	});
+
+	it.each([['hevc', 'video-copy-unconfirmed'], ['copy', 'subtitle-encode']])('explains unsafe %s audio conversion without exposing the URL', async (video, reason) => {
+		arrangeExplicitDtsAudioFallback('&AudioStreamIndex=0&AudioCodec=aac,ac3&SubtitleMethod=Encode', video);
+		const info = await getItemPlaybackInfo(createService(), 'item-1', {
+			audioStreamIndex: 0, enableTranscoding: true, enableDiagnostics: true
+		});
+		expect(info.__breezyfin.requiredDecision.canTranscodeAudio).toBe(false);
+		const entry = info.__breezyfin.diagnostics.find(({stage}) => stage === 'unsupported-audio-decision');
+		expect(entry.message).toContain(reason);
+		expect(entry.message).not.toContain('master.m3u8');
 	});
 
 	it.each([true, false])('offers validated audio conversion only when enabled (%s)', async (enableTranscoding) => {

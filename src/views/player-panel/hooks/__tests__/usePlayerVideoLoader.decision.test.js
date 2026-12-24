@@ -127,6 +127,24 @@ describe('usePlayerVideoLoader blocking playback decisions', () => {
 		expect(props.item.UserData.PlaybackPositionTicks).toBe(cached);
 	});
 
+	it.each([true, false])('distinguishes an explicit start from a confirmed empty manifest (explicit=%s)', async explicit => {
+		const {props} = createProps();
+		props.item = {...props.item, Type: 'Movie'};
+		props.playbackOptions = explicit ? {startTimeTicks: 13670000000, seekSeconds: 1367} : {};
+		jellyfinService.getItem.mockReset().mockResolvedValue({Id: props.item.Id});
+		jellyfinService.getPlaybackInfo.mockResolvedValueOnce({
+			MediaSources: [{Id: 'source-1', SupportsDirectPlay: true, MediaStreams: []}]
+		});
+		props.attachPlaybackSource.mockReturnValue({engine: 'native'});
+		const {result} = renderHook(() => usePlayerVideoLoader(props));
+		await act(async () => { await result.current(); });
+		expect(jellyfinService.getItem).toHaveBeenCalledTimes(explicit ? 0 : 1);
+		expect(props.playbackRuntimeContextRef.current.resumeSeconds).toBe(explicit ? 1367 : 0);
+		expect(props.setMediaSourceData).toHaveBeenCalledWith(expect.objectContaining({
+			__itemId: props.item.Id, __trickplay: explicit ? undefined : {}
+		}));
+	});
+
 	it('does not replace explicit restart at zero with server or cached progress', async () => {
 		const {props} = createProps();
 		const Trickplay = {'source-1': {320: {Interval: 10000}}};

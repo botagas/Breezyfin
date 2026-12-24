@@ -258,8 +258,9 @@ video and create persistent A/V desynchronization.
 - `usePlayerAudioTransition` pauses on the current frame and keeps the active source attached
   during PlaybackInfo preparation. It then commits a generation-bound replacement source
   and restores the prior position and play/pause state.
-- When a user accepts a supported alternative during a track switch, the player
+- When a user accepts a different supported alternative during a track switch, the player
   starts a controlled replacement from the pre-prompt position and play state.
+  If the supported track is already active, the player restores the play state in place.
   Runtime audio conversion uses the same transition. Initial decisions keep the restart path.
 - If native matching fails, exclude DTS and TrueHD only when the remaining supported
   codecs and complete language sequence agree with the TV. Never apply this mapping
@@ -295,6 +296,7 @@ video and create persistent A/V desynchronization.
   does not confirm that the decoder completed a seek.
 - For a nonzero native audio resume, the coordinator requires at least 0.25 seconds
   of forward playback before it confirms startup. Paused replacements stay paused.
+  Defer verification until Play. A seek before Play cancels the old target.
   On webOS, both `seeked` and `playing` can report the target before an earlier
   keyframe appears. Keep local DirectPlay output covered and muted during verification.
   For SDR, a sample at least four seconds behind the target followed by at least
