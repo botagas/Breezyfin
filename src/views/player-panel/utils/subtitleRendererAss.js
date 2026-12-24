@@ -1,3 +1,4 @@
+import {scanAssOverrideBlocks} from './subtitleRendererAssSyntax';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {
 	SUBTITLE_PLACEMENT_BOTTOM,
@@ -13,10 +14,9 @@ import {
 } from './subtitleRendererAssColors';
 import {buildAssClipFromBlock} from './subtitleRendererAssClip';
 import {
-	DEFAULT_ASS_PLAY_RES_X,
 	DEFAULT_ASS_PLAY_RES_Y,
 	buildAssScaledValue,
-	normalizeAssPlayResValue
+	normalizeAssPlayRes
 } from './subtitleRendererAssDimensions';
 import {
 	buildAssDrawingFromRaw,
@@ -39,11 +39,9 @@ import {
 } from './subtitleRendererAssKaraoke';
 import {
 	applyAssTransformsAtTicks,
-	parseAssTransforms,
-	stripAssTransformBlocks
+	parseAssTransforms
 } from './subtitleRendererAssTransform';
 
-const ASS_OVERRIDE_BLOCK_PATTERN = /\{\\[^}]*\}/g;
 const ASS_POSITION_PATTERN = /\\pos\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/i;
 const ASS_ORIGIN_PATTERN = /\\org\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/i;
 const ASS_MOVE_PATTERN = /\\move\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?))?\s*\)/i;
@@ -173,8 +171,7 @@ export const buildAssSourceMargins = ({marginL, marginR, marginV, playResX, play
 	const right = normalizeAssMarginValue(marginR);
 	const vertical = normalizeAssMarginValue(marginV);
 	if (!left && !right && !vertical) return null;
-	const resolvedPlayResX = normalizeAssPlayResValue(playResX, DEFAULT_ASS_PLAY_RES_X);
-	const resolvedPlayResY = normalizeAssPlayResValue(playResY, DEFAULT_ASS_PLAY_RES_Y);
+	const {playResX: resolvedPlayResX, playResY: resolvedPlayResY} = normalizeAssPlayRes(playResX, playResY);
 	return {
 		left: left || 0,
 		right: right || 0,
@@ -488,7 +485,7 @@ const appendAssTextRun = (lineRuns, text, state, karaoke = null) => {
 	return appended;
 };
 
-const buildAssRunLines = (raw, playResY, sourceStyle, sourceStyles = null) => {
+const buildAssRunLines = (raw, playResY, sourceStyle, sourceStyles = null, blocks = []) => {
 	const lineRuns = [[]];
 	let cursor = 0;
 	const baseState = buildAssStyleState(sourceStyle, playResY);
@@ -508,24 +505,21 @@ const buildAssRunLines = (raw, playResY, sourceStyle, sourceStyles = null) => {
 			pendingKaraoke = null;
 		}
 	};
-	const overridePattern = new RegExp(ASS_OVERRIDE_BLOCK_PATTERN.source, 'g');
-	let match = overridePattern.exec(raw);
-	while (match) {
+	for (const match of blocks) {
 		if (drawingMode <= 0) {
 			appendVisibleText(raw.slice(cursor, match.index));
 		}
 		state = applyAssOverrideBlockToState(
-			stripAssTransformBlocks(match[0]),
+			match.staticBlock,
 			state,
 			playResY,
 			baseState,
 			resolveStyleState
 		);
-		drawingMode = getAssDrawingModeFromBlock(match[0], drawingMode);
-		const karaoke = buildAssKaraokeFromBlock(match[0], state, karaokeOffsetMs);
+		drawingMode = getAssDrawingModeFromBlock(match.staticBlock, drawingMode);
+		const karaoke = buildAssKaraokeFromBlock(match.staticBlock, state, karaokeOffsetMs);
 		if (karaoke) pendingKaraoke = karaoke;
-		cursor = match.index + match[0].length;
-		match = overridePattern.exec(raw);
+		cursor = match.end;
 	}
 	if (drawingMode <= 0) {
 		appendVisibleText(raw.slice(cursor));
@@ -537,11 +531,13 @@ const buildAssRunLines = (raw, playResY, sourceStyle, sourceStyles = null) => {
 
 export const parseSubtitleCueText = (
 	value,
-	playResX = DEFAULT_ASS_PLAY_RES_X,
-	playResY = DEFAULT_ASS_PLAY_RES_Y,
+	sourcePlayResX,
+	sourcePlayResY,
 	sourceStyle = null,
-	sourceStyles = null
+	sourceStyles = null,
+	{assDocument = false} = {}
 ) => {
+	const {playResX, playResY} = normalizeAssPlayRes(sourcePlayResX, sourcePlayResY);
 	const raw = String(value || '');
 	let assAlignment = null;
 	let absolutePosition = null;
@@ -556,13 +552,12 @@ export const parseSubtitleCueText = (
 	let drawingMode = 0;
 	let cursor = 0;
 	const textParts = [];
-	const overridePattern = new RegExp(ASS_OVERRIDE_BLOCK_PATTERN.source, 'g');
-	let overrideMatch = overridePattern.exec(raw);
-	while (overrideMatch) {
+	const blocks = scanAssOverrideBlocks(raw, {assDocument});
+	for (const overrideMatch of blocks) {
 		if (drawingMode <= 0) {
 			textParts.push(raw.slice(cursor, overrideMatch.index));
 		}
-		const block = overrideMatch[0];
+		const block = overrideMatch.staticBlock;
 		hasAssOverrides = true;
 		const blockAlignment = getAssAlignmentFromOverrideBlock(block);
 		if (blockAlignment !== null) {
@@ -608,8 +603,7 @@ export const parseSubtitleCueText = (
 		if (drawingMode <= 0) {
 			textParts.push(buildAssInlineFormattingReplacement(block));
 		}
-		cursor = overrideMatch.index + block.length;
-		overrideMatch = overridePattern.exec(raw);
+		cursor = overrideMatch.end;
 	}
 	if (drawingMode <= 0) {
 		textParts.push(raw.slice(cursor));
@@ -618,10 +612,11 @@ export const parseSubtitleCueText = (
 		.join('')
 		.replace(ASS_LINE_BREAK_PATTERN, '\n');
 	let lineRuns = hasAssOverrides || sourceStyle
-		? buildAssRunLines(raw, playResY, sourceStyle, sourceStyles)
+		? buildAssRunLines(raw, playResY, sourceStyle, sourceStyles, blocks)
 		: [];
 	const transforms = parseAssTransforms({
 		raw,
+		blocks,
 		playResY,
 		sourceStyle,
 		sourceStyles,
@@ -631,7 +626,7 @@ export const parseSubtitleCueText = (
 		getAssStyleObjectFromState
 	});
 	const sourceStyleObject = sourceStyle ? getAssStyleObjectFromState(buildAssStyleState(sourceStyle, playResY)) : null;
-	const drawing = buildAssDrawingFromRaw(raw, playResX, playResY, sourceStyle);
+	const drawing = buildAssDrawingFromRaw(raw, playResX, playResY, sourceStyle, blocks);
 	const sharedOriginTransformStyle = origin && absolutePosition
 		? getSharedAssRunTransformStyle(lineRuns)
 		: null;
@@ -777,8 +772,7 @@ const parseAssMetadata = (text) => {
 		}
 	});
 	return {
-		playResX: normalizeAssPlayResValue(playResX, DEFAULT_ASS_PLAY_RES_X),
-		playResY: normalizeAssPlayResValue(playResY, DEFAULT_ASS_PLAY_RES_Y),
+		...normalizeAssPlayRes(playResX, playResY),
 		layoutResX: normalizeAssNumber(layoutResX),
 		layoutResY: normalizeAssNumber(layoutResY),
 		scaledBorderAndShadow,

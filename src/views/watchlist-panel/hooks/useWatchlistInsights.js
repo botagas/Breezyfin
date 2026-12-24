@@ -68,15 +68,21 @@ const buildCachedEntries = (entries) => Object.fromEntries(
 
 const getInsightsUnavailableMessage = (response) => {
 	switch (response?.diagnosticReason) {
+		case 'plugin-capabilities-missing':
+		case 'plugin-missing':
+		case 'plugin-missing-cached':
+			return 'Watchlist insights require the Breezyfin Jellyfin Plugin, which is not yet publicly available.';
 		case 'plugin-feature-disabled':
-			return 'The installed Breezyfin plugin does not advertise Watchlist insights. Restart Jellyfin after updating the plugin.';
+			return 'The installed Breezyfin plugin does not provide Watchlist insights.';
+		case 'plugin-capabilities-malformed':
+		case 'plugin-contract-unsupported':
 		case 'plugin-response-malformed':
 			return 'The Breezyfin plugin returned incompatible Watchlist insight data.';
 		case 'plugin-server-error':
 		case 'plugin-unavailable':
 			return 'Watchlist insights failed on the Jellyfin server.';
 		default:
-			return 'Install or update the Breezyfin Jellyfin plugin to use Watchlist insights.';
+			return 'Watchlist insights are unavailable on this server.';
 	}
 };
 

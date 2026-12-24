@@ -1,3 +1,6 @@
+import {normalizeTrackLanguage} from './trackLanguage';
+import {isSupportedAudioCodec} from './playbackSelection';
+
 export const normalizeTrackToken = (value) => String(value || '').trim().toLowerCase();
 
 const toInteger = (value) => (Number.isInteger(value) ? value : null);
@@ -139,7 +142,7 @@ export const resolveAudioTrackIndex = ({
 		return {index: fallbackIndex, method: 'no-intent'};
 	}
 
-	const selectedLanguage = normalizeTrackToken(intent.language);
+	const selectedLanguage = normalizeTrackLanguage(intent.language);
 	const selectedTitle = normalizeTrackToken(intent.displayTitle || intent.title);
 	const selectedCodec = normalizeTrackToken(intent.codec);
 	const selectedChannels = normalizeChannels(intent.channels);
@@ -148,7 +151,7 @@ export const resolveAudioTrackIndex = ({
 	if (selectedTitle) {
 		const titleMatch = findUniqueMediaTrackIndex(audioStreams, (track) => {
 			if (normalizeTrackToken(getTrackTitle(track)) !== selectedTitle) return false;
-			if (selectedLanguage && normalizeTrackToken(getTrackLanguage(track)) !== selectedLanguage) return false;
+			if (selectedLanguage && normalizeTrackLanguage(getTrackLanguage(track)) !== selectedLanguage) return false;
 			if (selectedCodec && normalizeTrackToken(getTrackCodec(track)) !== selectedCodec) return false;
 			if (selectedChannels !== null && normalizeChannels(track?.Channels) !== selectedChannels) return false;
 			return true;
@@ -158,7 +161,7 @@ export const resolveAudioTrackIndex = ({
 
 	if (selectedLanguage && (selectedCodec || selectedChannels !== null)) {
 		const detailsMatch = findUniqueMediaTrackIndex(audioStreams, (track) => {
-			if (normalizeTrackToken(getTrackLanguage(track)) !== selectedLanguage) return false;
+			if (normalizeTrackLanguage(getTrackLanguage(track)) !== selectedLanguage) return false;
 			if (selectedCodec && normalizeTrackToken(getTrackCodec(track)) !== selectedCodec) return false;
 			if (selectedChannels !== null && normalizeChannels(track?.Channels) !== selectedChannels) return false;
 			if (selectedDefault !== null && getTrackDefault(track) !== selectedDefault) return false;
@@ -169,7 +172,7 @@ export const resolveAudioTrackIndex = ({
 
 	const ordinalMatch = findSameLanguageOrdinalMediaTrack({
 		mediaTracks: audioStreams,
-		selectedLanguage,
+		selectedLanguage: normalizeTrackToken(intent.language),
 		selectedOrdinal: Number.isInteger(intent.languageOrdinal) ? intent.languageOrdinal : null
 	});
 	if (ordinalMatch !== null) return {index: ordinalMatch, method: 'language-ordinal'};
@@ -178,7 +181,7 @@ export const resolveAudioTrackIndex = ({
 		const sameIndex = audioStreams.find((track) => track?.Index === intent.index);
 		if (
 			sameIndex &&
-			(!selectedLanguage || normalizeTrackToken(getTrackLanguage(sameIndex)) === selectedLanguage) &&
+			(!selectedLanguage || normalizeTrackLanguage(getTrackLanguage(sameIndex)) === selectedLanguage) &&
 			(!selectedCodec || normalizeTrackToken(getTrackCodec(sameIndex)) === selectedCodec)
 		) {
 			return {index: intent.index, method: 'same-index-compatible'};
@@ -203,7 +206,7 @@ export const resolveSubtitleTrackIndex = ({
 		return {index: fallbackIndex, method: 'no-intent'};
 	}
 
-	const selectedLanguage = normalizeTrackToken(intent.language);
+	const selectedLanguage = normalizeTrackLanguage(intent.language);
 	const selectedTitle = normalizeTrackToken(intent.displayTitle || intent.title);
 	const selectedCodec = normalizeTrackToken(intent.codec);
 	const selectedForced = typeof intent.isForced === 'boolean' ? intent.isForced : null;
@@ -212,7 +215,7 @@ export const resolveSubtitleTrackIndex = ({
 	if (selectedTitle) {
 		const titleMatch = findUniqueMediaTrackIndex(subtitleStreams, (track) => {
 			if (normalizeTrackToken(getTrackTitle(track)) !== selectedTitle) return false;
-			if (selectedLanguage && normalizeTrackToken(getTrackLanguage(track)) !== selectedLanguage) return false;
+			if (selectedLanguage && normalizeTrackLanguage(getTrackLanguage(track)) !== selectedLanguage) return false;
 			if (selectedCodec && normalizeTrackToken(getTrackCodec(track)) !== selectedCodec) return false;
 			if (selectedForced !== null && getTrackForced(track) !== selectedForced) return false;
 			if (selectedDefault !== null && getTrackDefault(track) !== selectedDefault) return false;
@@ -223,7 +226,7 @@ export const resolveSubtitleTrackIndex = ({
 
 	if (selectedLanguage && selectedTitle) {
 		const languageTitleMatch = findUniqueMediaTrackIndex(subtitleStreams, (track) => (
-			normalizeTrackToken(getTrackLanguage(track)) === selectedLanguage &&
+			normalizeTrackLanguage(getTrackLanguage(track)) === selectedLanguage &&
 			normalizeTrackToken(getTrackTitle(track)) === selectedTitle
 		));
 		if (languageTitleMatch !== null) return {index: languageTitleMatch, method: 'language-title'};
@@ -231,7 +234,7 @@ export const resolveSubtitleTrackIndex = ({
 
 	if (selectedLanguage && selectedCodec) {
 		const languageDetailsMatch = findUniqueMediaTrackIndex(subtitleStreams, (track) => {
-			if (normalizeTrackToken(getTrackLanguage(track)) !== selectedLanguage) return false;
+			if (normalizeTrackLanguage(getTrackLanguage(track)) !== selectedLanguage) return false;
 			if (normalizeTrackToken(getTrackCodec(track)) !== selectedCodec) return false;
 			if (selectedForced !== null && getTrackForced(track) !== selectedForced) return false;
 			if (selectedDefault !== null && getTrackDefault(track) !== selectedDefault) return false;
@@ -242,7 +245,7 @@ export const resolveSubtitleTrackIndex = ({
 
 	const languageCodecOrdinalMatch = findSameLanguageCodecOrdinalMediaTrack({
 		mediaTracks: subtitleStreams,
-		selectedLanguage,
+		selectedLanguage: normalizeTrackToken(intent.language),
 		selectedCodec,
 		selectedOrdinal: Number.isInteger(intent.languageCodecOrdinal) ? intent.languageCodecOrdinal : null
 	});
@@ -252,7 +255,7 @@ export const resolveSubtitleTrackIndex = ({
 
 	const languageOrdinalMatch = findSameLanguageOrdinalMediaTrack({
 		mediaTracks: subtitleStreams,
-		selectedLanguage,
+		selectedLanguage: normalizeTrackToken(intent.language),
 		selectedOrdinal: Number.isInteger(intent.languageOrdinal) ? intent.languageOrdinal : null
 	});
 	if (languageOrdinalMatch !== null) {
@@ -263,7 +266,7 @@ export const resolveSubtitleTrackIndex = ({
 		const sameIndex = subtitleStreams.find((track) => track?.Index === intent.index);
 		if (
 			sameIndex &&
-			(!selectedLanguage || normalizeTrackToken(getTrackLanguage(sameIndex)) === selectedLanguage) &&
+			(!selectedLanguage || normalizeTrackLanguage(getTrackLanguage(sameIndex)) === selectedLanguage) &&
 			(!selectedCodec || normalizeTrackToken(getTrackCodec(sameIndex)) === selectedCodec)
 		) {
 			return {index: intent.index, method: 'same-index-compatible'};
@@ -280,7 +283,7 @@ const getRuntimeTrackMetadata = ({
 	getCodec,
 	getChannels
 }) => ({
-	language: normalizeTrackToken(getLanguage(track)),
+	language: normalizeTrackLanguage(getLanguage(track)),
 	title: normalizeTrackToken(getTitle(track)),
 	codec: normalizeTrackToken(getCodec(track)),
 	channels: normalizeChannels(getChannels(track))
@@ -296,18 +299,29 @@ const findUniqueRuntimeTrackIndex = (runtimeTracks, matcher) => {
 
 const getSameLanguageOrdinalIndex = ({
 	runtimeTracks,
-	selectedLanguage,
+	mediaTracks,
+	selectedMediaTrack,
 	selectedOrdinal,
 	getLanguage
 }) => {
-	if (!selectedLanguage || selectedOrdinal === null) return -1;
-	let ordinal = 0;
-	for (let index = 0; index < runtimeTracks.length; index += 1) {
-		if (normalizeTrackToken(getLanguage(runtimeTracks[index])) !== selectedLanguage) continue;
-		if (ordinal === selectedOrdinal) return index;
-		ordinal += 1;
+	const rawLanguage = normalizeTrackToken(getTrackLanguage(selectedMediaTrack));
+	if (!rawLanguage || selectedOrdinal === null) return -1;
+	const sameSpelling = [];
+	const equivalent = [];
+	const canonical = normalizeTrackLanguage(rawLanguage);
+	runtimeTracks.forEach((track, index) => {
+		const language = normalizeTrackToken(getLanguage(track));
+		if (language === rawLanguage) sameSpelling.push(index);
+		if (normalizeTrackLanguage(language) === canonical) equivalent.push({language, index});
+	});
+	const mediaGroup = mediaTracks.filter(track => normalizeTrackLanguage(getTrackLanguage(track)) === canonical);
+	if (mediaGroup.length !== equivalent.length || !equivalent.length) return -1;
+	if (sameSpelling.length === mediaGroup.filter(track => normalizeTrackToken(getTrackLanguage(track)) === rawLanguage).length) {
+		return sameSpelling[selectedOrdinal] ?? -1;
 	}
-	return -1;
+	if (mediaGroup.some(track => normalizeTrackToken(getTrackLanguage(track)) !== rawLanguage)) return -1;
+	if (equivalent.some(track => track.language !== equivalent[0].language)) return -1;
+	return equivalent[selectedOrdinal]?.index ?? -1;
 };
 
 export const resolveRuntimeTrackIndex = ({
@@ -330,20 +344,24 @@ export const resolveRuntimeTrackIndex = ({
 	const selectedMediaTrack = mediaTracks.find((track) => track?.Index === selectedTrackIndex);
 	if (!selectedMediaTrack) return {index: -1, method: 'selected-missing'};
 
-	const selectedLanguage = normalizeTrackToken(getTrackLanguage(selectedMediaTrack));
+	const selectedLanguage = normalizeTrackLanguage(getTrackLanguage(selectedMediaTrack));
 	const selectedTitle = normalizeTrackToken(getTrackTitle(selectedMediaTrack));
 	const selectedCodec = normalizeTrackToken(selectedMediaTrack?.Codec);
 	const selectedChannels = normalizeChannels(selectedMediaTrack?.Channels);
 	const selectedOrdinal = getLanguageOrdinal(mediaTracks, selectedMediaTrack);
+	const languageGroup = mediaTracks.filter(track => normalizeTrackLanguage(getTrackLanguage(track)) === selectedLanguage);
+	const matchesTitle = track => normalizeTrackToken(getTrackTitle(track)) === selectedTitle;
 
-	if (selectedTitle) {
-		const titleMatch = findUniqueRuntimeTrackIndex(runtimeTracks, (track) => (
-			getRuntimeTrackMetadata({track, getLanguage, getTitle, getCodec, getChannels}).title === selectedTitle
-		));
+	if (selectedTitle && mediaTracks.filter(matchesTitle).length === 1) {
+		const titleMatch = findUniqueRuntimeTrackIndex(runtimeTracks, (track) => {
+			const metadata = getRuntimeTrackMetadata({track, getLanguage, getTitle, getCodec, getChannels});
+			return metadata.title === selectedTitle &&
+				(!selectedLanguage || !metadata.language || metadata.language === selectedLanguage);
+		});
 		if (titleMatch >= 0) return {index: titleMatch, method: 'title'};
 	}
 
-	if (selectedLanguage && selectedTitle) {
+	if (selectedLanguage && selectedTitle && languageGroup.filter(matchesTitle).length === 1) {
 		const languageTitleMatch = findUniqueRuntimeTrackIndex(runtimeTracks, (track) => {
 			const metadata = getRuntimeTrackMetadata({track, getLanguage, getTitle, getCodec, getChannels});
 			return metadata.language === selectedLanguage && metadata.title === selectedTitle;
@@ -359,21 +377,40 @@ export const resolveRuntimeTrackIndex = ({
 			if (selectedChannels !== null && metadata.channels !== null && metadata.channels !== selectedChannels) return false;
 			return true;
 		});
-		if (languageDetailsMatch >= 0) return {index: languageDetailsMatch, method: 'language-details'};
+		if (languageDetailsMatch >= 0) {
+			// A partial runtime list cannot distinguish two source tracks by absence alone.
+			const runtime = runtimeTracks[languageDetailsMatch];
+			const codec = selectedCodec && normalizeTrackToken(getCodec(runtime));
+			const channels = selectedChannels && normalizeChannels(getChannels(runtime));
+			const candidates = languageGroup.filter(track => {
+				const sourceCodec = normalizeTrackToken(getTrackCodec(track));
+				const sourceChannels = normalizeChannels(track.Channels);
+				return (!codec || !sourceCodec || codec === sourceCodec) &&
+					(!channels || !sourceChannels || channels === sourceChannels);
+			});
+			if (candidates.length === 1) return {index: languageDetailsMatch, method: 'language-details'};
+		}
 	}
 
 	const ordinalMatch = getSameLanguageOrdinalIndex({
 		runtimeTracks,
-		selectedLanguage,
+		mediaTracks,
+		selectedMediaTrack,
 		selectedOrdinal,
 		getLanguage
 	});
 	if (ordinalMatch >= 0) return {index: ordinalMatch, method: 'same-language-ordinal'};
+	if (selectedLanguage && languageGroup.length > 1 && runtimeTracks.some(track =>
+		normalizeTrackLanguage(getLanguage(track)) === selectedLanguage
+	)) return {index: -1, method: 'no-match'};
 
 	if (allowPositionalFallback && runtimeTracks.length === mediaTracks.length) {
 		const mediaTrackOrder = mediaTracks.findIndex((track) => track?.Index === selectedTrackIndex);
 		if (mediaTrackOrder >= 0 && mediaTrackOrder < runtimeTracks.length) {
-			return {index: mediaTrackOrder, method: 'position'};
+			const language = normalizeTrackLanguage(getLanguage(runtimeTracks[mediaTrackOrder]));
+			if (!selectedLanguage || !language || language === selectedLanguage) {
+				return {index: mediaTrackOrder, method: 'position'};
+			}
 		}
 	}
 
@@ -398,6 +435,23 @@ export const snapshotNativeAudioTracks = (video) => {
 	});
 };
 
+const resolveCompatibleNativeAudio = (nativeTracks, mediaTracks, selectedIndex) => {
+	if (!mediaTracks || nativeTracks.length >= mediaTracks.length) return null;
+	// Only omit known decoder exclusions. An unknown codec cannot prove the mapping.
+	const candidates = mediaTracks.filter(track => !['dts', 'truehd'].includes(normalizeTrackToken(track.Codec)));
+	if (candidates.length !== nativeTracks.length) return null;
+	for (const [index, track] of candidates.entries()) {
+		const language = normalizeTrackLanguage(track.Language);
+		const native = nativeTracks[index];
+		if (!language || language !== normalizeTrackLanguage(native.language) ||
+			!normalizeTrackToken(track.Codec) || !isSupportedAudioCodec(track.Codec) ||
+			(native.codec && normalizeTrackToken(native.codec) !== normalizeTrackToken(track.Codec)) ||
+			(native.channels && track.Channels && Number(native.channels) !== Number(track.Channels))) return null;
+	}
+	const selected = candidates.findIndex(track => track.Index === selectedIndex);
+	return selected < 0 ? null : {index: selected, method: 'compatible-native-order'};
+};
+
 export const applyNativeAudioTrackSelection = ({
 	video,
 	mediaTracks,
@@ -408,7 +462,7 @@ export const applyNativeAudioTrackSelection = ({
 	if (!nativeTracks || typeof nativeTracks.length !== 'number' || nativeTracks.length === 0) {
 		return {applied: false, status: 'native-unavailable', index: -1, method: 'runtime-empty', tracks: snapshot};
 	}
-	const resolved = resolveRuntimeTrackIndex({
+	const match = resolveRuntimeTrackIndex({
 		runtimeTracks: snapshot,
 		mediaTracks,
 		selectedTrackIndex,
@@ -416,15 +470,20 @@ export const applyNativeAudioTrackSelection = ({
 		getLanguage: (track) => track?.language,
 		getTitle: (track) => track?.label
 	});
+	const resolved = match.index >= 0 ? match :
+		resolveCompatibleNativeAudio(snapshot, mediaTracks, selectedTrackIndex) || match;
 	if (resolved.index < 0) {
 		return {applied: false, status: 'native-no-match', index: -1, method: resolved.method, tracks: snapshot};
 	}
 	try {
 		for (let index = 0; index < nativeTracks.length; index += 1) {
-			nativeTracks[index].enabled = index === resolved.index;
+			if (snapshot[index].enabled !== (index === resolved.index)) {
+				nativeTracks[index].enabled = index === resolved.index;
+			}
 		}
 		const appliedSnapshot = snapshotNativeAudioTracks(video);
-		const applied = appliedSnapshot[resolved.index]?.enabled === true;
+		const applied = appliedSnapshot[resolved.index]?.enabled === true &&
+			appliedSnapshot.every((track) => !track.enabled || track.index === resolved.index);
 		return {
 			applied,
 			status: applied ? 'native-applied' : 'native-failed',

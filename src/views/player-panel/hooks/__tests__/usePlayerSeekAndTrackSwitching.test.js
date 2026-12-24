@@ -60,6 +60,33 @@ const createProps = () => {
 };
 
 describe('usePlayerSeekAndTrackSwitching', () => {
+	it.each(['srt', 'pgs', 'hls'])('disables %s subtitles without replacing video', async (codec) => {
+		const {video, props} = createProps();
+		props.nativeSourceTokenRef.current.serverBurnIn = false;
+		props.subtitleTracks[0].Codec = codec;
+		if (codec === 'hls') props.hlsRef.current = {subtitleTrack: 0};
+		const tracks = [{kind: 'subtitles', mode: 'showing'}, {kind: 'metadata', mode: 'hidden'}];
+		Object.defineProperty(video, 'textTracks', {value: tracks});
+		const {result} = renderHook(() => usePlayerSeekAndTrackSwitching(props));
+		await act(async () => result.current.handleSubtitleTrackChange(-1));
+		expect(props.handleStop).not.toHaveBeenCalled();
+		expect(props.loadVideo).not.toHaveBeenCalled();
+		expect(props.setCurrentSubtitleTrack).toHaveBeenCalledWith(-1);
+		expect(props.saveSubtitleSelection).toHaveBeenCalledWith(-1, props.subtitleTracks);
+		expect(tracks.map((track) => track.mode)).toEqual(['disabled', 'hidden']);
+		expect(props.hlsRef.current?.subtitleTrack).toBe(codec === 'hls' ? -1 : undefined);
+	});
+
+	it('replaces a burned-in source for Off', async () => {
+		const {props} = createProps();
+		props.nativeSourceTokenRef.current.serverBurnIn = true;
+		props.loadVideo.mockResolvedValue({status: 'attached'});
+		const {result} = renderHook(() => usePlayerSeekAndTrackSwitching(props));
+		await act(async () => result.current.handleSubtitleTrackChange(-1));
+		expect(props.loadVideo).toHaveBeenCalledTimes(1);
+		expect(props.saveSubtitleSelection).toHaveBeenCalledWith(-1, props.subtitleTracks);
+	});
+
 	it('commits an HLS.js audio selection only after the switch event', async () => {
 		const view = createProps();
 		const handlers = new Map();

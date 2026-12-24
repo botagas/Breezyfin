@@ -44,6 +44,18 @@ describe('useWatchlistInsights', () => {
 		});
 	});
 
+	it.each([
+		['plugin-capabilities-missing', 'not yet publicly available'],
+		['plugin-feature-disabled', 'does not provide Watchlist insights'],
+		['plugin-capabilities-unavailable', 'unavailable on this server'],
+		['plugin-server-error', 'failed on the Jellyfin server']
+	])('explains unavailable Watchlist insights for %s', async (diagnosticReason, message) => {
+		jellyfinService.getWatchlistSeriesInsights.mockResolvedValue({available: false, diagnosticReason});
+		const {result} = renderHook(() => useWatchlistInsights({activeTab: 'progress', isActive: true}));
+
+		await waitFor(() => expect(result.current.entry.error).toContain(message));
+	});
+
 	it('renders a fresh cached tab immediately and warms missing tabs sequentially', async () => {
 		const completed = createDeferred();
 		jellyfinService.getWatchlistSeriesInsights.mockImplementation((state) => (

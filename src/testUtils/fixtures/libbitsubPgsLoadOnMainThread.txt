@@ -1,0 +1,23 @@
+    async loadOnMainThread(data) {
+        // Yield to browser before heavy parsing
+        await this.yieldToMain();
+        this.pgsParser = new PgsParser({ debug: this.debug, onWarning: (warning) => this.emitWarning(warning) });
+        // Parse in a microtask to allow UI to update
+        await new Promise((resolve) => {
+            // Use requestIdleCallback if available, otherwise setTimeout
+            const scheduleTask = typeof requestIdleCallback !== 'undefined'
+                ? (cb) => requestIdleCallback(() => cb(), { timeout: 1000 })
+                : (cb) => setTimeout(cb, 0);
+            scheduleTask(() => {
+                const count = this.pgsParser.load(data);
+                this.state.timestamps = this.pgsParser.getTimestamps();
+                this.state.metadata = this.pgsParser.getMetadata();
+                this.isLoaded = true;
+                this.setParserMetadata(this.state.metadata);
+                if (count === 0) {
+                    this.state.renderIssues.set(-1, 'INVALID_SUBTITLE_DATA');
+                }
+                resolve();
+            });
+        });
+    }

@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/botagas/Breezyfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/botagas/Breezyfin?style=flat-square&logo=github&label=Stars"></a>
   <a href="https://github.com/botagas/Breezyfin/releases"><img alt="GitHub release downloads" src="https://img.shields.io/github/downloads/botagas/Breezyfin/total?style=flat-square&logo=github&label=Downloads"></a>
+  <a href="#supported-tvs"><img alt="Supported: webOS 22 and newer" src="https://img.shields.io/badge/webOS-22%2B-0077aa?style=flat-square"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/botagas/Breezyfin?style=flat-square&label=License"></a>
   <a href="https://github.com/botagas/Breezyfin/releases/latest"><img alt="Latest stable version" src="https://img.shields.io/github/v/release/botagas/Breezyfin?style=flat-square&label=Stable&sort=semver"></a>
   <a href="https://github.com/botagas/Breezyfin/blob/develop/package.json"><img alt="Develop version" src="https://img.shields.io/github/package-json/v/botagas/Breezyfin/develop?style=flat-square&label=Develop"></a>
@@ -16,62 +17,80 @@
   Breezyfin for webOS
 </h1>
 
-Breezyfin is a Jellyfin client for LG webOS TVs. It is built with Enact Sandstone.
-The app provides TV-first navigation for 5-way and Magic Remote input, configurable
-themes, and playback handling designed for webOS constraints.
+Breezyfin is a Jellyfin client for LG webOS TVs. It uses Enact Sandstone and supports
+both 5-way navigation and the LG Magic Remote pointer.
 
-Other Jellyfin clients and themes, including JellySee, AndroidTV-FireTV, Moonfin, and
-ElegantFin, inspired parts of Breezyfin's design. Check them out.
+JellySee, AndroidTV-FireTV, Moonfin, and ElegantFin inspired parts of Breezyfin's design.
 
-If you find a problem, open a GitHub issue and include the steps to reproduce it, the
-affected media or feature, the TV model, and relevant sanitized logs.
+## Supported TVs
 
-## Current capabilities
+| webOS version | Support |
+| --- | --- |
+| webOS 22 (webOS 7) and newer | Supported |
+| webOS 6 | Experimental. Not verified on a physical TV. |
+| webOS 5 and older | Unsupported |
 
-- Multi-server, multi-user saved sessions with quick account switching
-- Direct playback from Breezyfin Home with matching server/account validation; see [Home launch contract](HOME_LAUNCH.md).
-- Automatic session restoration and credential recovery for expired saved accounts
-- Password and Jellyfin Quick Connect sign-in after a server connection is established
-- TV-first navigation tuned for LG Magic Remote (5-way and pointer flows)
-- Elegant (default) and Classic navigation themes
-- Performance Mode and Performance+ Mode (animation reduction options)
-- Configurable inactivity screensaver for authenticated browsing views
-- Playback that adapts to TV/media compatibility through Direct Play, Direct Stream, or Transcode, with explicit consent before Dolby Vision/HDR quality downgrades
-- Smart subtitle and audio handling, including configurable client-rendered text subtitles and client-rendered bitmap subtitles
-- Adaptive image loading (WebP when supported, with automatic fallback on load failure)
-- Optional Breezyfin plugin Home sections, with built-in Home fallback when the server Home provider is unavailable
-- Native Jellyfin Likes Watchlist with optional plugin-backed progress, history, and statistics
-- HSS-controlled Discovery feeds and a Calendar view when advertised by the Breezyfin plugin
-- App-coordinated native Jellyfin SyncPlay and authenticated JellyWatchParty rooms
-- Built-in diagnostics, logs, and cache tools for easier troubleshooting
+> [!IMPORTANT]
+> Breezyfin can install on an unsupported TV but display a black screen at startup.
 
-## Install on TV (IPK)
+To check the [webOS version](https://www.lg.com/us/support/help-library/how-to-set-the-startup-screen-on-your-lg-tv-CT10000018-20155412183664),
+press **Settings** or **Mute** three times in succession on the remote. Look for the
+webOS platform version, not the TV firmware version.
 
-> [!NOTE]
-> If the app does not start or behaves incorrectly after a major update, clear the cache
-> once in **Settings > Diagnostics** before you report the problem.
+## Features
 
-Download prebuilt IPK files from the repository Releases page.
+- Movie and series browsing, Continue Watching, and a native Jellyfin Likes Watchlist
+- Direct Play, Direct Stream, and transcoding, with consent before HDR/Dolby Vision quality downgrades
+- Audio track selection and client-rendered text and bitmap subtitles with appearance controls
+- Saved servers and accounts, with password and Jellyfin Quick Connect sign-in
+- Classic and Elegant themes, performance modes, and an inactivity screensaver
+- Native Jellyfin SyncPlay
+- Built-in diagnostics and logs for troubleshooting
 
-1. Download the latest IPK from Releases.
-2. Install it with webOS Dev Manager (or your preferred webOS install tool).
+### Optional integrations
 
-## Install on TV via Homebrew Channel
+You can use the built-in Home view, Jellyfin Likes Watchlist, playback, and native
+SyncPlay without any of these integrations.
 
-Breezyfin is listed in the main Homebrew catalog. You can install it from the official catalog.
+| Integration | Additional functionality | Availability |
+| --- | --- | --- |
+| Breezyfin Home | Launch playback from a separate companion app | Not yet public |
+| Breezyfin Jellyfin Plugin | Additional Home sections, Watchlist insights, Discovery, and Calendar | Not yet public |
+| JellyWatchParty | Watch-party rooms | Requires a compatible server integration |
 
-You can also install a prerelease build from the `develop` branch:
-1. Open Homebrew Channel on your TV.
-2. Open **Repositories > Manage Repositories**.
-3. Add this repo URL:
-`https://raw.githubusercontent.com/botagas/Breezyfin/develop/homebrew-dev.json`
-4. Refresh repositories.
-5. Install `Breezyfin` from the newly added source.
+**My Requests** uses the Breezyfin plugin when available. Without it, Breezyfin can
+find requests if your library has matching user request tags.
+
+## Installation
+
+### Homebrew Channel
+
+Open Homebrew Channel on your TV, search for **Breezyfin** in the official catalog,
+and select **Install**.
+
+### Manual installation
+
+1. Download the `.ipk` file from the [latest stable release](https://github.com/botagas/Breezyfin/releases/latest).
+2. Install the package with webOS Dev Manager or another compatible webOS installation tool.
+
+### Development builds
 
 > [!WARNING]
-> The `develop` branch can contain unstable or breaking changes.
+> Development builds can contain incomplete features, regressions, or breaking changes.
+
+1. In Homebrew Channel, open **Repositories > Manage Repositories**.
+2. Add this repository URL:
+
+   `https://raw.githubusercontent.com/botagas/Breezyfin/develop/homebrew-dev.json`
+
+3. Refresh repositories.
+4. Install Breezyfin from the newly added source.
 
 ## Screenshots
+
+> [!NOTE]
+> Some screenshots, including **Watchlist Progress**, show optional integrations
+> that are not yet publicly available.
 
 <img alt="Home Screen View" src="/images/HomeView.png" />
 <img alt="Library Screen View" src="/images/LibraryView.png" />
@@ -85,99 +104,54 @@ You can also install a prerelease build from the `develop` branch:
 > [!NOTE]
 > Images shown in Breezyfin are sourced from a sample media library and are used solely to demonstrate the application’s functionality and user interface. Breezyfin and the Jellyfin project are not affiliated with, sponsored by, or endorsed by the owners, creators, distributors, or other rights holders of the featured media. All trademarks, artwork, images, and other featured content remain the property of their respective rights holders. Their inclusion does not imply any association with or endorsement of Breezyfin or the Jellyfin project.
 
-## Local development
-
-Clone the repository and install dependencies:
-
-```sh
-git clone https://github.com/botagas/Breezyfin.git
-cd Breezyfin
-npm install
-```
-
-Start the development server:
-
-```sh
-npm run serve
-```
-Visit [http://localhost:8080](http://localhost:8080) in your browser.
-
-## Developer docs
-
-For implementation and workflow details, use:
-
-- [`DEVELOPING.md`](./DEVELOPING.md) for architecture conventions, decomposition rules, shared hooks/utilities, and style patterns
-- [`QUALITY.md`](./QUALITY.md) for lint/test/audit coverage and external tooling evaluation notes
-- [`WORKAROUNDS.md`](./WORKAROUNDS.md) for active upstream/runtime workarounds, their validation, and removal conditions
-- [`HELPERS.md`](./HELPERS.md), [`THEMES.md`](./THEMES.md), [`COMPONENTS.md`](./COMPONENTS.md), [`VIEWS.md`](./VIEWS.md) for focused references
-- [`CHECKS.md`](./CHECKS.md) for recurring validation and pre-release verification
-- [`TODOS.md`](./TODOS.md) for planned work grouped by implementation scale
-
-## Diagnostics and debug
-
-**Settings > Diagnostics > Enable Diagnostics** controls optional diagnostics. The
-setting is off by default in every release channel. Breezyfin preserves the saved values
-of child debug options, but those options remain inactive while Diagnostics is off. You
-can still review or clear critical and previously captured log entries.
-
-Build-time log capture flags:
-
-- `REACT_APP_ENABLE_PERSISTENT_LOGS=1` includes persistent-log capability; it does not enable runtime diagnostics
-- `REACT_APP_DISABLE_PERSISTENT_LOGS=1` removes all persistent logging, including critical records
-
-```sh
-# Development server with logging capability; enable Diagnostics in Settings to capture normal logs
-REACT_APP_ENABLE_PERSISTENT_LOGS=1 npm run serve
-```
-
-## Production build
-
-```sh
-npm run pack-p
-```
-The command writes the production build to `dist/`.
-
-Production packages include Breezyfin's `LICENSE` and generated
-`THIRD_PARTY_NOTICES.txt`. The Git tag matching a published release is the
-corresponding source reference for that package.
-
-## Roadmap and validation
-
-Planned work is tracked in [`TODOS.md`](./TODOS.md).
-Recurring validation and release checks are tracked in [`CHECKS.md`](./CHECKS.md).
-
-## Release automation
-
-This repository supports automated prerelease and stable publishing for webOS Homebrew
-distribution:
-
-- `develop` branch -> prerelease assets under tag `nightly`
-- `main` branch -> stable release under tag `v<appinfo.json version>`
-
-See `docs/homebrew-release-flow.md` for the full branch/release/version workflow.
-
-## Contributing
-
-Pull requests and issues are welcome! Please follow the code style and add tests for new features. See [`COMPONENTS.md`](./COMPONENTS.md) and [`VIEWS.md`](./VIEWS.md) for architecture and UI conventions.
-
-## License
-
-Breezyfin is licensed under [`GPL-3.0-only`](./LICENSE). Third-party components
-and packaged assets remain under their respective licenses, listed in
-[`THIRD_PARTY_NOTICES.txt`](./THIRD_PARTY_NOTICES.txt).
-
-## Credits
-
-- Built with [Enact Sandstone](https://github.com/enactjs/sandstone)
-- Uses [Jellyfin SDK](https://github.com/jellyfin/sdk)
-
-## Disclaimer
-
-Nowadays, I use AI assistance for a significant part of Breezyfin's development. I created the initial versions myself, but the project's scope and complexity eventually exceeded the time that I could give to manual implementation. I now direct the work, review the code, and test the resulting behavior on the webOS Simulator and real TVs.
-
-I have experience with Python and basic HTML/CSS, but I do not claim expert knowledge of every system in this project. Breezyfin remains primarily a personal project that aims to provide a responsive Jellyfin client for webOS. As such, I'm often finding myself guiding the AI, verifying and testing the changes, and trying to prevent it from conquering the world. Reports, reviews, and specific improvement suggestions are welcome.
-
 ## FAQ
+
+<details>
+<summary><b>Why does Breezyfin show a black screen when I open it?</b></summary>
+
+Check the [supported TV versions](#supported-tvs) first. On a supported TV, restart
+the TV and try again. If the screen stays black, try reinstalling the
+[latest stable release](https://github.com/botagas/Breezyfin/releases/latest).
+
+If the TV reports a memory shortage, see [LG's app startup guide](https://www.lg.com/us/support/help-library/lg-tv-memory-shortage-error-app-won-t-run-CT10000018-20154522128317).
+
+</details>
+
+<details>
+<summary><b>What can I try if Breezyfin stops working correctly after an update?</b></summary>
+
+If you see **Something went wrong**, select **Back** or **Return Home**. For a
+playback error, try **Retry**.
+
+If the problem persists and you can open **Settings > Diagnostics**, save any
+relevant logs before clearing data. Both options reset local preferences and logs.
+
+- **Wipe Cache (Keep Login)** preserves saved servers and sign-in information.
+- **Wipe App Cache** also removes saved servers and sign-in information. You will
+  need to reconnect and sign in again.
+
+</details>
+
+<details>
+<summary><b>Where can I download the Breezyfin Jellyfin Plugin?</b></summary>
+
+The plugin is still in development. There is no public download or installation
+manifest yet. A public release is planned, but no date has been set.
+
+</details>
+
+<details>
+<summary><b>How do I report a bug?</b></summary>
+
+[Open an issue](https://github.com/botagas/Breezyfin/issues/new) with your TV model,
+webOS version, Breezyfin version, Jellyfin server version, and steps to reproduce the
+problem. Include relevant media details, screenshots, or logs if available.
+
+If the app opens, turn on **Settings > Diagnostics > Enable Diagnostics**, reproduce
+the problem, then open **Logs**. Remove private details such as access tokens and
+server addresses before sharing logs or screenshots.
+
+</details>
 
 <details>
 <summary>
@@ -211,3 +185,29 @@ Before each release, I test the affected behavior in the webOS Simulator. I then
 
 If you find a problem, report it in GitHub Issues and include enough information to reproduce it.
 </details>
+
+## Development and contributing
+
+Contributions, bug reports, and feature suggestions are welcome.
+
+- [Development guide](./DEVELOPING.md): local setup, builds, and code conventions
+- [Components](./COMPONENTS.md), [views](./VIEWS.md), [helpers](./HELPERS.md), and [themes](./THEMES.md)
+- [Quality and audits](./QUALITY.md), [compatibility workarounds](./WORKAROUNDS.md), and [testing](./CHECKS.md)
+- [Roadmap](./TODOS.md) and [Homebrew release workflow](./docs/homebrew-release-flow.md)
+
+## License
+
+Breezyfin is licensed under [`GPL-3.0-only`](./LICENSE). Third-party components
+and packaged assets remain under their respective licenses, listed in
+[`THIRD_PARTY_NOTICES.txt`](./THIRD_PARTY_NOTICES.txt).
+
+## Credits
+
+- Built with [Enact Sandstone](https://github.com/enactjs/sandstone)
+- Uses [Jellyfin SDK](https://github.com/jellyfin/sdk)
+
+## Disclaimer
+
+Nowadays, I use AI assistance for a significant part of Breezyfin's development. I created the initial versions myself, but the project's scope and complexity eventually exceeded the time that I could give to manual implementation. I now direct the work, review the code, and test the resulting behavior on the webOS Simulator and real TVs.
+
+I have experience with Python and basic HTML/CSS, but I do not claim expert knowledge of every system in this project. Breezyfin remains primarily a personal project that aims to provide a responsive Jellyfin client for webOS. As such, I'm often finding myself guiding the AI, verifying and testing the changes, and trying to prevent it from conquering the world. Reports, reviews, and specific improvement suggestions are welcome.

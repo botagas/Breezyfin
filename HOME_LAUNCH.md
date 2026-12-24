@@ -1,5 +1,9 @@
 # Home playback launch contract
 
+> [!NOTE]
+> Breezyfin Home is a separate companion app that is not yet publicly available.
+> The built-in Home view in Breezyfin does not require the companion app.
+
 Breezyfin Home can launch `com.breezyfin.app` through Application Manager.
 Breezyfin advertises `breezyfinLaunchVersion: 1` in its application manifest.
 The launcher must check this marker before sending a playback request.

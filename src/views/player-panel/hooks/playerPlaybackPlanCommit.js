@@ -1,3 +1,4 @@
+import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {redactSensitiveUrl} from '../../../utils/sensitiveData';
 import {createPlaybackRuntimeContext} from '../utils/playbackRuntimeContext';
 
@@ -65,6 +66,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 	actions.setMediaSourceData({
 		...mediaSource,
 		...mediaSourceDebugData,
+		__trickplay: transaction.trickplay,
 		__itemId: item.Id,
 		__playbackGeneration: generation
 	});
@@ -121,6 +123,8 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 	}
 
 	const videoUrl = playbackPlan.source.url;
+	const options = refs.playbackOverride.current ?? transaction.playbackOptions;
+	const resumeTicks = options?.startTimeTicks ?? item.UserData?.PlaybackPositionTicks;
 	const isHls = playbackPlan.source.isHls;
 	const runtimeMediaSourceData = {
 		...mediaSource,
@@ -141,6 +145,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 		selectedAudioTrack: selectedAudio,
 		selectedSubtitleTrack: selectedSubtitle,
 		playbackOptions: playbackSettingsSnapshot,
+		resumeSeconds: options?.seekSeconds ?? (Number(resumeTicks) || 0) / JELLYFIN_TICKS_PER_SECOND,
 		audioTransition: refs.playbackOverride.current?.audioTransition || null,
 		requiresInitialNativeAudioSelection:
 			playbackPlan.runtimeInput.requiresInitialNativeAudioSelection
@@ -166,6 +171,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 		isHdrLikeStream: playbackPlan.source.isHdrLikeStream,
 		playMethod: resolvedPlayMethod,
 		serverBurnIn: playbackPlan.source.serverBurnIn,
+		nativeHlsStartupTimeoutSeconds: playbackSettingsSnapshot.nativeHlsStartupTimeoutSeconds,
 		runtimeContext: playbackRuntimeContext,
 		onEngineSelected: (engine) => {
 			if (isStale()) return;

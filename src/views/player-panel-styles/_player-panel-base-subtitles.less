@@ -60,7 +60,9 @@
 	overflow: hidden !important;
 }
 
-.videoHidden + :global(.libassjs-canvas-parent) {
+.videoHidden + :global(.libassjs-canvas-parent),
+.video[data-restoring-position='true'] ~ :global(.libassjs-canvas-parent),
+.video[data-restoring-position='true'] ~ .externalSubtitleLayer {
 	opacity: 0 !important;
 }
 
@@ -140,6 +142,25 @@
 	transform: translateX(var(--bf-player-subtitle-offset-x, 0px));
 }
 
+.subtitleRegion[data-layout='ass'] {
+	left: 0;
+	right: 0;
+	transform: none;
+}
+
+.subtitleRegion[data-layout='ass'][data-region='top'] {
+	top: 0;
+}
+
+.subtitleRegion[data-layout='ass'][data-region='middle'] {
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+.subtitleRegion[data-layout='ass'][data-region='bottom'] {
+	bottom: 0;
+}
+
 .subtitleAlignGroup {
 	grid-area: 1 / 1;
 	width: 100%;
@@ -210,7 +231,7 @@
 	will-change: transform;
 }
 
-.subtitleOverlay[data-controls-visible='true'] .subtitleRegion[data-region='bottom'] {
+.subtitleOverlay[data-controls-visible='true'] .subtitleRegion[data-region='bottom']:not([data-layout='ass']) {
 	bottom: calc(var(--bf-theme-player-subtitle-bottom-controls) + var(--bf-player-subtitle-offset-y, 0px));
 }
 
@@ -227,12 +248,12 @@
 	);
 }
 
-.subtitleStyledLayer .subtitleRegion[data-region='bottom'] {
+.subtitleStyledLayer .subtitleRegion[data-region='bottom']:not([data-layout='ass']) {
 	bottom: var(--bf-theme-player-subtitle-bottom);
 	transform: none;
 }
 
-.subtitleOverlay[data-controls-visible='true'] .subtitleStyledLayer .subtitleRegion[data-region='bottom'] {
+.subtitleOverlay[data-controls-visible='true'] .subtitleStyledLayer .subtitleRegion[data-region='bottom']:not([data-layout='ass']) {
 	bottom: var(--bf-theme-player-subtitle-bottom-controls);
 }
 

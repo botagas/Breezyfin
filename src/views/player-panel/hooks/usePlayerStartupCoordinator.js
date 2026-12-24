@@ -2,7 +2,7 @@ import {useCallback, useEffect, useReducer, useRef, useState} from 'react';
 
 import {getPlaybackErrorMessage, isFatalPlaybackError} from '../../../utils/errorMessages';
 import {
-	PLAYER_PLAYBACK_START_TIMEOUT_MS,
+	getPlaybackStartTimeoutMs,
 	PLAYER_SUBTITLE_STARTUP_TIMEOUT_MS,
 	getPlayerStartupState,
 	isInterruptedPlaybackStartError
@@ -13,11 +13,15 @@ import {
 	createInitialPlayerLifecycleState,
 	playerLifecycleReducer
 } from '../utils/playbackLifecycleReducer';
-
-const INITIAL_NATIVE_AUDIO_DISCOVERY_TIMEOUT_MS = 1800;
-const AUDIO_TRANSITION_RESTORE_TIMEOUT_MS = 5000;
+import {describePlaybackStall, describeStreamRequest} from '../utils/playerDiagnostics';
+import {observeStartupTimeline} from '../utils/playerStartupTimeline';
+import {observePlaybackReveal} from '../utils/playbackReveal';
+import {guardNativeResume} from '../utils/nativeResume';
+import {prepareNativeAudio} from './nativeAudioPreparation';
 
 export const usePlayerStartupCoordinator = ({
+	diagnosticsEnabled = false,
+	pendingResumeRef,
 	videoRef,
 	nativeSourceTokenRef,
 	playbackRuntimeContextRef,
@@ -47,6 +51,15 @@ export const usePlayerStartupCoordinator = ({
 	onAudioTransitionFailed
 }) => {
 	const [sourceVersion, setSourceVersion] = useState(0);
+	const [awaitingProgress, setAwaitingProgress] = useState(false);
+	const [awaitingPicture, setAwaitingPicture] = useState(false);
+	const revealRef = useRef(null);
+	const clearReveal = useCallback(() => {
+		revealRef.current?.cancel();
+		revealRef.current = null;
+		setAwaitingPicture(false);
+	}, []);
+	const playRequestedAtRef = useRef(0);
 	const [lifecycle, dispatchLifecycle] = useReducer(
 		playerLifecycleReducer,
 		{generation: playbackGenerationRef.current},
@@ -54,8 +67,13 @@ export const usePlayerStartupCoordinator = ({
 	);
 	const sourceTokenRef = useRef(null);
 	const engineReadyRef = useRef(false);
+	const progressBaselineRef = useRef(null);
+	const releaseResumeRef = useRef(null);
+	const timelineRef = useRef(null);
+	const targetRef = useRef(null);
 	const audioSelectionReadyRef = useRef(true);
 	const audioSelectionCleanupRef = useRef(null);
+	const pendingAudioPreparationRef = useRef(null);
 	const startupGatesReadyRef = useRef(false);
 	const startInFlightRef = useRef(false);
 	const startAttemptRef = useRef(0);
@@ -75,12 +93,31 @@ export const usePlayerStartupCoordinator = ({
 		});
 	}, [playbackGenerationRef]);
 
+	const stopTimeline = useCallback((reason, append) => {
+		const timeline = timelineRef.current;
+		if (!timeline) return;
+		timelineRef.current = null;
+		timeline.cancel();
+		if (!reason) return;
+		append?.({
+			scope: 'startup', stage: 'native-timeline', status: reason === 'confirmed' ? 'ok' : 'failed',
+			reason, message: timeline.describe()
+		});
+	}, []);
+
+	useEffect(() => {
+		if (!diagnosticsEnabled) stopTimeline();
+	}, [diagnosticsEnabled, stopTimeline]);
+
 	const clearStartupDeadline = useCallback(() => {
+		releaseResumeRef.current?.(false);
+		releaseResumeRef.current = null;
+		stopTimeline();
 		if (startupDeadlineTimerRef.current) {
 			clearTimeout(startupDeadlineTimerRef.current);
 			startupDeadlineTimerRef.current = null;
 		}
-	}, [startupDeadlineTimerRef]);
+	}, [startupDeadlineTimerRef, stopTimeline]);
 
 	const clearSubtitleDeadline = useCallback(() => {
 		if (subtitleDeadlineRef.current.timer) {
@@ -90,6 +127,7 @@ export const usePlayerStartupCoordinator = ({
 	}, []);
 
 	const clearAudioSelectionGate = useCallback(() => {
+		pendingAudioPreparationRef.current = null;
 		audioSelectionCleanupRef.current?.();
 		audioSelectionCleanupRef.current = null;
 	}, []);
@@ -110,6 +148,9 @@ export const usePlayerStartupCoordinator = ({
 	]);
 
 	const invalidatePlaybackSource = useCallback(() => {
+		if (pendingResumeRef) pendingResumeRef.current = null;
+		setAwaitingProgress(false);
+		clearReveal();
 		const invalidatedToken = sourceTokenRef.current;
 		if (invalidatedToken) {
 			dispatchLifecycle({
@@ -128,20 +169,22 @@ export const usePlayerStartupCoordinator = ({
 		clearSubtitleDeadline();
 		clearAudioSelectionGate();
 		setSourceVersion((current) => current + 1);
-	}, [clearAudioSelectionGate, clearStartupDeadline, clearSubtitleDeadline]);
+	}, [clearAudioSelectionGate, clearReveal, clearStartupDeadline, clearSubtitleDeadline, pendingResumeRef]);
 
 	const registerPlaybackSource = useCallback((sourceToken, {engineReady = true} = {}) => {
 		if (!sourceToken || exitInProgressRef.current) return false;
 		dispatchLifecycle({type: 'GENERATION_ALLOCATED', generation: sourceToken.generation});
+		clearReveal();
 		sourceTokenRef.current = sourceToken;
 		engineReadyRef.current = engineReady === true;
 		clearAudioSelectionGate();
 		const requiresAudioSelection = sourceToken.runtimeContext?.requiresInitialNativeAudioSelection === true &&
 			sourceToken.engine !== 'hls.js';
 		const audioTransition = sourceToken.runtimeContext?.audioTransition || null;
-		const requiresTransitionRestore = Boolean(audioTransition?.id) &&
+		const runtimeResume = Number.isFinite(sourceToken.runtimeResumeSeconds);
+		const requiresTransitionRestore = !runtimeResume && Boolean(audioTransition?.id) &&
 			Number.isFinite(Number(audioTransition?.seekSeconds));
-		audioSelectionReadyRef.current = !(requiresAudioSelection || requiresTransitionRestore);
+		audioSelectionReadyRef.current = !(requiresAudioSelection || requiresTransitionRestore || runtimeResume);
 		dispatchLifecycle({
 			type: 'SOURCE_ATTACHED',
 			generation: sourceToken.generation,
@@ -158,42 +201,46 @@ export const usePlayerStartupCoordinator = ({
 		playbackStartedRef.current = false;
 		clearStartupDeadline();
 		clearSubtitleDeadline();
-		if (requiresTransitionRestore) {
-			const video = sourceToken.video;
-			const targetSeconds = Math.max(0, Number(audioTransition.seekSeconds));
-			const mediaTracks = sourceToken.runtimeContext?.mediaSourceData?.MediaStreams?.filter(
-				(stream) => stream?.Type === 'Audio'
-			) || [];
-			const selectedTrackIndex = sourceToken.runtimeContext?.selectedAudioTrack;
-			let timer = null;
-			let finished = false;
-			let seekRequested = false;
-			let positionRestored = false;
-			let audioApplied = !requiresAudioSelection;
-			let audioSelectionMethod = requiresAudioSelection ? 'pending' : 'not-required';
-			const cleanup = () => {
-				if (timer) clearTimeout(timer);
-				video?.removeEventListener?.('loadedmetadata', restorePosition);
-				video?.removeEventListener?.('seeked', confirmPosition);
-				video?.audioTracks?.removeEventListener?.('addtrack', tryAudioSelection);
-				video?.audioTracks?.removeEventListener?.('change', tryAudioSelection);
-			};
-			const finish = (restored, reason) => {
-				if (finished) return;
-				finished = true;
-				cleanup();
-				audioSelectionCleanupRef.current = null;
-				if (!isTokenCurrent(sourceToken)) return;
-				appendPlaybackDiagnostic?.({
-					scope: 'audio-track',
-					stage: 'transition-source-restore',
-					status: restored ? 'ready' : 'failed',
-					reason,
-					message: restored
-						? `Restored the source to ${targetSeconds.toFixed(3)} seconds with audio selection ${audioSelectionMethod}.`
-						: 'The source did not restore its playback position and selected audio track.'
-				});
-				if (restored) {
+		progressBaselineRef.current = null;
+		const context = sourceToken.runtimeContext;
+		const targetSeconds = sourceToken.runtimeResumeSeconds ??
+			(requiresTransitionRestore ? Number(audioTransition.seekSeconds) : context?.resumeSeconds);
+		// A replacement element can report zero before metadata, even without a native audio gate.
+		if (pendingResumeRef) pendingResumeRef.current = Number.isFinite(targetSeconds) && targetSeconds > 0 ? targetSeconds : null;
+		setAwaitingProgress(false);
+		if (!audioSelectionReadyRef.current) {
+			const verifyResume = requiresAudioSelection && targetSeconds > 0;
+			const prepare = () => prepareNativeAudio({
+				sourceToken,
+				requiresAudioSelection,
+				targetSeconds,
+				isCurrent: isTokenCurrent,
+				complete: (ready, reason, message) => {
+					appendPlaybackDiagnostic?.({
+						scope: 'audio-track',
+						stage: runtimeResume ? 'runtime-hls-restore' : (requiresTransitionRestore ? 'transition-source-restore' : 'initial-native-selection'),
+						status: ready ? (requiresTransitionRestore ? 'ready' : 'applied') : 'failed',
+						reason,
+						message
+					});
+					if (!ready) {
+						if (runtimeResume) {
+							showPlaybackError('Could not resume the stalled stream. Retry or go back.', {detachMedia: true});
+							return;
+						}
+						const fallback = requiresTransitionRestore
+							? onAudioTransitionFailed?.(sourceToken, reason)
+							: initialAudioFallbackCallbackRef.current?.({
+								sourceToken, reason, resumeSeconds: targetSeconds, audioStreamIndex: context.selectedAudioTrack,
+								subtitleStreamIndex: context.selectedSubtitleTrack
+							});
+						Promise.resolve(fallback).catch(() => undefined);
+						return;
+					}
+					if (verifyResume) {
+						targetRef.current = targetSeconds;
+						progressBaselineRef.current = sourceToken.video.currentTime;
+					}
 					audioSelectionReadyRef.current = true;
 					dispatchLifecycle({
 						type: 'AUDIO_GATE_READY',
@@ -201,129 +248,11 @@ export const usePlayerStartupCoordinator = ({
 						sourceGeneration: sourceToken.sourceGeneration
 					});
 					setSourceVersion((current) => current + 1);
-					return;
 				}
-				Promise.resolve(onAudioTransitionFailed?.(sourceToken, reason)).catch(() => undefined);
-			};
-			function confirmRestoreReady (reason) {
-				if (positionRestored && audioApplied) finish(true, reason);
-			}
-			function confirmPosition () {
-				if (!isTokenCurrent(sourceToken)) return finish(false, 'source-replaced');
-				if (Math.abs((Number(video?.currentTime) || 0) - targetSeconds) <= 0.35) {
-					positionRestored = true;
-					confirmRestoreReady(seekRequested ? 'seeked' : 'already-positioned');
-				}
-			}
-			function tryAudioSelection () {
-				if (!requiresAudioSelection || audioApplied) return;
-				if (!isTokenCurrent(sourceToken)) return finish(false, 'source-replaced');
-				const result = applyNativeAudioTrackSelection({
-					video,
-					mediaTracks,
-					selectedTrackIndex
-				});
-				if (!result.applied) return;
-				audioApplied = true;
-				audioSelectionMethod = result.method;
-				confirmRestoreReady(result.method);
-			}
-			function restorePosition () {
-				if (!isTokenCurrent(sourceToken)) return finish(false, 'source-replaced');
-				if (!video || video.readyState < 1) return;
-				tryAudioSelection();
-				confirmPosition();
-				if (finished) return;
-				seekRequested = true;
-				try {
-					video.currentTime = targetSeconds;
-				} catch (_) {
-					return;
-				}
-				confirmPosition();
-			}
-			video?.addEventListener?.('loadedmetadata', restorePosition);
-			video?.addEventListener?.('seeked', confirmPosition);
-			if (requiresAudioSelection) {
-				video?.audioTracks?.addEventListener?.('addtrack', tryAudioSelection);
-				video?.audioTracks?.addEventListener?.('change', tryAudioSelection);
-			}
-			timer = setTimeout(
-				() => finish(false, audioApplied ? 'position-restore-timeout' : 'native-track-discovery-timeout'),
-				AUDIO_TRANSITION_RESTORE_TIMEOUT_MS
-			);
-			audioSelectionCleanupRef.current = () => {
-				finished = true;
-				cleanup();
-			};
-			restorePosition();
-		} else if (requiresAudioSelection) {
-			const video = sourceToken.video;
-			const mediaTracks = sourceToken.runtimeContext?.mediaSourceData?.MediaStreams?.filter(
-				(stream) => stream?.Type === 'Audio'
-			) || [];
-			const selectedTrackIndex = sourceToken.runtimeContext?.selectedAudioTrack;
-			let timer = null;
-			let finished = false;
-			const cleanup = () => {
-				if (timer) clearTimeout(timer);
-				video?.removeEventListener?.('loadedmetadata', trySelection);
-				video?.audioTracks?.removeEventListener?.('addtrack', trySelection);
-				video?.audioTracks?.removeEventListener?.('change', trySelection);
-			};
-			const finish = (applied, reason) => {
-				if (finished) return;
-				finished = true;
-				cleanup();
-				audioSelectionCleanupRef.current = null;
-				if (!isTokenCurrent(sourceToken)) return;
-				appendPlaybackDiagnostic?.({
-					scope: 'audio-track',
-					stage: 'initial-native-selection',
-					status: applied ? 'applied' : 'failed',
-					reason,
-					message: applied
-						? `Selected native audio track ${selectedTrackIndex} before playback startup.`
-						: 'The selected native audio track was not exposed before startup.'
-				});
-				if (applied) {
-					audioSelectionReadyRef.current = true;
-					dispatchLifecycle({
-						type: 'AUDIO_GATE_READY',
-						generation: sourceToken.generation,
-						sourceGeneration: sourceToken.sourceGeneration
-					});
-					setSourceVersion((current) => current + 1);
-					return;
-				}
-				Promise.resolve(initialAudioFallbackCallbackRef.current?.({
-					sourceToken,
-					reason,
-					audioStreamIndex: selectedTrackIndex,
-					subtitleStreamIndex: sourceToken.runtimeContext?.selectedSubtitleTrack
-				})).catch(() => undefined);
-			};
-			function trySelection () {
-				if (!isTokenCurrent(sourceToken)) return finish(false, 'source-replaced');
-				const result = applyNativeAudioTrackSelection({
-					video,
-					mediaTracks,
-					selectedTrackIndex
-				});
-				if (result.applied) finish(true, result.method);
-			}
-			video?.addEventListener?.('loadedmetadata', trySelection);
-			video?.audioTracks?.addEventListener?.('addtrack', trySelection);
-			video?.audioTracks?.addEventListener?.('change', trySelection);
-			timer = setTimeout(
-				() => finish(false, 'native-track-discovery-timeout'),
-				INITIAL_NATIVE_AUDIO_DISCOVERY_TIMEOUT_MS
-			);
-			audioSelectionCleanupRef.current = () => {
-				finished = true;
-				cleanup();
-			};
-			trySelection();
+			});
+			// HLS.js owns bootstrap until its first fragment. Do not race it with a metadata timer.
+			if (engineReady) audioSelectionCleanupRef.current = prepare();
+			else pendingAudioPreparationRef.current = prepare;
 		}
 		setStatus(engineReady ? 'waiting-subtitles' : 'waiting-engine');
 		setSourceVersion((current) => current + 1);
@@ -332,18 +261,23 @@ export const usePlayerStartupCoordinator = ({
 			stage: 'source-assigned',
 			status: engineReady ? 'ready' : 'pending',
 			reason: sourceToken.engine,
-			message: `Playback source generation ${sourceToken.sourceGeneration || sourceToken.generation} is attached.`
+			message: `Playback source generation ${sourceToken.sourceGeneration || sourceToken.generation} is attached. ` +
+				(diagnosticsEnabled && sourceToken.playMethod !== 'DirectPlay' ? describeStreamRequest(sourceToken) : '')
 		});
 		return true;
 	}, [
 		appendPlaybackDiagnostic,
 		clearAudioSelectionGate,
+		clearReveal,
+		diagnosticsEnabled,
+		pendingResumeRef,
 		clearStartupDeadline,
 		clearSubtitleDeadline,
 		exitInProgressRef,
 		isTokenCurrent,
 		onAudioTransitionFailed,
 		playbackStartedRef,
+		showPlaybackError,
 		setStatus
 	]);
 
@@ -353,6 +287,10 @@ export const usePlayerStartupCoordinator = ({
 	) => {
 		if (!isTokenCurrent(sourceToken) || engineReadyRef.current) return false;
 		engineReadyRef.current = true;
+		if (pendingAudioPreparationRef.current) {
+			audioSelectionCleanupRef.current = pendingAudioPreparationRef.current();
+			pendingAudioPreparationRef.current = null;
+		}
 		dispatchLifecycle({
 			type: 'ENGINE_READY',
 			generation: sourceToken.generation,
@@ -376,7 +314,47 @@ export const usePlayerStartupCoordinator = ({
 			!startInFlightRef.current ||
 			playbackStartedRef.current
 		) return false;
+		const context = sourceToken.runtimeContext;
+		if (progressBaselineRef.current !== null && signal === 'playing-event' &&
+			!sourceToken.video.paused && !sourceToken.video.seeking) {
+			setAwaitingProgress(true);
+			appendPlaybackDiagnostic?.({
+				scope: 'startup', stage: 'verifying-position', status: 'pending', reason: signal,
+				message: `audio=${context.selectedAudioTrack} playElapsedMs=${Date.now() - playRequestedAtRef.current}`
+			});
+		}
+		if (progressBaselineRef.current !== null && (
+			signal !== 'timeline-progress' || sourceToken.video.seeking ||
+			sourceToken.video.currentTime - progressBaselineRef.current < 0.25
+		)) return false;
+		if (context?.requiresInitialNativeAudioSelection && sourceToken.engine !== 'hls.js') {
+			const result = applyNativeAudioTrackSelection({
+				video: sourceToken.video,
+				mediaTracks: context.mediaSourceData.MediaStreams.filter((stream) => stream.Type === 'Audio'),
+				selectedTrackIndex: context.selectedAudioTrack
+			});
+			if (!result.applied) {
+				setAwaitingProgress(false);
+				startInFlightRef.current = false;
+				clearStartupDeadline();
+				sourceToken.video.pause();
+				const reason = 'native-track-verification-failed';
+				if (!onAudioTransitionFailed?.(sourceToken, reason)) {
+					initialAudioFallbackCallbackRef.current?.({
+						sourceToken, reason, resumeSeconds: context.resumeSeconds,
+						audioStreamIndex: context.selectedAudioTrack,
+						subtitleStreamIndex: context.selectedSubtitleTrack
+					});
+				}
+				return false;
+			}
+		}
 		playbackStartedRef.current = true;
+		if (pendingResumeRef) pendingResumeRef.current = null;
+		releaseResumeRef.current?.(true);
+		releaseResumeRef.current = null;
+		stopTimeline('confirmed', appendPlaybackDiagnostic);
+		setAwaitingProgress(false);
 		startInFlightRef.current = false;
 		clearStartupDeadline();
 		clearSubtitleDeadline();
@@ -385,6 +363,10 @@ export const usePlayerStartupCoordinator = ({
 			generation: sourceToken.generation,
 			sourceGeneration: sourceToken.sourceGeneration
 		});
+		if (revealRef.current) {
+			setAwaitingPicture(true);
+			revealRef.current.confirm();
+		}
 		setLoading(false);
 		setPlaying(true);
 		if (pendingOverrideClearRef.current) {
@@ -396,7 +378,7 @@ export const usePlayerStartupCoordinator = ({
 			stage: 'confirmed',
 			status: 'ready',
 			reason: signal,
-			message: `Playback startup confirmed by ${signal}.`
+			message: `Playback startup confirmed by ${signal}. audio=${context.selectedAudioTrack} paused=${sourceToken.video.paused} playElapsedMs=${Date.now() - playRequestedAtRef.current} elapsedMs=${Date.now() - sourceToken.attachedAtEpochMs}`
 		});
 		reportPlaybackStartedOnce();
 		startProgressReporting();
@@ -408,12 +390,15 @@ export const usePlayerStartupCoordinator = ({
 		clearSubtitleDeadline,
 		isTokenCurrent,
 		pendingOverrideClearRef,
+		pendingResumeRef,
 		playbackOverrideRef,
 		playbackStartedRef,
 		reportPlaybackStartedOnce,
 		setLoading,
 		setPlaying,
 		startProgressReporting,
+		stopTimeline,
+		onAudioTransitionFailed,
 		onAudioTransitionReady
 	]);
 
@@ -432,23 +417,33 @@ export const usePlayerStartupCoordinator = ({
 		}
 	}, [appendPlaybackDiagnostic, attemptTranscodeFallback]);
 
-	const handleStartupTimeout = useCallback(async (sourceToken, startAttempt) => {
+	const handleStartupTimeout = useCallback(async (sourceToken, startAttempt, rollback = false) => {
 		if (
 			startAttemptRef.current !== startAttempt ||
+			!startInFlightRef.current ||
 			playbackStartedRef.current ||
 			!isTokenCurrent(sourceToken)
 		) return false;
+		startupGatesReadyRef.current = false;
+		startInFlightRef.current = false;
+		const reason = rollback ? 'native-position-rollback' : 'startup-no-progress';
+		stopTimeline(rollback ? reason : 'timeout', appendPlaybackDiagnostic);
+		clearStartupDeadline();
+		const nativeStall = progressBaselineRef.current !== null && sourceToken.runtimeContext.dynamicRange?.id === 'SDR';
+		if (progressBaselineRef.current !== null) audioSelectionReadyRef.current = false;
 		setStatus('timed-out');
 		appendPlaybackDiagnostic?.({
 			scope: 'startup',
-			stage: 'timeout',
+			stage: rollback ? 'position-restore' : 'timeout',
 			status: 'failed',
-			reason: 'startup-no-progress',
-			message: 'Playback made no progress after the play request.'
+			reason,
+			message: `playElapsedMs=${Date.now() - playRequestedAtRef.current} ` +
+				describePlaybackStall(sourceToken.video, progressBaselineRef.current, sourceToken)
 		});
-		if (await onAudioTransitionFailed?.(sourceToken, 'startup-no-progress')) return true;
+		if (await onAudioTransitionFailed?.(sourceToken, nativeStall ? 'native-audio-stalled' : 'startup-no-progress')) return true;
+		if (!isTokenCurrent(sourceToken) || startAttemptRef.current !== startAttempt) return false;
 		if (!isCurrentTranscoding) {
-			const didFallback = await attemptSafeTranscodeFallback('startup-no-progress');
+			const didFallback = await attemptSafeTranscodeFallback(reason);
 			if (didFallback || !isTokenCurrent(sourceToken)) return didFallback;
 		}
 		showPlaybackError(
@@ -459,11 +454,13 @@ export const usePlayerStartupCoordinator = ({
 	}, [
 		appendPlaybackDiagnostic,
 		attemptSafeTranscodeFallback,
+		clearStartupDeadline,
 		isCurrentTranscoding,
 		isTokenCurrent,
 		playbackStartedRef,
 		showPlaybackError,
 		onAudioTransitionFailed,
+		stopTimeline,
 		setStatus
 	]);
 
@@ -478,6 +475,13 @@ export const usePlayerStartupCoordinator = ({
 		) return false;
 		const video = sourceToken.video || videoRef.current;
 		if (!video) return false;
+		// A paused replacement can be manually repositioned before its first Play.
+		if (sourceToken.runtimeContext?.audioTransition?.startPaused && progressBaselineRef.current !== null) {
+			if (video.seeking || video.currentTime !== progressBaselineRef.current) {
+				progressBaselineRef.current = null;
+			}
+			if (pendingResumeRef) pendingResumeRef.current = progressBaselineRef.current === null ? null : targetRef.current;
+		}
 		startInFlightRef.current = true;
 		const startAttempt = ++startAttemptRef.current;
 		dispatchLifecycle({
@@ -487,6 +491,7 @@ export const usePlayerStartupCoordinator = ({
 		});
 		setLoading(true);
 		setLoadingStatusMessage('Starting playback...');
+		playRequestedAtRef.current = Date.now();
 		appendPlaybackDiagnostic?.({
 			scope: 'startup',
 			stage: 'play-request',
@@ -495,9 +500,29 @@ export const usePlayerStartupCoordinator = ({
 			message: 'Requesting playback without waiting for canplay.'
 		});
 		clearStartupDeadline();
-		startupDeadlineTimerRef.current = setTimeout(() => {
-			startupDeadlineTimerRef.current = null;
-			handleStartupTimeout(sourceToken, startAttempt).catch(() => {
+		clearReveal();
+		if (progressBaselineRef.current === null && !syncPlayStartupBridge?.shouldBlockAutomaticStart()) {
+			const current = () => isTokenCurrent(sourceToken) && startAttemptRef.current === startAttempt;
+			revealRef.current = observePlaybackReveal(video, () => {
+				if (current()) clearReveal();
+			}, () => {
+				if (!current()) return;
+				clearReveal();
+				showPlaybackError('Playback did not advance. Retry or go back.', {detachMedia: true});
+			}, (stage, reason) => {
+				if (!diagnosticsEnabled || !current()) return;
+				appendPlaybackDiagnostic?.({
+					scope: 'startup', stage, status: 'ready', reason: reason || sourceToken.engine,
+					message: `playElapsedMs=${Date.now() - playRequestedAtRef.current} position=${video.currentTime}`
+				});
+			});
+		}
+		if (diagnosticsEnabled && progressBaselineRef.current !== null) {
+			timelineRef.current = observeStartupTimeline(video, targetRef.current, progressBaselineRef.current);
+		}
+		const recover = (rollback) => {
+			clearReveal();
+			handleStartupTimeout(sourceToken, startAttempt, rollback).catch(() => {
 				if (!isTokenCurrent(sourceToken)) return;
 				setStatus('failed');
 				showPlaybackError(
@@ -505,7 +530,15 @@ export const usePlayerStartupCoordinator = ({
 					{detachMedia: true}
 				);
 			});
-		}, PLAYER_PLAYBACK_START_TIMEOUT_MS);
+		};
+		if (progressBaselineRef.current !== null && sourceToken.playMethod === 'DirectPlay' &&
+			!syncPlayStartupBridge?.shouldBlockAutomaticStart()) {
+			setAwaitingProgress(true);
+			releaseResumeRef.current = guardNativeResume(video, targetRef.current, () => {
+				if (sourceToken.runtimeContext.dynamicRange?.id === 'SDR') recover(true);
+			});
+		}
+		startupDeadlineTimerRef.current = setTimeout(() => recover(false), getPlaybackStartTimeoutMs(sourceToken));
 
 		try {
 			await video.play();
@@ -513,13 +546,16 @@ export const usePlayerStartupCoordinator = ({
 			return commitPlaybackStarted('play-promise', sourceToken);
 		} catch (playError) {
 			if (
+				!startInFlightRef.current ||
 				startAttemptRef.current !== startAttempt ||
 				playbackStartedRef.current ||
 				!isTokenCurrent(sourceToken) ||
 				isInterruptedPlaybackStartError(playError)
 			) return false;
+			clearReveal();
 			clearStartupDeadline();
 			startInFlightRef.current = false;
+			setAwaitingProgress(false);
 			const errorMessage = getPlaybackErrorMessage(playError, 'Playback failed to start');
 			if (await onAudioTransitionFailed?.(sourceToken, errorMessage)) return false;
 			if (isFatalPlaybackError(playError) && !isCurrentTranscoding) {
@@ -538,8 +574,12 @@ export const usePlayerStartupCoordinator = ({
 		appendPlaybackDiagnostic,
 		attemptSafeTranscodeFallback,
 		clearStartupDeadline,
+		clearReveal,
 		commitPlaybackStarted,
+		diagnosticsEnabled,
 		handleStartupTimeout,
+		pendingResumeRef,
+		syncPlayStartupBridge,
 		isCurrentTranscoding,
 		isTokenCurrent,
 		playbackStartedRef,
@@ -569,7 +609,7 @@ export const usePlayerStartupCoordinator = ({
 	}, []);
 
 	const getSubtitleStartupContext = useCallback((sourceToken) => {
-		const runtimeContext = sourceToken?.runtimeContext;
+		const runtimeContext = Number.isFinite(sourceToken?.runtimeResumeSeconds) ? null : sourceToken?.runtimeContext;
 		const selectedTrack = Number.isInteger(runtimeContext?.selectedSubtitleTrack)
 			? runtimeContext.selectedSubtitleTrack
 			: currentSubtitleTrack;
@@ -681,7 +721,8 @@ export const usePlayerStartupCoordinator = ({
 			}
 			return undefined;
 		}
-		if (sourceToken.runtimeContext?.audioTransition?.startPaused === true) {
+		if (!Number.isFinite(sourceToken.runtimeResumeSeconds) && sourceToken.runtimeContext?.audioTransition?.startPaused === true) {
+			if (pendingResumeRef) pendingResumeRef.current = null;
 			dispatchLifecycle({
 				type: 'AUDIO_TRANSITION_READY',
 				generation: sourceToken.generation,
@@ -707,6 +748,7 @@ export const usePlayerStartupCoordinator = ({
 		playbackStartedRef,
 		playbackOverrideRef,
 		pendingOverrideClearRef,
+		pendingResumeRef,
 		requestPlaybackStart,
 		setLoading,
 		setLoadingStatusMessage,
@@ -774,6 +816,7 @@ export const usePlayerStartupCoordinator = ({
 	]);
 
 	useEffect(() => () => {
+		revealRef.current?.cancel();
 		startAttemptRef.current += 1;
 		clearStartupDeadline();
 		clearSubtitleDeadline();
@@ -782,6 +825,8 @@ export const usePlayerStartupCoordinator = ({
 
 	return {
 		status: lifecycle.phase,
+		awaitingPicture,
+		awaitingProgress,
 		registerPlaybackSource,
 		invalidatePlaybackSource,
 		reportPlaybackEngineReady,

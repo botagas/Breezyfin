@@ -7,6 +7,7 @@ import {
 } from '../../../utils/playbackSelection';
 import {CLIENT_MAX_STREAMING_BITRATE_MBPS} from '../../../constants/playback';
 import {normalizeDynamicRangeCap} from '../../../utils/playbackDynamicRange';
+import {normalizeTrackLanguage} from '../../../utils/trackLanguage';
 import {isAudioOnlyTranscodeReason} from './dolbyVision';
 
 export const DEFAULT_DOLBY_VISION_ORIGINAL_QUALITY_BITRATE_MBPS = CLIENT_MAX_STREAMING_BITRATE_MBPS;
@@ -27,6 +28,25 @@ const getSearchParam = (searchParams, ...keys) => {
 	}
 	return '';
 };
+
+export const getServerAudioRejection = (source, index, audioOnly = false) => {
+	const params = parseTranscodingUrl(source?.TranscodingUrl);
+	if (!params) return 'missing-transcoding-url';
+	const requested = getSearchParam(params, 'AudioStreamIndex', 'audioStreamIndex');
+	if (!Number.isInteger(index) || requested !== String(index)) return 'audio-index-unconfirmed';
+	if (!audioOnly) return null;
+	const video = getSearchParam(params, 'VideoCodec', 'videoCodec').toLowerCase();
+	const audio = getSearchParam(params, 'AudioCodec', 'audioCodec').toLowerCase();
+	const subtitle = getSearchParam(params, 'SubtitleMethod', 'subtitleMethod').toLowerCase();
+	if (source.SupportsTranscoding === false) return 'transcoding-unsupported';
+	if (video !== 'copy') return 'video-copy-unconfirmed';
+	if (subtitle === 'encode') return 'subtitle-encode';
+	if (!audio || audio.split(',').includes('copy')) return 'audio-encode-unconfirmed';
+	return null;
+};
+
+export const canDeliverServerAudio = (source, index, audioOnly = false) =>
+	!getServerAudioRejection(source, index, audioOnly);
 
 const parseTranscodeReasons = (searchParams) => {
 	const value = getSearchParam(searchParams, 'TranscodeReasons', 'transcodeReasons');
@@ -214,7 +234,6 @@ export const buildDolbyVisionOriginalQualityDecision = ({
 	};
 };
 
-const normalizeLanguage = (value) => String(value || '').trim().toLowerCase();
 const normalizeCodec = (value) => String(value || '').trim().toLowerCase();
 
 export const summarizeAudioStream = (stream) => {
@@ -241,8 +260,8 @@ export const findSupportedAudioSwitch = ({
 	const selectedStream = audioStreams.find((stream) => toInteger(stream?.Index) === selectedIndex);
 	if (!selectedStream || isSupportedAudioCodec(selectedStream.Codec)) return null;
 
-	const preferredLanguage = normalizeLanguage(preferredAudioLanguage);
-	const selectedLanguage = normalizeLanguage(selectedStream.Language);
+	const preferredLanguage = normalizeTrackLanguage(preferredAudioLanguage);
+	const selectedLanguage = normalizeTrackLanguage(selectedStream.Language);
 	const candidates = audioStreams
 		.map((stream, order) => {
 			const codec = normalizeCodec(stream?.Codec);
@@ -251,7 +270,7 @@ export const findSupportedAudioSwitch = ({
 				stream,
 				order,
 				codecPriority: codecIndex >= 0 ? WEBOS_AUDIO_CODEC_PRIORITY.length - codecIndex : 0,
-				language: normalizeLanguage(stream?.Language),
+				language: normalizeTrackLanguage(stream?.Language),
 				channels: Number(stream?.Channels) || 0
 			};
 		})
@@ -260,12 +279,12 @@ export const findSupportedAudioSwitch = ({
 			isSupportedAudioCodec(stream?.Codec)
 		))
 		.sort((left, right) => {
-			const leftPreferred = preferredLanguage && left.language === preferredLanguage;
-			const rightPreferred = preferredLanguage && right.language === preferredLanguage;
-			if (leftPreferred !== rightPreferred) return rightPreferred ? 1 : -1;
 			const leftSameLanguage = selectedLanguage && left.language === selectedLanguage;
 			const rightSameLanguage = selectedLanguage && right.language === selectedLanguage;
 			if (leftSameLanguage !== rightSameLanguage) return rightSameLanguage ? 1 : -1;
+			const leftPreferred = preferredLanguage && left.language === preferredLanguage;
+			const rightPreferred = preferredLanguage && right.language === preferredLanguage;
+			if (leftPreferred !== rightPreferred) return rightPreferred ? 1 : -1;
 			if (left.stream.IsDefault !== right.stream.IsDefault) return left.stream.IsDefault ? -1 : 1;
 			if (left.codecPriority !== right.codecPriority) return right.codecPriority - left.codecPriority;
 			if (left.channels !== right.channels) return right.channels - left.channels;

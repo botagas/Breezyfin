@@ -4,6 +4,64 @@ All notable changes to Breezyfin are documented in this file.
 
 ## Unreleased
 
+## 0.2.3
+
+### Added
+
+- Added configurable native-HLS startup timing with a ten-second default and bounded
+  choices from five to thirty seconds. Changes apply to the next playback attempt.
+- Added contextual help for technical playback and subtitle settings, including help for
+  disabled controls.
+- Added dimmed scene previews during audio changes when Jellyfin provides trickplay
+  images for the selected media version.
+
+### Changed
+
+- Shared Settings popup framing and selected-option presentation for bitrate, subtitle
+  renderer, and startup-timeout pickers.
+- Clarified supported webOS versions and separated optional server integrations in README.
+
+### Fixed
+
+- Refreshed saved progress on Continue and preserved the requested position when
+  webOS resumed at an earlier keyframe. Playback stays covered and muted while
+  the player checks for progress.
+- Preserved the paused position and subtitle selection when accepting an alternative
+  audio track. Improved recovery from stalled native and HLS playback.
+- Prevented repeated Player cleanup from overwriting the saved resume position with
+  a second stop report at zero (#44).
+- Fixed Direct Play ignoring selected audio when Jellyfin reports the requested track as its default. Added a one-time server retry and an audio-only conversion option for compatible server streams.
+
+- Matched equivalent audio and subtitle language codes across Jellyfin and the player.
+  Direct Play can select Korean when Jellyfin reports `kor` and webOS reports `ko` (#43).
+  A shared track title or position no longer overrides a conflicting language.
+
+- Kept matching multi-layer ASS lyric foregrounds fixed with their animated coloring
+  when Player controls appear, without disabling controls avoidance for ordinary styled dialogue.
+
+- Temporarily shifted unpositioned top and bottom Lightweight ASS dialogue clear of visible
+  playback controls, preserving authored margins, stacked spacing, saved offsets, and fixed signs
+  or lyric effects. Dialogue returns to its original position when controls hide.
+
+- Recognized comment-prefixed ASS override blocks and kept consecutive transforms
+  separate. Preserved static versus animated properties and source-ordered interpolation
+  without rendering override comments or drawing coordinates as caption text.
+
+- Kept authored ASS margins relative to the visible video stage instead of adding theme
+  caption insets. Preserved source typography, alignment, and styled-layer offset behavior.
+- Preserved supported caption markup across ASS alignment and style overrides, scaled
+  managed captions uniformly, and inferred incomplete ASS script resolutions as a pair.
+
+- Prevented the playback-start watchdog from preempting longer eligible native-HLS
+  fallback windows. Explicit errors and HDR/DV fallback restrictions remain unchanged.
+- Suppressed skip and next-episode prompts during loading, incomplete startup, errors,
+  playback decisions, and audio transitions, including hidden-prompt focus and Back handling.
+- Made technical Settings help actions compact circular question-mark buttons.
+- Prioritized supported audio in the explicitly selected track's language before the saved
+  preferred language when proposing a compatibility switch. Confirmation remains required.
+- Prevented deferred libbitsub PGS parsing from accessing a disposed parser after leaving
+  Player, including when declining a proposed audio-track switch.
+
 ## 0.2.2
 
 ### Added

@@ -21,7 +21,7 @@ const {
 
 const MAX_FINDINGS = 80;
 const ALLOWED_DYNAMIC_COLOR_FILES = new Set([
-	'src/views/player-panel/utils/subtitleRenderer.js',
+	'src/views/player-panel/utils/subtitleRendererMarkup.js',
 	'src/views/player-panel/utils/subtitleRendererAssColors.js',
 	'src/views/player-panel/utils/subtitleRendererAssTransform.js'
 ]);

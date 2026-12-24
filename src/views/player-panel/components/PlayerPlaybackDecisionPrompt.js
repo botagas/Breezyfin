@@ -1,4 +1,4 @@
-import {useRef} from 'react';
+import {useRef, useState} from 'react';
 import Popup from '@enact/sandstone/Popup';
 import BodyText from '@enact/sandstone/BodyText';
 import Button from '../../../components/BreezyButton';
@@ -18,7 +18,7 @@ const formatTrack = (track) => {
 
 const PlayerPlaybackDecisionPrompt = ({
 	open = false,
-	prompt = null,
+	prompt: activePrompt = null,
 	onConfirm,
 	onAlternate,
 	onDecline,
@@ -28,7 +28,11 @@ const PlayerPlaybackDecisionPrompt = ({
 	const contentRef = useRef(null);
 	usePopupInitialFocus(open, contentRef);
 
-	const type = prompt?.type || 'hdr-dv-burn-in';
+	// Sandstone animates the popup out after the decision has been cleared.
+	const [lastPrompt, setLastPrompt] = useState(activePrompt);
+	if (activePrompt && activePrompt !== lastPrompt) setLastPrompt(activePrompt);
+	const prompt = activePrompt || lastPrompt;
+	const type = prompt?.type;
 	const reason = prompt?.reason || '';
 	const copy = {
 		'bitmap-burn-in-fragility': {
@@ -53,6 +57,7 @@ const PlayerPlaybackDecisionPrompt = ({
 			title: 'Switch audio track?',
 			message: `The selected ${formatTrack(prompt?.selectedTrack)} track is not supported by this TV. Use ${formatTrack(prompt?.proposedTrack)} instead?`,
 			confirm: 'Use supported track',
+			alternate: prompt?.canTranscodeAudio ? 'Transcode selected audio' : null,
 			decline: 'Back to details'
 		},
 		'dolby-vision-original-quality': {
@@ -71,8 +76,8 @@ const PlayerPlaybackDecisionPrompt = ({
 			decline: 'Back to details'
 		}
 	}[type] || {
-		title: 'Subtitle decision required',
-		message: 'Breezyfin needs a subtitle fallback decision before continuing playback.',
+		title: 'Playback decision required',
+		message: 'Choose how to continue playback.',
 		confirm: 'Continue',
 		decline: 'Back to details'
 	};

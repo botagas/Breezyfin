@@ -16,10 +16,13 @@ import {
 } from '../utils/settingsViewModel';
 import {SettingsItem as Item, SettingsSwitchItem as SwitchItem} from './SettingsStaticItems';
 import css from '../../SettingsPanel.module.less';
+import SettingsHelpRow from './SettingsHelpRow';
 
 const SETTINGS_PANEL_TABS = SETTINGS_TABS.map((tab) => ({id: tab.key, label: tab.label}));
 
 const SettingsSections = ({
+	help,
+	openNativeHlsStartupTimeoutPopup,
 	loading,
 	serverInfo,
 	serverUrl,
@@ -134,7 +137,7 @@ const SettingsSections = ({
 	const handleToggleAudioCodecs = useCallback(() => toggleCapabilityRow('audioCodecs'), [toggleCapabilityRow]);
 
 	return (
-		<div className={css.content}>
+		<div className={css.content} data-settings-content>
 			<PanelTabNavigation
 				activeId={activeTabKey}
 				ariaLabel="Settings categories"
@@ -152,9 +155,9 @@ const SettingsSections = ({
 						</div>
 					) : (
 						<>
-							<Item className={css.infoItem} label="Server Name" slotAfter={serverInfo?.ServerName || 'Unknown'} />
-							<Item className={css.infoItem} label="Server Version" slotAfter={serverInfo?.Version || 'Unknown'} />
-							<Item className={css.infoItem} label="Server URL" slotAfter={serverUrl || 'Not connected'} />
+							<Item data-settings-row className={css.infoItem} label="Server Name" slotAfter={serverInfo?.ServerName || 'Unknown'} />
+							<Item data-settings-row className={css.infoItem} label="Server Version" slotAfter={serverInfo?.Version || 'Unknown'} />
+							<Item data-settings-row className={css.infoItem} label="Server URL" slotAfter={serverUrl || 'Not connected'} />
 						</>
 					)}
 				</section>
@@ -210,8 +213,8 @@ const SettingsSections = ({
 						</div>
 					) : (
 						<>
-							<Item className={css.infoItem} label="Username" slotAfter={userInfo?.Name || 'Unknown'} />
-							<Item className={css.infoItem} label="User ID" slotAfter={userIdLabel} />
+							<Item data-settings-row className={css.infoItem} label="Username" slotAfter={userInfo?.Name || 'Unknown'} />
+							<Item data-settings-row className={css.infoItem} label="User ID" slotAfter={userIdLabel} />
 							<Button
 								className={css.logoutButton}
 								onClick={openLogoutConfirm}
@@ -227,56 +230,56 @@ const SettingsSections = ({
 			{shouldRenderSection('homeRows') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Home Rows</BodyText>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={integrationPreferences?.homeSource === 'server'}
 						onToggle={handleToggleServerHome}
 					>
 						Use server-configured Home rows
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={integrationPreferences?.watchlistEnabled === true}
 						onToggle={handleToggleWatchlist}
 					>
 						Likes watchlist
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={settings.homeRows?.recentlyAdded !== false}
 						onToggle={homeRowToggleHandlers.recentlyAdded}
 					>
 						Recently Added
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={settings.homeRows?.continueWatching !== false}
 						onToggle={homeRowToggleHandlers.continueWatching}
 					>
 						Continue Watching
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={settings.homeRows?.nextUp !== false}
 						onToggle={homeRowToggleHandlers.nextUp}
 					>
 						Next Up
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={settings.homeRows?.latestMovies !== false}
 						onToggle={homeRowToggleHandlers.latestMovies}
 					>
 						Latest Movies
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={settings.homeRows?.latestShows !== false}
 						onToggle={homeRowToggleHandlers.latestShows}
 					>
 						Latest TV Shows
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						selected={settings.homeRows?.myRequests !== false}
 						onToggle={homeRowToggleHandlers.myRequests}
@@ -317,33 +320,36 @@ const SettingsSections = ({
 			{shouldRenderSection('playback') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Playback</BodyText>
-					<Item
+					<SettingsHelpRow settingKey="nativeHlsStartupTimeoutSeconds" help={help}>
+						<Item className={css.settingItem} label="Native HLS Startup Timeout" slotAfter={`${settings.nativeHlsStartupTimeoutSeconds} seconds`} onClick={openNativeHlsStartupTimeoutPopup} />
+					</SettingsHelpRow>
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Preferred Audio Language"
 						slotAfter={getLanguageLabel(settings.preferredAudioLanguage)}
 						onClick={openAudioLangPopup}
 					/>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.autoPlayNext}
 						selected={settings.autoPlayNext}
 					>
 						Auto-play Next Episode
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.showPlayNextPrompt}
 						selected={settings.showPlayNextPrompt !== false}
 					>
 						Show Play Next Prompt
 					</SwitchItem>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Play Next Prompt Mode"
 						slotAfter={getPlayNextPromptModeLabel(settings.playNextPromptMode)}
 						onClick={openPlayNextPromptModePopup}
 					/>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.skipIntro}
 						selected={settings.skipIntro}
@@ -356,175 +362,197 @@ const SettingsSections = ({
 			{shouldRenderSection('transcoding') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Transcoding</BodyText>
-					<Item
-						className={css.settingItem}
-						label="Maximum Bitrate"
-						slotAfter={getBitrateLabel(settings.maxBitrate)}
-						onClick={openBitratePopup}
-					/>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.enableTranscoding}
-						selected={settings.enableTranscoding}
-					>
-						Enable Transcoding
-					</SwitchItem>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.forceTranscoding}
-						selected={settings.forceTranscoding}
-					>
-						Force Transcoding (always)
-					</SwitchItem>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.enableFmp4HlsContainerPreference}
-						selected={settings.enableFmp4HlsContainerPreference === true}
-					>
-						Enable fMP4-HLS container preference
-					</SwitchItem>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.forceFmp4HlsContainerPreference}
-						selected={settings.forceFmp4HlsContainerPreference === true}
-					>
-						Force fMP4-HLS container preference
-					</SwitchItem>
+					<SettingsHelpRow settingKey="maxBitrate" help={help}>
+						<Item
+							className={css.settingItem}
+							label="Maximum Bitrate"
+							slotAfter={getBitrateLabel(settings.maxBitrate)}
+							onClick={openBitratePopup}
+						/>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="enableTranscoding" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.enableTranscoding}
+							selected={settings.enableTranscoding}
+						>
+							Enable Transcoding
+						</SwitchItem>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="forceTranscoding" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.forceTranscoding}
+							selected={settings.forceTranscoding}
+						>
+							Force Transcoding (always)
+						</SwitchItem>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="enableFmp4HlsContainerPreference" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.enableFmp4HlsContainerPreference}
+							selected={settings.enableFmp4HlsContainerPreference === true}
+						>
+							Enable fMP4-HLS container preference
+						</SwitchItem>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="forceFmp4HlsContainerPreference" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.forceFmp4HlsContainerPreference}
+							selected={settings.forceFmp4HlsContainerPreference === true}
+						>
+							Force fMP4-HLS container preference
+						</SwitchItem>
+					</SettingsHelpRow>
 				</section>
 			) : null}
 
 			{shouldRenderSection('subtitles') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Subtitles</BodyText>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Preferred Subtitle Language"
 						slotAfter={getLanguageLabel(settings.preferredSubtitleLanguage)}
 						onClick={openSubtitleLangPopup}
 					/>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.smartSubtitleTranscoding}
-						selected={smartSubtitleTranscodingEnabled}
-					>
-						Smart Subtitle Handling
-					</SwitchItem>
-					<Item
-						className={css.settingItem}
-						label="ASS/SSA Subtitle Renderer"
-						disabled={!assSubtitleRendererControl.enabled}
-						slotAfter={assSubtitleRendererControl.label}
-						onClick={assSubtitleRendererControl.enabled ? openAssSubtitleRendererPopup : null}
-					/>
-					<Item
-						className={css.settingItem}
-						label="Bitmap Subtitle Renderer"
-						disabled={!bitmapSubtitleRendererControl.enabled}
-						slotAfter={bitmapSubtitleRendererControl.label}
-						onClick={bitmapSubtitleRendererControl.enabled ? openBitmapSubtitleRendererPopup : null}
-					/>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.enableSubtitleBurnIn}
-						disabled={smartSubtitleTranscodingEnabled}
-						selected={settings.enableSubtitleBurnIn !== false}
-					>
-						Manual Subtitle Burn-in
-					</SwitchItem>
-					<SwitchItem
-						className={css.switchItem}
-						onToggle={settingToggleHandlers.forceTranscodingWithSubtitles}
-						selected={settings.forceTranscodingWithSubtitles}
-					>
-						Force Subtitle Burn-in on HDR/DV
-					</SwitchItem>
-					<Item
-						className={css.settingItem}
-						label="Subtitle Burn-in Formats"
-						disabled={!subtitleBurnInFormatsControl.enabled}
-						slotAfter={subtitleBurnInFormatsControl.label}
-						onClick={subtitleBurnInFormatsControl.enabled ? openSubtitleBurnInTextCodecsPopup : null}
-					/>
+					<SettingsHelpRow settingKey="smartSubtitleTranscoding" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.smartSubtitleTranscoding}
+							selected={smartSubtitleTranscodingEnabled}
+						>
+							Smart Subtitle Handling
+						</SwitchItem>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="assSubtitleRenderer" help={help}>
+						<Item
+							className={css.settingItem}
+							label="ASS/SSA Subtitle Renderer"
+							disabled={!assSubtitleRendererControl.enabled}
+							slotAfter={assSubtitleRendererControl.label}
+							onClick={assSubtitleRendererControl.enabled ? openAssSubtitleRendererPopup : null}
+						/>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="bitmapSubtitleRenderer" help={help}>
+						<Item
+							className={css.settingItem}
+							label="Bitmap Subtitle Renderer"
+							disabled={!bitmapSubtitleRendererControl.enabled}
+							slotAfter={bitmapSubtitleRendererControl.label}
+							onClick={bitmapSubtitleRendererControl.enabled ? openBitmapSubtitleRendererPopup : null}
+						/>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="enableSubtitleBurnIn" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.enableSubtitleBurnIn}
+							disabled={smartSubtitleTranscodingEnabled}
+							selected={settings.enableSubtitleBurnIn !== false}
+						>
+							Manual Subtitle Burn-in
+						</SwitchItem>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="forceTranscodingWithSubtitles" help={help}>
+						<SwitchItem
+							className={css.switchItem}
+							onToggle={settingToggleHandlers.forceTranscodingWithSubtitles}
+							selected={settings.forceTranscodingWithSubtitles}
+						>
+							Force Subtitle Burn-in on HDR/DV
+						</SwitchItem>
+					</SettingsHelpRow>
+					<SettingsHelpRow settingKey="subtitleBurnInTextCodecs" help={help}>
+						<Item
+							className={css.settingItem}
+							label="Subtitle Burn-in Formats"
+							disabled={!subtitleBurnInFormatsControl.enabled}
+							slotAfter={subtitleBurnInFormatsControl.label}
+							onClick={subtitleBurnInFormatsControl.enabled ? openSubtitleBurnInTextCodecsPopup : null}
+						/>
+					</SettingsHelpRow>
 				</section>
 			) : null}
 
 			{shouldRenderSection('subtitleAppearance') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Breezyfin Subtitle Appearance</BodyText>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Font Size"
 						slotAfter={subtitleOverlayFontSizeLabel}
 						onClick={openSubtitleOverlaySizePopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Vertical Offset"
 						slotAfter={subtitleOverlayOffsetYLabel}
 						onClick={openSubtitleOverlayOffsetYPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Horizontal Offset"
 						slotAfter={subtitleOverlayOffsetXLabel}
 						onClick={openSubtitleOverlayOffsetXPopup}
 					/>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.subtitleOverlayOffsetStyled}
 						selected={settings.subtitleOverlayOffsetStyled === true}
 					>
 						Apply Offsets to Entire Styled Layer
 					</SwitchItem>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Background"
 						slotAfter={subtitleOverlayBackgroundLabel}
 						onClick={openSubtitleOverlayBackgroundPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Font Weight"
 						slotAfter={subtitleOverlayWeightLabel}
 						onClick={openSubtitleOverlayWeightPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Text Color"
 						slotAfter={subtitleOverlayTextColorLabel}
 						onClick={openSubtitleOverlayTextColorPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Border Style"
 						slotAfter={subtitleOverlayBorderStyleLabel}
 						onClick={openSubtitleOverlayBorderStylePopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Border Color"
 						slotAfter={subtitleOverlayBorderColorLabel}
 						onClick={openSubtitleOverlayBorderColorPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Box Border Strength"
 						slotAfter={subtitleOverlayBorderStrengthLabel}
 						onClick={openSubtitleOverlayBorderStrengthPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Outline Size"
 						slotAfter={subtitleOverlayOutlineSizeLabel}
 						onClick={openSubtitleOverlayOutlineSizePopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Shadow Distance"
 						slotAfter={subtitleOverlayShadowDistanceLabel}
 						onClick={openSubtitleOverlayShadowDistancePopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Breezyfin Subtitle Shadow Angle"
 						slotAfter={subtitleOverlayShadowAngleLabel}
@@ -536,54 +564,54 @@ const SettingsSections = ({
 			{shouldRenderSection('display') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Display</BodyText>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Navigation Theme"
 						slotAfter={getNavbarThemeLabel(settings.navbarTheme)}
 						onClick={openNavbarThemePopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Screensaver"
 						slotAfter={screensaverTimeoutLabel}
 						onClick={openScreensaverTimeoutPopup}
 					/>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.showBackdrops}
 						selected={settings.showBackdrops}
 					>
 						Show Background Images
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.showSeasonImages}
 						selected={settings.showSeasonImages === true}
 					>
 						Show Season Card Images (Elegant)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.useSidewaysEpisodeList}
 						selected={settings.useSidewaysEpisodeList !== false}
 					>
 						Sideways Episode List (Elegant)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.disableAnimations}
 						selected={settings.disableAnimations}
 					>
 						Disable Animations (Performance Mode)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.disableAllAnimations}
 						selected={settings.disableAllAnimations}
 					>
 						Disable ALL Animations (Performance+ Mode)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.showMediaBar}
 						selected={settings.showMediaBar !== false}
@@ -596,16 +624,16 @@ const SettingsSections = ({
 			{shouldRenderSection('about') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>About</BodyText>
-					<Item className={css.infoItem} label="App Version" slotAfter={appVersion} />
-					<Item className={css.infoItem} label="Platform" slotAfter="webOS TV" />
-					<Item className={css.infoItem} label="webOS Version" slotAfter={webosVersionLabel} />
+					<Item data-settings-row className={css.infoItem} label="App Version" slotAfter={appVersion} />
+					<Item data-settings-row className={css.infoItem} label="Platform" slotAfter="webOS TV" />
+					<Item data-settings-row className={css.infoItem} label="webOS Version" slotAfter={webosVersionLabel} />
 				</section>
 			) : null}
 
 			{shouldRenderSection('diagnostics') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Diagnostics</BodyText>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.enableDiagnostics}
 						selected={settings.enableDiagnostics === true}
@@ -615,7 +643,7 @@ const SettingsSections = ({
 					<BodyText className={css.sectionHint}>
 						Enables runtime metrics and persistent troubleshooting logs. This may affect TV performance.
 					</BodyText>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						disabled={settings.enableDiagnostics !== true}
 						onToggle={settingToggleHandlers.showPerformanceOverlay}
@@ -623,7 +651,7 @@ const SettingsSections = ({
 					>
 						Performance Overlay (FPS/Input)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						disabled={settings.enableDiagnostics !== true}
 						onToggle={settingToggleHandlers.showExtendedPlayerDebugOverlay}
@@ -631,7 +659,7 @@ const SettingsSections = ({
 					>
 						Extended Player Debug Metrics
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						disabled={settings.enableDiagnostics !== true}
 						onToggle={settingToggleHandlers.showFocusDebugOverlay}
@@ -639,7 +667,7 @@ const SettingsSections = ({
 					>
 						Focus Debug Overlay (All Panels)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						disabled={settings.enableDiagnostics !== true}
 						onToggle={settingToggleHandlers.verboseAppLogs}
@@ -648,7 +676,7 @@ const SettingsSections = ({
 						Verbose App Logs
 					</SwitchItem>
 					{isNonStableBuild ? (
-						<SwitchItem
+						<SwitchItem data-settings-row
 							className={css.switchItem}
 							disabled={settings.enableDiagnostics !== true}
 							onToggle={settingToggleHandlers.showDebugErrorMenu}
@@ -657,33 +685,33 @@ const SettingsSections = ({
 							Debug Error Menu (Non-stable builds only)
 						</SwitchItem>
 					) : null}
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.forceDolbyVision}
 						selected={settings.forceDolbyVision === true}
 					>
 						Force DV (Debug)
 					</SwitchItem>
-					<SwitchItem
+					<SwitchItem data-settings-row
 						className={css.switchItem}
 						onToggle={settingToggleHandlers.relaxedPlaybackProfile}
 						selected={settings.relaxedPlaybackProfile === true}
 					>
 						Relaxed Playback Profile (Debug)
 					</SwitchItem>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Logs"
 						slotAfter={`${appLogCount} entries`}
 						onClick={openLogsPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Wipe Cache (Keep Login)"
 						slotAfter={cacheWipeInProgress ? 'Wiping...' : 'Run'}
 						onClick={openWipeCacheKeepLoginConfirm}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Wipe App Cache"
 						slotAfter={cacheWipeInProgress ? 'Wiping...' : 'Run'}
@@ -695,27 +723,27 @@ const SettingsSections = ({
 			{shouldRenderSection('capabilities') ? (
 				<section className={css.section}>
 					<BodyText className={css.sectionTitle}>Device Playback Capabilities</BodyText>
-					<Item
+					<Item data-settings-row
 						className={css.infoItem}
 						label="Capability Probe"
 						slotAfter={<span className={css.infoItemValueWrap}>{capabilityProbeLabel}</span>}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Probe Refresh Period"
 						slotAfter={getCapabilityProbeRefreshPeriodLabel(settings.capabilityProbeRefreshDays)}
 						onClick={openCapabilityProbeRefreshPopup}
 					/>
-					<Item
+					<Item data-settings-row
 						className={css.settingItem}
 						label="Refresh Capabilities Now"
 						slotAfter="Run"
 						onClick={handleRefreshCapabilitiesNow}
 					/>
-					<Item className={css.infoItem} label="Dynamic Range" slotAfter={dynamicRangeLabel} />
-					<Item className={css.infoItem} label="Dolby Vision in MKV" slotAfter={dolbyVisionMkvLabel} />
-					<Item className={css.infoItem} label="WebP Image Decode" slotAfter={webpImageDecodeLabel} />
-					<Item
+					<Item data-settings-row className={css.infoItem} label="Dynamic Range" slotAfter={dynamicRangeLabel} />
+					<Item data-settings-row className={css.infoItem} label="Dolby Vision in MKV" slotAfter={dolbyVisionMkvLabel} />
+					<Item data-settings-row className={css.infoItem} label="WebP Image Decode" slotAfter={webpImageDecodeLabel} />
+					<Item data-settings-row
 						className={`${css.infoItem} ${css.collapsibleInfoItem} ${expandedCapabilityRows.videoCodecs ? css.collapsibleInfoItemExpanded : ''}`}
 						label="Video Codecs"
 						slotAfter={(
@@ -725,7 +753,7 @@ const SettingsSections = ({
 						)}
 						onClick={handleToggleVideoCodecs}
 					/>
-					<Item
+					<Item data-settings-row
 						className={`${css.infoItem} ${css.collapsibleInfoItem} ${expandedCapabilityRows.audioCodecs ? css.collapsibleInfoItemExpanded : ''}`}
 						label="Audio Codecs"
 						slotAfter={(
@@ -735,10 +763,10 @@ const SettingsSections = ({
 						)}
 						onClick={handleToggleAudioCodecs}
 					/>
-					<Item className={css.infoItem} label="Dolby Atmos (EAC3 JOC)" slotAfter={atmosLabel} />
-					<Item className={css.infoItem} label="DTS / TrueHD" slotAfter={hdAudioLabel} />
-					<Item className={css.infoItem} label="Max Audio Channels" slotAfter={maxAudioChannelsLabel} />
-					<Item className={css.infoItem} label="Max Streaming Bitrate" slotAfter={maxStreamingBitrateLabel} />
+					<Item data-settings-row className={css.infoItem} label="Dolby Atmos (EAC3 JOC)" slotAfter={atmosLabel} />
+					<Item data-settings-row className={css.infoItem} label="DTS / TrueHD" slotAfter={hdAudioLabel} />
+					<Item data-settings-row className={css.infoItem} label="Max Audio Channels" slotAfter={maxAudioChannelsLabel} />
+					<Item data-settings-row className={css.infoItem} label="Max Streaming Bitrate" slotAfter={maxStreamingBitrateLabel} />
 				</section>
 			) : null}
 		</div>

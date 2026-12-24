@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const {patchLibbitsubPgsLifecycle} = require('./subtitle-assets/libbitsubLifecyclePatch.cjs');
 const {
 	forceJassubCanvas2dRendererInSource,
 	requireExplicitJassubStaticAssetUrlsInSource,
@@ -9,6 +10,12 @@ const {
 } = require('./subtitle-assets/jassubCanvas2dPatch.cjs');
 
 const projectRoot = path.resolve(__dirname, '..');
+const libbitsubRoot = path.join(projectRoot, 'node_modules', 'libbitsub');
+const libbitsubSourcePath = path.join(libbitsubRoot, 'dist', 'ts', 'renderers.js');
+const libbitsubVersion = JSON.parse(fs.readFileSync(path.join(libbitsubRoot, 'package.json'), 'utf8')).version;
+const libbitsubPatch = patchLibbitsubPgsLifecycle(fs.readFileSync(libbitsubSourcePath, 'utf8'), {version: libbitsubVersion});
+if (libbitsubPatch.patched) fs.writeFileSync(libbitsubSourcePath, libbitsubPatch.source);
+console.log('Validated libbitsub PGS teardown lifecycle patch.');
 const sandstoneFontDir = path.join(projectRoot, 'node_modules', '@enact', 'sandstone', 'fonts', 'MuseoSans');
 const jassubDistDir = path.join(projectRoot, 'node_modules', 'jassub', 'dist');
 const jassubSourceWasmDir = path.join(projectRoot, 'node_modules', 'jassub', 'src', 'wasm');

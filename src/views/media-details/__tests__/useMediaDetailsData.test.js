@@ -42,6 +42,20 @@ describe('Media Details mutation cache ownership', () => {
 	});
 	afterEach(() => jest.restoreAllMocks());
 
+	it('refreshes resume progress on return without renegotiating tracks', async () => {
+		const movie = {Id: 'movie', Type: 'Movie', UserData: {PlaybackPositionTicks: 1}};
+		const {result, rerender} = renderHook((isActive) => useMediaDetailsData({item: movie, isActive}), {initialProps: true});
+		await waitFor(() => expect(result.current.state.loading).toBe(false));
+		expect(result.current.itemPlayLabel).toBe('Play');
+		for (const position of [6091630000, 0]) {
+			rerender(false);
+			jellyfinService.getItem.mockResolvedValueOnce({...movie, UserData: {PlaybackPositionTicks: position}});
+			rerender(true);
+			await waitFor(() => expect(result.current.itemPlayLabel).toBe(position ? 'Continue' : 'Play'));
+		}
+		expect(jellyfinService.getPlaybackInfo).toHaveBeenCalledTimes(1);
+	});
+
 	it.each([['toggleWatched', 'isWatched'], ['toggleFavorite', 'isFavorite']])('refreshes parent caches after %s on a standalone episode', async (method, stateKey) => {
 		const {result} = await mountEpisode();
 		updateServerData();

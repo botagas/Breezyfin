@@ -1,3 +1,4 @@
+import {getSkipPromptPresentation} from './player-panel/utils/skipPromptPresentation';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Panel} from '../components/BreezyPanels';
 import jellyfinService from '../services/jellyfinService';
@@ -40,7 +41,7 @@ import {usePlayerGroupSessions} from './player-panel/hooks/usePlayerGroupSession
 import {buildPlaybackOverride, resolveVideoSeekSeconds} from './player-panel/utils/playbackOverride';
 import {createSyncPlayStartupBridge} from './player-panel/utils/syncPlayStartupBridge';
 import {createPlaybackRuntimeContext} from './player-panel/utils/playbackRuntimeContext';
-import {resolveDefaultAudioStreamIndex} from './player-panel/utils/playerVideoLoaderHelpers';
+import {needsNativeAudioSelection} from './player-panel/utils/playerVideoLoaderHelpers';
 import {createPlaybackGenerationAllocator} from './player-panel/utils/playbackGeneration';
 import {createPlaybackRecoveryLedger, PLAYBACK_RECOVERY_KEYS} from './player-panel/utils/playbackRecoveryLedger';
 import {useBreezyfinSettingsSync} from '../hooks/useBreezyfinSettingsSync';
@@ -53,6 +54,8 @@ import {
 	MAX_HLS_NETWORK_RECOVERY_ATTEMPTS,
 	MAX_PLAY_SESSION_REBUILD_ATTEMPTS
 } from './player-panel/constants';
+
+const getPreviewItem = itemId => jellyfinService.getItem(itemId, {includeTrickplay: true});
 
 const PlayerPanel = ({
 	item,
@@ -81,11 +84,7 @@ const PlayerPanel = ({
 	const progressIntervalRef = useRef(null);
 	const seekOffsetRef = useRef(0); // Track offset for transcoded stream seeking
 	const playbackSettingsRef = useRef({}); // Persist user playback settings between re-requests
-	const playbackSessionRef = useRef({
-		playSessionId: null,
-		mediaSourceId: null,
-		playMethod: 'DirectStream'
-	});
+	const playbackSessionRef = useRef(null);
 	const currentAudioTrackRef = useRef(null);
 	const currentSubtitleTrackRef = useRef(null);
 	const currentTimeRef = useRef(0);
@@ -103,6 +102,7 @@ const PlayerPanel = ({
 	const playbackRuntimeContextRef = useRef(null);
 	const nativeSourceTokenRef = useRef(null);
 	const startupCoordinatorControlRef = useRef(null);
+	const pendingResumeRef = useRef(null);
 	const sourcePipelineControlRef = useRef(null);
 	const syncPlayStartupBridgeRef = useRef(null);
 	if (!syncPlayStartupBridgeRef.current) {
@@ -125,6 +125,8 @@ const PlayerPanel = ({
 	const seekFeedbackTimerRef = useRef(null);
 	const nextEpisodePromptStartTicksRef = useRef(null);
 	const wasSkipOverlayVisibleRef = useRef(false);
+	const skipOverlayFocusAllowedRef = useRef(false);
+	const skipPromptWasBlockedRef = useRef(true);
 	const skipFocusRetryTimerRef = useRef(null);
 	const subtitleCompatibilityFallbackAttemptedRef = useRef(false);
 	const subtitleBurnInFallbackHandlerRef = useRef(null);
@@ -148,7 +150,7 @@ const PlayerPanel = ({
 		saveSubtitleSelection
 	} = useTrackPreferences(getTrackPreferenceScopeId(item));
 
-	const [loading, setLoading] = useState(true);
+	const [engineLoading, setLoading] = useState(true);
 	const [loadingStatusMessage, setLoadingStatusMessage] = useState('Loading...');
 	const [error, setError] = useState(null);
 	const [playing, setPlaying] = useState(false);
@@ -243,7 +245,7 @@ const PlayerPanel = ({
 
 	usePlayerInteractionReveal({
 		enabled: isActive,
-		disabled: loading || Boolean(error),
+		disabled: engineLoading || Boolean(error),
 		showControls,
 		setShowControls,
 		lastInteractionRef,
@@ -272,6 +274,7 @@ const PlayerPanel = ({
 		startProgressReporting,
 		stopProgressReporting
 	} = usePlayerPlaybackReporter({
+		pendingResumeRef,
 		item,
 		videoRef,
 		progressIntervalRef,
@@ -308,6 +311,9 @@ const PlayerPanel = ({
 		focusSkipOverlayAction,
 		handleStop
 	} = usePlayerCoreControls({
+		pendingResumeRef,
+		lastProgressRef,
+		skipOverlayFocusAllowedRef,
 		item,
 		videoRef,
 		playbackSessionRef,
@@ -369,6 +375,8 @@ const PlayerPanel = ({
 		handleHlsRuntimeError,
 		handleHlsBootstrapTimeout
 	} = usePlayerRecoveryHandlers({
+		pendingResumeRef,
+		syncPlayStartupBridge,
 		itemId: item?.Id,
 		maxHlsNetworkRecoveryAttempts: MAX_HLS_NETWORK_RECOVERY_ATTEMPTS,
 		maxHlsMediaRecoveryAttempts: MAX_HLS_MEDIA_RECOVERY_ATTEMPTS,
@@ -423,6 +431,7 @@ const PlayerPanel = ({
 		playbackGenerationRef,
 		exitInProgressRef,
 		hlsConfig: HLS_PLAYER_CONFIG,
+		playbackRecoveryLedger,
 		diagnosticsEnabled,
 		appendPlaybackDiagnostic: appendPlayerDiagnostic,
 		onPlaybackSourceAttached: handlePlaybackSourceAttached,
@@ -479,14 +488,8 @@ const PlayerPanel = ({
 		const snapshotAudioStreams = snapshot.mediaSourceData?.MediaStreams?.filter(
 			(stream) => stream?.Type === 'Audio'
 		) || [];
-		const defaultAudioStreamIndex = resolveDefaultAudioStreamIndex({
-			mediaSource: snapshot.mediaSourceData,
-			audioStreams: snapshotAudioStreams
-		});
-		const requiresNativeAudioSelection = (
-			snapshot.sourceDescriptor.playMethod === 'DirectPlay' &&
-			Number.isInteger(snapshot.currentAudioTrack) &&
-			snapshot.currentAudioTrack !== defaultAudioStreamIndex
+		const requiresNativeAudioSelection = needsNativeAudioSelection(
+			snapshot.sourceDescriptor.playMethod, snapshotAudioStreams, snapshot.currentAudioTrack, true
 		);
 		loadRequestIdRef.current += 1;
 		detachPlaybackSource({
@@ -597,7 +600,9 @@ const PlayerPanel = ({
 		setToastMessage,
 		dismissToast,
 		resolveTransitionPosition: (fallbackSeconds) => (
-			syncPlayStartupBridge.getAuthoritativePosition(fallbackSeconds)
+			syncPlayStartupBridge.shouldBlockAutomaticStart()
+				? syncPlayStartupBridge.getAuthoritativePosition(fallbackSeconds)
+				: fallbackSeconds
 		),
 		onTerminalFailure: (message) => showPlaybackError(message, {detachMedia: true}),
 		appendPlaybackDiagnostic: appendPlayerDiagnostic
@@ -607,7 +612,7 @@ const PlayerPanel = ({
 		cancelAudioTransition
 	} = audioTransition;
 	const isTrackTransitionActive = useCallback(() => (
-		isAudioTransitionActive() || inlineAudioSwitchActiveRef.current
+		isAudioTransitionActive() || inlineAudioSwitchActiveRef.current || pendingResumeRef.current !== null
 	), [isAudioTransitionActive]);
 	const cancelTrackTransition = useCallback(() => {
 		setInlineAudioSwitchActive(false);
@@ -616,16 +621,29 @@ const PlayerPanel = ({
 	const trackTransitionActive = audioTransition.active || inlineAudioSwitchActive;
 
 	const handleInitialNativeAudioFallback = useCallback(async ({
+		sourceToken,
 		reason,
+		resumeSeconds,
 		audioStreamIndex,
 		subtitleStreamIndex
 	}) => {
+		if (!sourceToken || exitInProgressRef.current || sourceToken !== nativeSourceTokenRef.current) return;
+		const recoveryClaim = playbackRecoveryLedger.claim(
+			sourceToken.generation,
+			PLAYBACK_RECOVERY_KEYS.nativeAudioFallback
+		);
+		if (!recoveryClaim.accepted) {
+			if (recoveryClaim.reason === 'already-claimed' || recoveryClaim.reason === 'generation-not-started') {
+				showPlaybackError('The selected audio track could not be started. Retry or select another track.', {detachMedia: true});
+			}
+			return;
+		}
 		const overrideCandidate = buildPlaybackOverride({
 			baseOptions: playbackOptions,
 			mediaSourceId: mediaSourceData?.Id,
 			audioStreamIndex,
 			subtitleStreamIndex,
-			seekSeconds: resolveVideoSeekSeconds(videoRef.current) || currentTime || 0,
+			seekSeconds: resumeSeconds ?? resolveVideoSeekSeconds(videoRef.current),
 			extra: {
 				disableDirectPlay: true,
 				initialNativeAudioFallback: true
@@ -643,19 +661,11 @@ const PlayerPanel = ({
 			message: 'Restarting with DirectPlay disabled so Jellyfin can honor the selected audio stream.'
 		});
 		try {
-			await handleStop();
+			await handleStop({positionSeconds: overrideCandidate.seekSeconds});
 		} catch (fallbackError) {
 			console.warn('Failed while preparing native audio fallback:', fallbackError);
 		}
 		if (!isRecoveryTransactionCurrent(recoveryOperation)) {
-			completeRecoveryTransaction(recoveryOperation);
-			return;
-		}
-		const recoveryClaim = playbackRecoveryLedger.claim(
-			playbackGenerationRef.current,
-			PLAYBACK_RECOVERY_KEYS.nativeAudioFallback
-		);
-		if (!recoveryClaim.accepted) {
 			completeRecoveryTransaction(recoveryOperation);
 			return;
 		}
@@ -685,7 +695,6 @@ const PlayerPanel = ({
 		appendPlayerDiagnostic,
 		beginRecoveryTransaction,
 		completeRecoveryTransaction,
-		currentTime,
 		exitInProgressRef,
 		handleStop,
 		isRecoveryTransactionCurrent,
@@ -695,7 +704,7 @@ const PlayerPanel = ({
 		playbackOptions,
 		playbackOverrideRef,
 		playbackRecoveryLedger,
-		playbackGenerationRef,
+		showPlaybackError,
 		nativeSourceTokenRef,
 		setLoading,
 		setLoadingStatusMessage,
@@ -729,12 +738,16 @@ const PlayerPanel = ({
 	), [requestSubtitleRendererFallback]);
 	const {
 		status: playbackStartupStatus,
+		awaitingPicture,
+		awaitingProgress,
 		registerPlaybackSource,
 		invalidatePlaybackSource,
 		reportPlaybackEngineReady,
 		reportPlaybackEvidence,
 		requestPlaybackStart
 	} = usePlayerStartupCoordinator({
+		pendingResumeRef,
+		diagnosticsEnabled,
 		videoRef,
 		nativeSourceTokenRef,
 		playbackRuntimeContextRef,
@@ -763,6 +776,7 @@ const PlayerPanel = ({
 		onAudioTransitionReady: audioTransition.handleAudioTransitionReady,
 		onAudioTransitionFailed: audioTransition.handleAudioTransitionFailed
 	});
+	const loading = !error && !playbackDecisionPrompt && (engineLoading || awaitingPicture || audioTransition.active);
 	startupCoordinatorControlRef.current = {
 		registerPlaybackSource,
 		invalidatePlaybackSource,
@@ -875,6 +889,27 @@ const PlayerPanel = ({
 		handlePlayNextEpisode
 	});
 
+	const skipPromptPresentation = getSkipPromptPresentation({
+		requestedVisible: skipOverlayVisible,
+		loading,
+		startupStatus: playbackStartupStatus,
+		error,
+		decision: playbackDecisionPrompt,
+		trackTransitionActive,
+		isActive,
+		currentTime,
+		duration,
+		currentSkipSegment,
+		showNextEpisodePrompt
+	});
+	const effectiveSkipOverlayVisible = skipPromptPresentation.visible;
+	skipOverlayFocusAllowedRef.current = effectiveSkipOverlayVisible;
+	useEffect(() => {
+		const wasBlocked = skipPromptWasBlockedRef.current;
+		skipPromptWasBlockedRef.current = skipPromptPresentation.blocked;
+		if (wasBlocked && !skipPromptPresentation.blocked) checkSkipSegments(currentTime);
+	}, [checkSkipSegments, currentTime, skipPromptPresentation.blocked]);
+
 	const {
 		isSeekContext,
 		isProgressSliderTarget,
@@ -929,6 +964,7 @@ const PlayerPanel = ({
 		handleVideoPause,
 		handleVideoError
 	} = usePlayerMediaEventHandlers({
+		pendingResumeRef,
 		item,
 		loading,
 		videoRef,
@@ -1053,7 +1089,7 @@ const PlayerPanel = ({
 			trackTransitionActive ||
 			showAudioPopup ||
 			showSubtitlePopup ||
-			skipOverlayVisible ||
+			effectiveSkipOverlayVisible ||
 			showNextEpisodePrompt ||
 			playerDebugOverlayActive ||
 			groupSessions.popupOpen
@@ -1062,7 +1098,7 @@ const PlayerPanel = ({
 		lastInteractionRef,
 		setControlsVisible: setShowControls,
 		focusWakeAction: focusPlayerWakeAction,
-		preferSkipFocus: skipOverlayVisible,
+		preferSkipFocus: effectiveSkipOverlayVisible,
 		activeStateRef: pausedScreensaverActiveRef,
 		onResume: handlePausedScreensaverResume
 	});
@@ -1076,7 +1112,7 @@ const PlayerPanel = ({
 		closeAudioPopup,
 		showSubtitlePopup,
 		closeSubtitlePopup,
-		skipOverlayVisible,
+		skipOverlayVisible: effectiveSkipOverlayVisible,
 		handleDismissSkipOverlay,
 		showControls,
 		setShowControls,
@@ -1084,13 +1120,15 @@ const PlayerPanel = ({
 		dismissPausedScreensaver,
 		handleSubtitlePromptBack: handlePlaybackDecisionBack,
 		handleGroupSessionBack: groupSessions.handleBack,
-		actionsLocked: trackTransitionActive
+		actionsLocked: awaitingPicture || trackTransitionActive || awaitingProgress
 	});
 	const getMediaSegmentsForItem = useCallback((itemId, options = {}) => {
 		return jellyfinService.getMediaSegments(itemId, options);
 	}, []);
 
 	usePlayerLifecycleEffects({
+		allowPlaybackFocus: !skipPromptPresentation.blocked,
+		stallMonitoringEnabled: isActive && !engineLoading && !error && !playbackDecisionPrompt && !trackTransitionActive,
 		item,
 		resetRecoveryGuards,
 		playSessionRebuildAttemptsRef,
@@ -1115,13 +1153,12 @@ const PlayerPanel = ({
 		lastInteractionRef,
 		setShowControls,
 		mediaSourceData,
-		isCurrentTranscoding,
-		lastProgressRef,
-		videoRef,
+		sourcePipelineControlRef,
+		showPlaybackError,
 		attemptTranscodeFallback,
 		skipFocusRetryTimerRef,
 		seekFeedbackTimerRef,
-		skipOverlayVisible,
+		skipOverlayVisible: effectiveSkipOverlayVisible,
 		wasSkipOverlayVisibleRef,
 		focusSkipOverlayAction,
 		focusPlayerWakeAction,
@@ -1141,7 +1178,7 @@ const PlayerPanel = ({
 		},
 		showControls,
 		setShowControls,
-		skipOverlayVisible,
+		skipOverlayVisible: effectiveSkipOverlayVisible,
 		showAudioPopup,
 		showSubtitlePopup,
 		isSeekContext,
@@ -1156,7 +1193,7 @@ const PlayerPanel = ({
 		focusSkipOverlayAction,
 		isProgressSliderTarget,
 		screensaverActive: pausedScreensaverActive,
-		actionsLocked: trackTransitionActive
+		actionsLocked: awaitingPicture || trackTransitionActive || awaitingProgress
 	});
 	const playerContentProps = {
 		startupStatus: playbackStartupStatus,
@@ -1174,15 +1211,17 @@ const PlayerPanel = ({
 			onClick: trackTransitionActive ? undefined : groupSessions.handleSurfaceClick,
 			error,
 			loading,
-			loadingStatusMessage,
+			loadingStatusMessage: audioTransition.phase === 'preparing' ? 'Switching audio...' : loadingStatusMessage,
+			previewSeconds: audioTransition.previewSeconds ??
+				(awaitingPicture ? playbackRuntimeContextRef.current?.audioTransition?.seekSeconds : undefined),
+			getTileUrl: jellyfinService.getTrickplayTileUrl.bind(jellyfinService),
+			getPreviewItem,
+			previewScope: JSON.stringify([jellyfinService.serverUrl, jellyfinService.userId]),
 			backdropUrls: getPlayerBackdropCandidates(item, jellyfinService),
-			showBackdrop: Boolean(
-				error ||
-				playbackDecisionPrompt ||
-				(loading && !audioTransition.active)
-			),
+			showBackdrop: Boolean(error || playbackDecisionPrompt || loading),
 			seekFeedback,
 			externalSubtitleLayerRef,
+			controlsRef,
 			showControls,
 			subtitleCues,
 			mediaSourceData,
@@ -1197,7 +1236,7 @@ const PlayerPanel = ({
 			onBack: handleBackButton
 		},
 		skipOverlay: {
-			visible: skipOverlayVisible && !trackTransitionActive,
+			visible: effectiveSkipOverlayVisible,
 			currentSkipSegment,
 			showNextEpisodePrompt,
 			skipCountdown,
@@ -1210,8 +1249,8 @@ const PlayerPanel = ({
 		playbackDecision: {
 			open: Boolean(playbackDecisionPrompt),
 			prompt: playbackDecisionPrompt,
-			onConfirm: handleConfirmPlaybackDecision,
-			onAlternate: handleAlternatePlaybackDecision,
+			onConfirm: () => handleConfirmPlaybackDecision('confirm', audioTransition.requestAudioTransition),
+			onAlternate: () => handleAlternatePlaybackDecision(audioTransition.requestAudioTransition),
 			onDecline: handleDeclinePlaybackDecision,
 			onBack: handlePlaybackDecisionBack,
 			onHide: handlePlaybackDecisionPromptHide
@@ -1242,7 +1281,7 @@ const PlayerPanel = ({
 			subtitleRendererState,
 			runtimeDiagnostics,
 			isCurrentTranscoding,
-			skipOverlayVisible,
+			skipOverlayVisible: effectiveSkipOverlayVisible,
 			showNextEpisodePrompt
 		},
 		controls: {

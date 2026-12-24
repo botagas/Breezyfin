@@ -421,7 +421,8 @@ export const buildPlaybackRequestContext = (options = {}) => {
 	const playbackCapabilities = getPlaybackCapabilities();
 	const relaxedPlaybackProfile = options.relaxedPlaybackProfile === true;
 	const forceTranscoding = options.forceTranscoding === true;
-	const disableDirectPlay = options.disableDirectPlay === true;
+	const audioOnly = options.audioOnlyTranscode === true;
+	const disableDirectPlay = options.disableDirectPlay === true || audioOnly;
 	const enableTranscoding = options.enableTranscoding !== false;
 	const {
 		legacyPreferFmp4Preference,
@@ -483,10 +484,10 @@ export const buildPlaybackRequestContext = (options = {}) => {
 	});
 
 	payload.EnableDirectPlay = !forceTranscoding && !forceVideoTranscoding && !disableDirectPlay;
-	payload.EnableDirectStream = !forceTranscoding && !forceVideoTranscoding;
+	payload.EnableDirectStream = !forceTranscoding && !forceVideoTranscoding && !audioOnly;
 	payload.EnableTranscoding = enableTranscoding;
 	payload.AllowVideoStreamCopy = allowStreamCopy;
-	payload.AllowAudioStreamCopy = allowStreamCopy;
+	payload.AllowAudioStreamCopy = allowStreamCopy && !audioOnly;
 	payload.AutoOpenLiveStream = true;
 	if (maxBitrateSetting) {
 		payload.MaxStreamingBitrate = maxBitrateSetting * 1000000;

@@ -62,6 +62,7 @@ export const usePlayerPlaybackDecision = ({
 		decisionMediaSourceId = mediaSourceId,
 		seekSeconds = resolveVideoSeekSeconds(videoRef.current) || currentTimeRef.current || 0,
 		extra = {},
+		newAudioSelection = false,
 		toast = null,
 		loadingMessage = 'Restarting stream...'
 	} = {}) => {
@@ -83,7 +84,7 @@ export const usePlayerPlaybackDecision = ({
 		} catch (fallbackError) {
 			console.warn('Failed while preparing playback decision restart:', fallbackError);
 		}
-		return await loadVideoRef.current?.();
+		return await loadVideoRef.current?.(false, null, {newAudioSelection});
 	}, [
 		currentAudioTrack,
 		currentSubtitleTrack,
@@ -259,8 +260,8 @@ export const usePlayerPlaybackDecision = ({
 		});
 	}, [requestPlaybackDecision]);
 
-	const handleConfirmPlaybackDecision = useCallback(async () => {
-		if (!playbackDecisionPrompt) return;
+	const handleConfirmPlaybackDecision = useCallback(async (action, requestAudioTransition) => {
+		if (!playbackDecisionPrompt || playbackDecisionPromptRef.current !== playbackDecisionPrompt || exitInProgressRef.current) return;
 		if (
 			playbackDecisionPrompt.itemId !== itemId ||
 			playbackDecisionPrompt.generation !== playbackGenerationRef.current ||
@@ -294,16 +295,25 @@ export const usePlayerPlaybackDecision = ({
 		};
 		commitPlaybackDecisionPrompt(null);
 		if (type === 'unsupported-audio-switch') {
-			const proposedAudioIndex = playbackDecisionPrompt.proposedTrack?.index;
+			const convert = action === 'audio-only' && playbackDecisionPrompt.canTranscodeAudio;
+			const proposedAudioIndex = convert ? pendingAudioStreamIndex : playbackDecisionPrompt.proposedTrack?.index;
 			if (!Number.isInteger(proposedAudioIndex)) return;
-			const result = await restartForDecision({
+			if (playbackDecisionPrompt.pendingAudioSelection && playbackDecisionPrompt.audioSnapshot) {
+				return requestAudioTransition(proposedAudioIndex, playbackDecisionPrompt.audioSnapshot, {
+					audioOnlyTranscode: Boolean(convert)
+				});
+			}
+			const result = await restartWithPlaybackOverride({
 				audioStreamIndex: proposedAudioIndex,
+				newAudioSelection: !convert,
+				subtitleStreamIndex,
+				extra: {audioOnlyTranscode: Boolean(convert)},
 				decisionMediaSourceId: playbackDecisionPrompt.mediaSourceId || mediaSourceId,
 				seekSeconds: Number.isFinite(Number(playbackDecisionPrompt.resumeTicks))
 					? Math.max(0, Number(playbackDecisionPrompt.resumeTicks) / 10000000)
 					: undefined,
 				toast: {
-					message: `Using ${playbackDecisionPrompt.proposedTrack?.displayTitle || playbackDecisionPrompt.proposedTrack?.title || playbackDecisionPrompt.proposedTrack?.codec || 'supported audio track'}.`,
+					message: convert ? 'Converting audio with video copy.' : `Using ${playbackDecisionPrompt.proposedTrack?.displayTitle || playbackDecisionPrompt.proposedTrack?.title || playbackDecisionPrompt.proposedTrack?.codec || 'supported audio track'}.`,
 					severity: 'warning'
 				},
 				loadingMessage: 'Switching audio track...'
@@ -392,6 +402,7 @@ export const usePlayerPlaybackDecision = ({
 		audioTracks,
 		commitPlaybackDecisionPrompt,
 		currentAudioTrack,
+		exitInProgressRef,
 		itemId,
 		mediaSourceId,
 		playbackDecisionPrompt,
@@ -431,7 +442,10 @@ export const usePlayerPlaybackDecision = ({
 		setCurrentSubtitleTrack
 	]);
 
-	const handleAlternatePlaybackDecision = useCallback(async () => {
+	const handleAlternatePlaybackDecision = useCallback(async (requestAudioTransition) => {
+		if (playbackDecisionPrompt?.type === 'unsupported-audio-switch' && playbackDecisionPrompt.canTranscodeAudio) {
+			return handleConfirmPlaybackDecision('audio-only', requestAudioTransition);
+		}
 		if (!playbackDecisionPrompt || playbackDecisionPrompt.type !== 'dolby-vision-original-quality') {
 			return;
 		}
@@ -471,7 +485,8 @@ export const usePlayerPlaybackDecision = ({
 		mediaSourceId,
 		playbackDecisionPrompt,
 		playbackGenerationRef,
-		restartWithPlaybackOverride
+		restartWithPlaybackOverride,
+		handleConfirmPlaybackDecision
 	]);
 
 	const handlePlaybackDecisionBack = useCallback(() => {

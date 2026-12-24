@@ -12,6 +12,7 @@ import {hasNonTranscodingDirectPath, usesMkvContainer} from './dolbyVision';
 import {fetchPlaybackInfo} from './network';
 import {appendPlaybackDiagnostic} from '../../../utils/playbackDiagnostics';
 import {resolveAudioTrackIndex} from '../../../utils/trackMatching';
+import {normalizeTrackLanguage} from '../../../utils/trackLanguage';
 
 const parseTranscodeReasons = (transcodingUrl) => {
 	if (!transcodingUrl) return [];
@@ -135,13 +136,13 @@ export const attemptDirectAudioCompatibilityProbe = async ({
 		return null;
 	}
 
-	const normalizedPreferredAudioLanguage = String(options.preferredAudioLanguage || '').trim().toLowerCase();
+	const normalizedPreferredAudioLanguage = normalizeTrackLanguage(options.preferredAudioLanguage);
 	const currentAudioIndex = Number.isInteger(requestedAudioStreamIndex)
 		? requestedAudioStreamIndex
 		: getDefaultAudioStreamIndex(selectedSource);
 	const currentAudioStream = getAudioStreams(selectedSource)
 		.find((stream) => toInteger(stream?.Index) === currentAudioIndex);
-	const currentAudioLanguage = String(currentAudioStream?.Language || '').trim().toLowerCase();
+	const currentAudioLanguage = normalizeTrackLanguage(currentAudioStream?.Language);
 	const shouldProbeForAudioCompatibility =
 		forceDolbyVision ||
 		!isSupportedAudioCodec(currentAudioStream?.Codec) ||
@@ -158,7 +159,7 @@ export const attemptDirectAudioCompatibilityProbe = async ({
 		.map((stream, order) => ({
 			index: toInteger(stream?.Index),
 			codec: stream?.Codec,
-			language: String(stream?.Language || '').trim().toLowerCase(),
+			language: normalizeTrackLanguage(stream?.Language),
 			isDefault: stream?.IsDefault === true,
 			order
 		}))

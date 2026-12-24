@@ -56,7 +56,13 @@ const markAllPlayed = (items, played) => items.map((entry) => ({
     UserData: {...(entry.UserData || {}), Played: played, PlayedPercentage: played ? 100 : 0}
 }));
 
-export const useMediaDetailsData = ({item, onItemSelect, showToast}) => {
+const getItemPlayLabel = (userData) => {
+    if (userData?.PlaybackPositionTicks > 0) return 'Continue';
+    const percentage = userData?.PlayedPercentage || 0;
+    return percentage > 0 && percentage < 100 ? 'Continue' : 'Play';
+};
+
+export const useMediaDetailsData = ({item, isActive = true, onItemSelect, showToast}) => {
     const [state, dispatch] = useReducer(mergeState, item, createInitialState);
     const stateRef = useRef(state);
     const playbackRequestRef = useRef(0);
@@ -87,6 +93,22 @@ export const useMediaDetailsData = ({item, onItemSelect, showToast}) => {
     const itemId = item?.Id;
     const itemType = item?.Type;
     const seriesId = itemType === 'Series' ? itemId : item?.SeriesId;
+    const wasActive = useRef(isActive);
+
+    useEffect(() => {
+        const returning = isActive && !wasActive.current;
+        wasActive.current = isActive;
+        if (!returning || !itemId || itemType === 'Series') return undefined;
+        let cancelled = false;
+        fetchItemDetails(itemId).then((details) => {
+            if (!cancelled && details?.Id === itemId && details.UserData) {
+                dispatch({resumeUserData: details.UserData});
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [isActive, itemId, itemType]);
 
     useEffect(() => {
         unmountedRef.current = false;
@@ -310,6 +332,7 @@ export const useMediaDetailsData = ({item, onItemSelect, showToast}) => {
 
     return {
         state,
+        itemPlayLabel: getItemPlayLabel(state.resumeUserData ?? state.details?.UserData ?? item?.UserData),
         selectedEpisode,
         selectEpisode,
         selectSeason,

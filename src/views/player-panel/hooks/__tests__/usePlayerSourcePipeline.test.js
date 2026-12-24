@@ -2,6 +2,7 @@ import {act, renderHook} from '@testing-library/react';
 import Hls from 'hls.js';
 
 import {usePlayerSourcePipeline} from '../usePlayerSourcePipeline';
+import {createPlaybackRecoveryLedger} from '../../utils/playbackRecoveryLedger';
 import {createPlaybackRuntimeContext} from '../../utils/playbackRuntimeContext';
 import {PLAYER_HLS_ENGINE_STARTUP_TIMEOUT_MS} from '../../utils/playerStartupState';
 
@@ -33,6 +34,7 @@ const createMockHlsInstance = () => {
 		attachMedia: jest.fn(),
 		loadSource: jest.fn(),
 		stopLoad: jest.fn(),
+		startLoad: jest.fn(),
 		destroy: jest.fn()
 	};
 };
@@ -115,6 +117,36 @@ describe('usePlayerSourcePipeline', () => {
 
 	afterEach(() => {
 		jest.useRealTimers();
+	});
+
+	it('recovers a runtime SDR stall at the current position and bounds network retries', () => {
+		const {video, props, descriptor} = createPipeline({nativeHls: true});
+		props.playbackRecoveryLedger = createPlaybackRecoveryLedger();
+		props.playbackRecoveryLedger.beginGeneration(1, {itemId: 'item-1'});
+		descriptor.runtimeContext = {...descriptor.runtimeContext, dynamicRange: {id: 'SDR'}};
+		props.playbackRuntimeContextRef.current = descriptor.runtimeContext;
+		const {result} = renderHook(() => usePlayerSourcePipeline(props));
+		const native = result.current.attachSource(descriptor);
+		video.currentTime = 1663.45;
+		expect(result.current.recoverHlsStall(native)).toBe('switch-to-hlsjs');
+		expect(Hls).toHaveBeenCalledWith(expect.objectContaining({startPosition: 1663.45}));
+		const token = result.current.getActiveSource();
+		expect(token).toMatchObject({engine: 'hls.js', runtimeResumeSeconds: 1663.45});
+		expect(result.current.getActiveDescriptor()).not.toHaveProperty('runtimeResumeSeconds');
+		expect(result.current.recoverHlsStall(native)).toBe('stale');
+		expect(result.current.recoverHlsStall(token)).toBe('restart-hlsjs-load');
+		expect(result.current.recoverHlsStall(token)).toBe('exhausted');
+		expect(props.hlsRef.current.startLoad).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['DV', 'HDR10', 'unknown'])('does not switch engines on %s stalls', id => {
+		const {props, descriptor} = createPipeline({nativeHls: true});
+		descriptor.runtimeContext = {...descriptor.runtimeContext, dynamicRange: {id}};
+		props.playbackRuntimeContextRef.current = descriptor.runtimeContext;
+		const {result} = renderHook(() => usePlayerSourcePipeline(props));
+		const token = result.current.attachSource(descriptor);
+		expect(result.current.recoverHlsStall(token)).toBe('ineligible');
+		expect(Hls).not.toHaveBeenCalled();
 	});
 
 	it('lets HLS.js own the media element after a single pre-attachment reset', () => {
@@ -360,4 +392,34 @@ describe('usePlayerSourcePipeline', () => {
 		expect(view.props.nativeSourceTokenRef.current).toBeNull();
 		expect(view.props.onPlaybackSourceInvalidated).toHaveBeenCalled();
 	});
+
+	it.each([5, 10, 15, 20, 30])('uses the snapshotted %s-second native HLS window', (seconds) => {
+		const view = createPipeline({nativeHls: true});
+		view.descriptor.nativeHlsStartupTimeoutSeconds = String(seconds);
+		const {result} = renderHook(() => usePlayerSourcePipeline(view.props));
+		act(() => result.current.attachSource(view.descriptor));
+		expect(view.props.nativeSourceTokenRef.current.nativeHlsFallbackTimeoutMs).toBe(seconds * 1000);
+		view.descriptor.nativeHlsStartupTimeoutSeconds = '5';
+		act(() => jest.advanceTimersByTime(seconds * 1000 - 1));
+		expect(Hls).not.toHaveBeenCalled();
+		act(() => jest.advanceTimersByTime(1));
+		expect(Hls).toHaveBeenCalledTimes(1);
+		expect(view.props.nativeSourceTokenRef.current.nativeHlsFallbackTimeoutMs).toBe(0);
+	});
+
+	it('arms native fallback before publishing the source to startup', () => {
+		const view = createPipeline({nativeHls: true});
+		view.descriptor.nativeHlsStartupTimeoutSeconds = '30';
+		view.props.onPlaybackSourceAttached.mockImplementation((token) => {
+			expect(token.nativeHlsFallbackTimeoutMs).toBe(30000);
+			expect(view.props.nativeHlsFallbackCleanupRef.current).toEqual(expect.any(Function));
+		});
+		const {result} = renderHook(() => usePlayerSourcePipeline(view.props));
+		act(() => { result.current.attachSource(view.descriptor); });
+		expect(view.props.onPlaybackSourceAttached).toHaveBeenCalledTimes(1);
+		expect(view.props.appendPlaybackDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+			stage: 'select', message: expect.stringContaining('30 seconds')
+		}));
+	});
+
 });

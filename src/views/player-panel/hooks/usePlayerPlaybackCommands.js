@@ -164,7 +164,7 @@ export const usePlayerPlaybackCommands = ({
 			navigateBack();
 		}, 1400);
 
-		Promise.resolve(handleStop())
+		Promise.resolve(handleStop({waitForReport: true}))
 			.catch((stopError) => {
 				console.warn('Failed to fully stop playback before navigating back:', stopError);
 			})
