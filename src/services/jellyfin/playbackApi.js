@@ -39,6 +39,8 @@ import {
 	buildDolbyVisionOriginalQualityDecision,
 	buildDynamicRangeFallbackDecision,
 	classifyDolbyVisionPlaybackPath,
+	canDeliverServerAudio,
+	getServerAudioRejection,
 	findSupportedAudioSwitch,
 	isConfirmedDynamicRangeFallbackPath
 } from './playback-api/playbackSafety';
@@ -582,15 +584,19 @@ export const preparePlaybackNegotiation = async (service, itemId, options = {}) 
 		const explicitAudioSelection =
 			Number.isInteger(options.audioStreamIndex) ||
 			Boolean(options.audioTrackIntent);
-		if (explicitAudioSelection) {
+		if (explicitAudioSelection && !options.audioOnlyTranscode) {
 			const audioSwitch = findSupportedAudioSwitch({
 				mediaSource: selectedSource,
 				selectedAudioStreamIndex: requestedAudioStreamIndex,
 				preferredAudioLanguage: options.preferredAudioLanguage
 			});
 			if (audioSwitch) {
+				const rejection = !enableTranscoding ? 'transcoding-disabled' : forceSubtitleBurnIn ?
+					'burn-in-required' : getServerAudioRejection(selectedSource, requestedAudioStreamIndex, true);
 				requiredDecision = {
 					type: 'unsupported-audio-switch',
+					audioStreamIndex: requestedAudioStreamIndex,
+					canTranscodeAudio: !rejection,
 					reason: 'selected-audio-codec-unsupported',
 					mediaSourceId: selectedSource?.Id || null,
 					resumeTicks: decisionResumeTicks,
@@ -602,7 +608,7 @@ export const preparePlaybackNegotiation = async (service, itemId, options = {}) 
 					stage: 'unsupported-audio-decision',
 					status: 'pending-user-consent',
 					reason: requiredDecision.reason,
-					message: `Selected audio stream ${audioSwitch.selectedTrack?.index} is unsupported; stream ${audioSwitch.proposedTrack?.index} is available.`
+					message: `Selected audio stream ${audioSwitch.selectedTrack?.index} is unsupported; stream ${audioSwitch.proposedTrack?.index} is available. Audio-only: ${rejection || 'available'}.`
 				});
 			}
 		}
@@ -1071,6 +1077,18 @@ export const preparePlaybackNegotiation = async (service, itemId, options = {}) 
 				reason: dynamicRangePath.reason,
 				message: `Dolby Vision path=${dynamicRangePath.classification}; videoCodec=${dynamicRangePath.videoCodec || '-'}; target=${pendingDynamicRangeTarget || confirmedDynamicRangeFallback || 'none'}; consent=${confirmedRangePath ? 'confirmed' : (pendingDynamicRangeTarget ? 'pending' : 'not-required')}.`
 			});
+		}
+		if (options.audioOnlyTranscode || options.initialNativeAudioFallback) {
+			const audioOnly = options.audioOnlyTranscode === true;
+			if (
+				playMethod === 'DirectPlay' ||
+				(audioOnly && (!enableTranscoding || effectiveForceSubtitleBurnIn)) ||
+				!canDeliverServerAudio(selectedSource, options.audioStreamIndex, audioOnly)
+			) {
+				throw new Error(audioOnly
+					? 'Jellyfin could not convert the selected audio without re-encoding video.'
+					: 'Jellyfin did not provide a server stream for the selected audio track.');
+			}
 		}
 		const effectiveDynamicRangeInfo = confirmedSdrPathValidated
 			? getDynamicRangeInfo({

@@ -2,6 +2,15 @@
 
 This guide covers top-level panels and panel-local modules in `src/views/`.
 
+Player subtitle presentation separates authored ASS stage layout from managed captions.
+`src/views/player-panel/hooks/useSubtitleCueFit.js` owns the managed measurement lifecycle.
+The overlay remains presentational; parsing, markup normalization, and coordinate
+derivation remain in Player-local utilities. Authored cues retain the styled-layer
+offset opt-in and do not inherit ordinary caption safe-area insets.
+Normalization protects matching multi-layer ASS lyric text composites from controls
+avoidance as a unit. Ordinary inline colors, outlines, and shadows remain descendants
+of the moved dialogue cue.
+
 ## Structure
 
 - Keep each major panel in `src/views/<PanelName>.js`.
@@ -58,6 +67,9 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 - `src/views/media-details/` owns the current Media Details page, presentational
   `sections/`, data loading, request caching, and delegated navigation.
   `src/views/media-details/MediaDetailsPage.js` provides the panel entry point.
+  The Play or Continue label uses fresh item progress. On reactivation, non-series
+  pages refresh progress without resetting track selections. Player Back waits for
+  the stop report within the existing 1.4-second navigation limit.
 - `src/views/media-details-panel/` retains shared pickers, the toast wrapper, track and
   credit hooks, and pure metadata helpers used by the current page.
 - `src/views/settings-panel/` (`components/`, `hooks/`, `constants.js`, `labels.js`, panel-local formatting helpers)
@@ -83,3 +95,26 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 - [`DEVELOPING.md`](./DEVELOPING.md)
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+## Technical Settings Help
+
+Settings technical controls use sibling help actions rather than nested buttons.
+`SettingsHelpRow` owns directional transfer between the primary control and help.
+`SettingsPopupFrame` owns the Settings popup surface and first focus.
+`SettingsOptionPickerPopup` shares selected-option presentation for bitrate and subtitle
+renderer pickers. Numeric, confirmation, and log popups retain their existing composition.
+
+Media Details passes available trickplay metadata only for the selected item or episode.
+PlayerMediaSurface keeps the backdrop behind the loading indicator during blocking
+audio changes. While a matching trickplay sheet loads, the player shows the
+themed loading surface without artwork. Missing or failed previews use the
+normal artwork. The crop follows the transition target, not the decoder clock.
+The player must not wait for a preview. An explicit start can load missing
+metadata without refreshing the resume position. Keep one sheet hidden between
+transitions. Reuse it for nearby targets on the same source. Track changes
+must not repeat a completed lookup for that source.
+
+Player skip prompts share one effective visibility policy. Loading, incomplete startup,
+errors, playback decisions, inactive panels, and audio transitions suppress the prompt
+without clearing segment dismissal state. Suppression cancels pending skip-focus work
+and must not reveal or focus transport controls beneath a blocking surface.

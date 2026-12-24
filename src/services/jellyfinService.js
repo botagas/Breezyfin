@@ -344,6 +344,14 @@ class JellyfinService {
 		);
 	}
 
+	getTrickplayTileUrl(itemId, mediaSourceId, width, index) {
+		if (!itemId || !mediaSourceId) return null;
+		return this._buildImageAssetUrl(
+			`/Videos/${encodeURIComponent(itemId)}/Trickplay/${width}/${index}.jpg`,
+			{mediaSourceId}, {disablePreferredFormat: true}
+		);
+	}
+
 	getBackdropUrl(itemId, index = 0, width = 1920, options = {}) {
 		if (!itemId) return null;
 		return this._buildImageAssetUrl(
@@ -406,8 +414,8 @@ class JellyfinService {
 		return getItemFilterTags(this, parentId, itemTypes);
 	}
 
-	async getItem(itemId) {
-		return getItemDetails(this, itemId);
+	async getItem(itemId, options) {
+		return getItemDetails(this, itemId, options);
 	}
 
 	async getSeasons(seriesId) {

@@ -1,11 +1,24 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {applyImageFormatFallbackFromEvent} from '../../../utils/imageFormat';
+import {useTransitionPreview} from '../hooks/useTransitionPreview';
 import PlayerLoadingOverlay from './PlayerLoadingOverlay';
 import PlayerSeekFeedback from './PlayerSeekFeedback';
 import PlayerSubtitleOverlay from './PlayerSubtitleOverlay';
 import {getSubtitleOffsetStyle} from '../utils/subtitleOverlaySettings';
 
 import css from '../../PlayerPanel.module.less';
+
+const TransitionPreview = ({url, crop, fallback}) => {
+	const [status, setStatus] = useState('pending');
+	const handleError = useCallback(() => setStatus('failed'), []);
+	const handleLoad = useCallback(() => setStatus('ready'), []);
+	if (status === 'failed') return crop ? fallback : null;
+	return (
+		<div hidden={!crop} className={css.transitionPreview} data-ready={status === 'ready'}>
+			<img alt="" src={url} style={crop} onLoad={handleLoad} onError={handleError} />
+		</div>
+	);
+};
 
 const PlayerMediaSurface = ({
 	item,
@@ -22,10 +35,15 @@ const PlayerMediaSurface = ({
 	error,
 	loading,
 	loadingStatusMessage,
+	getTileUrl,
+	getPreviewItem,
+	previewScope,
+	previewSeconds,
 	backdropUrls = [],
 	showBackdrop,
 	seekFeedback,
 	externalSubtitleLayerRef,
+	controlsRef,
 	showControls,
 	subtitleCues,
 	mediaSourceData,
@@ -45,11 +63,27 @@ const PlayerMediaSurface = ({
 		if (applyImageFormatFallbackFromEvent(event)) return;
 		setBackdropIndex((currentIndex) => currentIndex + 1);
 	}, []);
+	const {sheet, crop, pending} = useTransitionPreview({
+		item, source: mediaSourceData, getTileUrl, getPreviewItem, previewScope,
+		seconds: showBackdrop && loading ? previewSeconds : null
+	});
+	const artwork = showBackdrop && hasBackdrop && !pending ? (
+		<img
+			key={`${item?.Id || 'unknown'}:${backdropUrl}`}
+			src={backdropUrl}
+			alt={item?.Name || 'Playback'}
+			onError={handleBackdropError}
+			loading="lazy"
+			decoding="async"
+			draggable={false}
+		/>
+	) : null;
 
 	return (
 		<>
 			<video
 				ref={videoRef}
+				data-restoring-position={loading ? 'true' : undefined}
 				className={`${css.video} ${error ? css.videoHidden : ''}`}
 				onLoadedData={onLoadedData}
 				onLoadedMetadata={onLoadedMetadata}
@@ -63,19 +97,10 @@ const PlayerMediaSurface = ({
 				playsInline
 				preload="auto"
 			/>
-			{showBackdrop ? (
-				<div className={`${css.errorBackdrop} ${hasBackdrop ? '' : css.errorBackdropFallback}`}>
-					{hasBackdrop ? (
-						<img
-							key={`${item?.Id || 'unknown'}:${backdropUrl}`}
-							src={backdropUrl}
-							alt={item?.Name || 'Playback'}
-							onError={handleBackdropError}
-							loading="lazy"
-							decoding="async"
-							draggable={false}
-						/>
-					) : null}
+			{showBackdrop || sheet ? (
+				<div hidden={!showBackdrop} className={`${css.errorBackdrop} ${hasBackdrop ? '' : css.errorBackdropFallback}`}>
+					{sheet ? <TransitionPreview key={sheet.key} url={sheet.url} crop={crop} fallback={artwork} /> : null}
+					{!crop && artwork}
 					<div className={css.errorBackdropGradient} />
 				</div>
 			) : null}
@@ -90,6 +115,7 @@ const PlayerMediaSurface = ({
 				aria-hidden
 			/>
 			<PlayerSubtitleOverlay
+				controlsRef={controlsRef}
 				controlsVisible={showControls}
 				cues={subtitleCues}
 				diagnosticsEnabled={diagnosticsEnabled}

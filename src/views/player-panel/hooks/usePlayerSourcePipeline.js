@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useRef} from 'react';
 import Hls from 'hls.js';
 
-import {createHlsPlayerConfig} from '../constants';
+import {createHlsPlayerConfig, MAX_HLS_NETWORK_RECOVERY_ATTEMPTS} from '../constants';
+import {PLAYBACK_RECOVERY_KEYS} from '../utils/playbackRecoveryLedger';
 import {
 	createNativePlaybackSourceToken,
 	isNativePlaybackSourceTokenCurrent,
@@ -10,8 +11,8 @@ import {
 import {selectHlsEnginePreference} from '../utils/playerVideoLoaderHelpers';
 import {PLAYER_HLS_ENGINE_STARTUP_TIMEOUT_MS} from '../utils/playerStartupState';
 import {createHlsStartupMeasurements} from '../utils/hlsStartupMeasurements';
+import {normalizeNativeHlsStartupTimeoutSeconds} from '../../../utils/playbackStartupSettings';
 
-const NATIVE_HLS_FALLBACK_TIMEOUT_MS = 3500;
 
 const safelyResetVideo = (video) => {
 	if (!video) return;
@@ -35,6 +36,7 @@ export const usePlayerSourcePipeline = ({
 	nativeSourceTokenRef,
 	playbackRuntimeContextRef,
 	playbackGenerationRef,
+	playbackRecoveryLedger,
 	exitInProgressRef,
 	hlsConfig,
 	diagnosticsEnabled = false,
@@ -190,14 +192,16 @@ export const usePlayerSourcePipeline = ({
 		playbackRuntimeContextRef
 	]);
 
-	const createSourceToken = useCallback((descriptor, engine) => {
+	const createSourceToken = useCallback((descriptor, engine, runtimeResumeSeconds = null) => {
 		const sourceToken = createNativePlaybackSourceToken({
 			runtimeContext: descriptor.runtimeContext,
 			video: videoRef.current,
 			sourceUrl: descriptor.url,
 			engine,
 			sourceGeneration: ++sourceGenerationRef.current,
-			serverBurnIn: descriptor.serverBurnIn
+			runtimeResumeSeconds,
+			serverBurnIn: descriptor.serverBurnIn,
+			nativeHlsFallbackTimeoutMs: engine === 'native-hls' ? descriptor.nativeHlsFallbackTimeoutMs || 0 : 0
 		});
 		nativeSourceTokenRef.current = sourceToken;
 		activeDescriptorRef.current = descriptor;
@@ -206,6 +210,7 @@ export const usePlayerSourcePipeline = ({
 
 	const attachHlsJsSource = useCallback((descriptor, {
 		reason = 'hlsjs-selected',
+		runtimeResumeSeconds = null,
 		resetCurrentSource = true
 	} = {}) => {
 		const video = videoRef.current;
@@ -224,9 +229,11 @@ export const usePlayerSourcePipeline = ({
 			videoResetRef.current = true;
 		}
 
-		const hls = new Hls(createHlsPlayerConfig(hlsConfig));
+		const config = createHlsPlayerConfig(hlsConfig);
+		if (Number.isFinite(runtimeResumeSeconds)) config.startPosition = runtimeResumeSeconds;
+		const hls = new Hls(config);
 		hlsRef.current = hls;
-		const sourceToken = createSourceToken(descriptor, 'hls.js');
+		const sourceToken = createSourceToken(descriptor, 'hls.js', runtimeResumeSeconds);
 		hlsMeasurementsRef.current?.tracker.begin(sourceToken);
 		callbackRefs.current.onPlaybackSourceAttached?.(sourceToken, {engineReady: false});
 		descriptor.onEngineSelected?.('hls.js');
@@ -364,8 +371,10 @@ export const usePlayerSourcePipeline = ({
 		}
 
 		const engine = descriptor.isHls ? 'native-hls' : 'native';
-		const sourceToken = createSourceToken(descriptor, engine);
-		callbackRefs.current.onPlaybackSourceAttached?.(sourceToken, {engineReady: true});
+		const nativeHlsFallbackTimeoutMs = descriptor.isHls && allowHlsJsFallback && hlsJsSupported
+			? Number(normalizeNativeHlsStartupTimeoutSeconds(descriptor.nativeHlsStartupTimeoutSeconds)) * 1000
+			: 0;
+		const sourceToken = createSourceToken({...descriptor, nativeHlsFallbackTimeoutMs}, engine);
 		descriptor.onEngineSelected?.(engine);
 		appendPlaybackDiagnostic?.({
 			scope: descriptor.isHls ? 'hls-engine' : 'source-pipeline',
@@ -373,7 +382,7 @@ export const usePlayerSourcePipeline = ({
 			status: 'applied',
 			reason: descriptor.isHls ? 'native-available' : descriptor.playMethod,
 			message: descriptor.isHls
-				? `Using native HLS playback (${JSON.stringify(nativeMimeResults || {})}).`
+				? `Using native HLS playback (${JSON.stringify(nativeMimeResults || {})}); HLS.js fallback timeout: ${nativeHlsFallbackTimeoutMs ? `${nativeHlsFallbackTimeoutMs / 1000} seconds` : 'ineligible'}.`
 				: `Using native ${descriptor.playMethod || 'playback'}.`
 		});
 
@@ -415,7 +424,7 @@ export const usePlayerSourcePipeline = ({
 					stage: 'fallback',
 					status: 'applied',
 					reason: fallbackReason,
-					message: 'Native HLS fallback started with HLS.js.'
+					message: `Native HLS fallback started with HLS.js (${nativeHlsFallbackTimeoutMs / 1000}-second startup timeout).`
 				});
 				attachHlsJsSource(descriptor, {
 					reason: fallbackReason,
@@ -437,7 +446,7 @@ export const usePlayerSourcePipeline = ({
 				if (isSourceTokenCurrent(sourceToken)) {
 					startHlsJsFallback('native-hls-timeout');
 				}
-			}, NATIVE_HLS_FALLBACK_TIMEOUT_MS);
+			}, nativeHlsFallbackTimeoutMs);
 			nativeHlsFallbackCleanupRef.current = cleanup;
 			video.addEventListener('error', handleError, {once: true});
 			video.addEventListener('canplay', handleStartupEvidence, {once: true});
@@ -445,6 +454,7 @@ export const usePlayerSourcePipeline = ({
 			video.addEventListener('timeupdate', handleStartupEvidence);
 		}
 
+		callbackRefs.current.onPlaybackSourceAttached?.(sourceToken, {engineReady: true});
 		video.load();
 		videoResetRef.current = false;
 		return sourceToken;
@@ -522,6 +532,23 @@ export const usePlayerSourcePipeline = ({
 		videoRef
 	]);
 
+	const recoverHlsStall = (token) => {
+		if (!isSourceTokenCurrent(token)) return 'stale';
+		const descriptor = activeDescriptorRef.current;
+		if (!descriptor?.isHls || descriptor.isHdrLikeStream || token.runtimeContext.dynamicRange?.id !== 'SDR') return 'ineligible';
+		if (token.engine === 'native-hls' && token.nativeHlsFallbackTimeoutMs > 0 && Hls.isSupported()) {
+			attachHlsJsSource(descriptor, {reason: 'native-hls-stall', runtimeResumeSeconds: token.video.currentTime});
+			return 'switch-to-hlsjs';
+		}
+		if (token.engine === 'hls.js' && hlsRef.current && playbackRecoveryLedger?.claim(
+			token.generation, PLAYBACK_RECOVERY_KEYS.hlsNetwork, {max: MAX_HLS_NETWORK_RECOVERY_ATTEMPTS}
+		).accepted) {
+			hlsRef.current.startLoad(token.video.currentTime);
+			return 'restart-hlsjs-load';
+		}
+		return 'exhausted';
+	};
+
 	const detachSourceRef = useRef(detachSource);
 	detachSourceRef.current = detachSource;
 	useEffect(() => () => {
@@ -534,6 +561,7 @@ export const usePlayerSourcePipeline = ({
 
 	return {
 		attachSource,
+		recoverHlsStall,
 		detachSource,
 		isSourceTokenCurrent,
 		clearHlsBootstrapDeadline,

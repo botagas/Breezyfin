@@ -179,6 +179,24 @@ describe('Dolby Vision playback safety', () => {
 });
 
 describe('explicit audio compatibility decisions', () => {
+	it.each([
+		['jpn', 'eng', true, 3],
+		[' JPN ', 'eng', true, 3],
+		['jpn', 'eng', false, 2],
+		['', 'eng', true, 2]
+	])('ranks alternatives for selected language %p before preference %p (same-language available: %p)', (language, preference, sameLanguageAvailable, expectedIndex) => {
+		const result = findSupportedAudioSwitch({
+			mediaSource: createDolbyVisionSource({audioStreams: [
+				{Index: 1, Codec: 'dts-hd', Language: language, Channels: 8},
+				{Index: 2, Codec: 'eac3', Language: 'eng', Channels: 6, IsDefault: true},
+				{Index: 3, Codec: sameLanguageAvailable ? 'aac' : 'dts', Language: 'jpn', Channels: 2}
+			]}),
+			selectedAudioStreamIndex: 1,
+			preferredAudioLanguage: preference
+		});
+		expect(result.proposedTrack.index).toBe(expectedIndex);
+	});
+
 	it('proposes a supported same-language alternative for DTS-HD', () => {
 		const result = findSupportedAudioSwitch({
 			mediaSource: createDolbyVisionSource({
@@ -196,6 +214,18 @@ describe('explicit audio compatibility decisions', () => {
 			selectedTrack: expect.objectContaining({index: 1, codec: 'dts-hd'}),
 			proposedTrack: expect.objectContaining({index: 2, codec: 'eac3'})
 		});
+	});
+
+	it('recognizes audio aliases when ranking a compatibility suggestion', () => {
+		const result = findSupportedAudioSwitch({
+			mediaSource: createDolbyVisionSource({audioStreams: [
+				{Index: 1, Codec: 'dts-hd', Language: 'kor'},
+				{Index: 2, Codec: 'aac', Language: 'ko'},
+				{Index: 3, Codec: 'eac3', Language: 'eng', IsDefault: true}
+			]}),
+			selectedAudioStreamIndex: 1
+		});
+		expect(result.proposedTrack).toMatchObject({index: 2, language: 'ko'});
 	});
 
 	it('returns no decision when no supported alternative exists', () => {

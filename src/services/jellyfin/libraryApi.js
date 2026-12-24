@@ -165,10 +165,10 @@ export const getItemFilterTags = async (service, parentId, itemTypes) => {
 	return data.Tags.filter((tag) => typeof tag === 'string');
 };
 
-export const getItemDetails = async (service, itemId) => {
+export const getItemDetails = async (service, itemId, {includeTrickplay = false} = {}) => {
 	try {
 		return await service._request(
-			`/Users/${service.userId}/Items/${itemId}?fields=Overview,Genres,People,Studios,MediaStreams`,
+			`/Users/${service.userId}/Items/${itemId}?fields=Overview,Genres,People,Studios,MediaStreams${includeTrickplay ? ',Trickplay' : ''}`,
 			{
 				context: 'getItem'
 			}

@@ -1,7 +1,5 @@
 import {
-	DEFAULT_ASS_PLAY_RES_X,
-	DEFAULT_ASS_PLAY_RES_Y,
-	normalizeAssPlayResValue
+	normalizeAssPlayRes
 } from './subtitleRendererAssDimensions';
 
 const normalizePositive = (value, fallback = 0) => {
@@ -11,6 +9,19 @@ const normalizePositive = (value, fallback = 0) => {
 
 const ASS_CUE_SAFE_INLINE_RATIO = 0.02;
 const ASS_CUE_SAFE_BLOCK_RATIO = 0.02;
+
+export const getSubtitleControlsOffset = ({cueRect, stageRect, controlsRect, placement = 'bottom'} = {}) => {
+	if (![cueRect?.top, cueRect?.bottom, stageRect?.top, stageRect?.height,
+		controlsRect?.top, controlsRect?.height].every(Number.isFinite) || controlsRect.height <= 0) return 0;
+	if (placement === 'top') {
+		const topOverlap = controlsRect.top + controlsRect.height + stageRect.height * ASS_CUE_SAFE_BLOCK_RATIO - cueRect.top;
+		const availableShift = Math.max(0, stageRect.top + stageRect.height - cueRect.bottom);
+		return Math.min(availableShift, Math.max(0, topOverlap));
+	}
+	const overlap = controlsRect.top - stageRect.height * ASS_CUE_SAFE_BLOCK_RATIO - cueRect.bottom;
+	const availableLift = Math.min(0, stageRect.top - cueRect.top);
+	return Math.max(availableLift, Math.min(0, overlap));
+};
 
 export const getSubtitleVideoMetrics = ({videoElement = null, mediaSource = null} = {}) => {
 	const videoStream = Array.isArray(mediaSource?.MediaStreams)
@@ -79,13 +90,9 @@ const getCueScriptGeometry = (cue = {}) => cue.scriptGeometry || {};
 export const getAssCoordinatePlane = (cue = {}, stageGeometry = {}) => {
 	const scriptGeometry = getCueScriptGeometry(cue);
 	const positionedGeometry = cue.absolutePosition || cue.clip || cue.sourceFontSize || cue.sourceMargins || cue.drawing || {};
-	const playResX = normalizeAssPlayResValue(
+	const {playResX, playResY} = normalizeAssPlayRes(
 		scriptGeometry.playResX ?? positionedGeometry.playResX,
-		DEFAULT_ASS_PLAY_RES_X
-	);
-	const playResY = normalizeAssPlayResValue(
-		scriptGeometry.playResY ?? positionedGeometry.playResY,
-		DEFAULT_ASS_PLAY_RES_Y
+		scriptGeometry.playResY ?? positionedGeometry.playResY
 	);
 	const stageWidth = normalizePositive(stageGeometry.width, normalizePositive(stageGeometry.viewportWidth, 1920));
 	const stageHeight = normalizePositive(stageGeometry.height, normalizePositive(stageGeometry.viewportHeight, 1080));
@@ -133,6 +140,14 @@ export const isSourceAuthoredAssCue = (cue = {}) => Boolean(
 	cue.activeSourceStyle?.transform
 );
 
+export const isSubtitleDialogueCue = (cue = {}) => (
+	['top', 'bottom'].includes(cue.placement || 'bottom') &&
+	!cue.controlsProtected &&
+	!isSourceAuthoredAssCue(cue) &&
+	!cue.transforms?.length &&
+	!(cue.runLines || []).some(line => line.some(run => run.karaoke || run.style?.transform))
+);
+
 const isAssPositionOutsidePlane = (position = {}) => {
 	const xPercent = Number(position.xPercent);
 	const yPercent = Number(position.yPercent);
@@ -145,6 +160,9 @@ const isAssPositionOutsidePlane = (position = {}) => {
 
 export const getAssCueContainmentPolicy = (cue = {}) => {
 	const sourceAuthored = isSourceAuthoredAssCue(cue);
+	if (cue.layoutMode === 'ass' && !sourceAuthored) {
+		return {contain: false, sourceAuthored: true, reason: 'authored-margins'};
+	}
 	if (cue.clip) {
 		return {contain: false, sourceAuthored, reason: 'authored-clip'};
 	}
@@ -197,6 +215,8 @@ export const getAssCueContainment = ({
 	stageRect,
 	preserveOverflow = false,
 	sourceAuthored = false,
+	anchorX = 0.5,
+	anchorY = 0.5,
 	safeInlineRatio = ASS_CUE_SAFE_INLINE_RATIO,
 	safeBlockRatio = ASS_CUE_SAFE_BLOCK_RATIO
 } = {}) => {
@@ -238,8 +258,8 @@ export const getAssCueContainment = ({
 	);
 	const scaledWidth = cueBounds.width * scale;
 	const scaledHeight = cueBounds.height * scale;
-	const scaledLeft = cueBounds.left + ((cueBounds.width - scaledWidth) / 2);
-	const scaledTop = cueBounds.top + ((cueBounds.height - scaledHeight) / 2);
+	const scaledLeft = cueBounds.left + ((cueBounds.width - scaledWidth) * anchorX);
+	const scaledTop = cueBounds.top + ((cueBounds.height - scaledHeight) * anchorY);
 	const scaledRight = scaledLeft + scaledWidth;
 	const scaledBottom = scaledTop + scaledHeight;
 	let offsetX = 0;

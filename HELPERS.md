@@ -4,6 +4,29 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
 
 ## How To Choose
 
+### Lightweight Subtitle Layout
+
+- `src/views/player-panel/utils/subtitleRendererAssSyntax.js` supplies shared override
+  boundaries, recognized tags, balanced transform parameters, and top-level argument
+  splitting. Its output is consumed during normalization, not on playback ticks.
+
+- `src/views/player-panel/hooks/useSubtitleCueFit.js` owns managed-caption bounds
+  measurement, font-ready and resize refresh, anchor-preserving visual scaling, and
+  cancellation on cue replacement or unmount. Authored ASS cues bypass managed fitting.
+  The hook may temporarily shift unpositioned top or bottom dialogue clear of the
+  corresponding measured controls bar. It preserves protected geometry, collision-stack
+  spacing, and saved offsets.
+- `src/views/player-panel/utils/subtitleRendererControls.js` marks matching multi-layer
+  ASS text composites during normalization. Matching text, timing, and margin geometry
+  across distinct layers remain fixed together if any component is protected from
+  controls avoidance. Ordinary inline colors and outlines do not disable dialogue movement.
+- `src/views/player-panel/utils/subtitleRendererMarkup.js` owns the safe caption-markup
+  sanitizer and structured inline runs. Raw ASS/SSA does not interpret HTML-like text.
+- `src/views/player-panel/utils/subtitleRendererAssDimensions.js` resolves PlayRes as a
+  pair before coordinate, margin, and font-size derivation.
+
+### Application Helpers
+
 Home launch handling uses `src/App/utils/homeLaunch.js` for validated early parameter capture
 and bounded session-scoped receipt deduplication, and `src/App/hooks/useHomePlaybackLaunch.js` for authenticated admission,
 pending account selection and cancellation. The hook reuses saved-session identity guards
@@ -46,7 +69,7 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Centralize PlayerPanel track-popup `data-track-index` click handlers | `usePlayerTrackPopupHandlers` |
 | Centralize PlayerPanel play/pause/retry/end command handlers | `usePlayerPlaybackCommands` |
 | Centralize PlayerPanel stop/focus control handlers | `usePlayerCoreControls` |
-| Centralize blocking Player decisions for unsupported audio switches, staged DV-to-HDR/SDR fallback, subtitle burn-in, and no-subtitle fallback | `usePlayerPlaybackDecision` |
+| Centralize blocking Player decisions for unsupported audio switches and audio-only conversion, staged DV-to-HDR/SDR fallback, subtitle burn-in, and no-subtitle fallback | `usePlayerPlaybackDecision` |
 | Centralize PlayerPanel layered back handling decisions | `usePlayerBackNavigation` |
 | Centralize PlayerPanel audio/subtitle popup disclosure wiring | `usePlayerDisclosures` |
 | Centralize PlayerPanel adjacent-episode checks + progress reporting ticker | `usePlayerEpisodeProgress` |
@@ -92,6 +115,7 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Guard delayed saved-session restoration against a replacement runtime session | `captureRuntimeSessionIdentity` / `isRuntimeSessionIdentityCurrent` |
 | Audio/subtitle preference pick + persist | `useTrackPreferences` |
 | Match Jellyfin, HLS, native media tracks, and cross-episode audio/subtitle intents with duplicate-language safety | `resolveRuntimeTrackIndex` / `resolveAudioTrackIndex` / `resolveSubtitleTrackIndex` / `applyNativeAudioTrackSelection` |
+| Compare equivalent ISO language codes without discarding script or region | `normalizeTrackLanguage` in `src/utils/trackLanguage.js` |
 | Derive Settings runtime capability labels from capability snapshot | `useRuntimeCapabilityLabels` |
 | Centralize Settings bootstrap data loading/effects | `useSettingsBootstrap` |
 | Centralize Settings panel disclosure/open-close wiring | `useSettingsDisclosures` |
@@ -545,16 +569,62 @@ usePlayerInteractionReveal({
 - File: `src/views/player-panel/hooks/usePlayerStartupCoordinator.js`
 - Purpose:
   - register and invalidate generation-bound source tokens
+  - use `prepareNativeAudio` in `src/views/player-panel/hooks/nativeAudioPreparation.js` for native audio
+    selection and audio replacement seeks. `ownsAudioPosition` prevents a second
+    seek from the metadata handler. If preparation fails, the clock rolls back or
+    the watchdog expires, retain the intended position for recovery. The shared
+    `pendingResumeRef` protects progress and stop reports until confirmation.
+    Only an active SyncPlay follower can override a saved audio transition position.
+    Audio switches use their transition snapshot. Runtime stalls use the live clock.
+    Registration protects nonzero targets before metadata, including HLS.js and
+    sources without native audio selection. A paused switch releases the target
+    when ready and restores protection on Play only if the user did not seek.
+    Defer HLS.js position restoration until the engine reports readiness.
+  - use `guardNativeResume` in `src/views/player-panel/utils/nativeResume.js`
+    to mute nonzero DirectPlay audio resumes during position verification. The
+    guard runs independently of diagnostics. Release the mute on confirmation or
+    pause before restoring the original mute state on failure or cancellation.
+  - with diagnostics enabled, use `observeStartupTimeline` for native audio resumes
+    that require forward progress. The `native-timeline` record contains the first
+    four playing samples, clock changes, buffer ranges and frame counter delta.
+    Samples use seconds for position and milliseconds since the play request.
+    The observer does not provide playback evidence or change startup deadlines.
+    `describeStreamRequest` reports requested codecs only. A server URL does not
+    confirm whether Jellyfin copied or encoded either stream.
+  - use `describePlaybackStall` before recovery to record media time, buffered
+    duration, frame count, enabled audio indices, readiness, and media error code
   - invoke the latest initial-audio fallback callback after discovery delays while
     rejecting replaced source tokens
+  - report initial native selection status, track counts, elapsed time, metadata and
+    first-track timing, media readiness, network state, buffered range count, and
+    media error code. An unavailable track list differs from an empty list. When a
+    user accepts a supported alternative, `usePlayerVideoLoader` passes
+    `newAudioSelection` to the recovery ledger for that load only. Automatic
+    replacements retain the existing retry limit.
   - combine source-engine, generation-matched client-subtitle, and SyncPlay readiness
   - request native playback after assignment without waiting for `canplay`
   - request HLS.js playback only after the first current-generation fragment is buffered
   - keep SyncPlay paused until its authoritative `Unpause`
   - accept `play()` resolution, `playing`, or genuine timeline movement only after the
-    current engine is ready and its `play()` request has been issued
+    current engine is ready and its `play()` request has been issued. A playing
+    native audio resume at a nonzero position requires timeline movement.
   - own the single post-`play()` startup deadline and DirectPlay fallback
-  - finalize loading/reporting exactly once
+  - finalize engine startup and reporting once per source. For local starts
+    outside native resume verification, `src/views/player-panel/utils/playbackReveal.js`
+    observes 250 ms of cumulative media movement with current frame data.
+    Seeking resets the baseline. Replacement and teardown cancel the observer.
+    A 30-second limit after confirmation prevents an indefinite cover.
+    Both reveal paths use `src/views/player-panel/utils/startupAudio.js` to mute
+    the video element before play. Cancellation pauses the source before restoring
+    the original mute state. The helper must not change system volume.
+  - `src/views/player-panel/utils/transitionPreview.js` selects a bounded sprite
+    sheet and frame for the active version. Match source UUIDs regardless of case
+    and hyphenation. `getTrickplayTileUrl` requests the JPEG without WebP negotiation.
+  - `src/views/player-panel/hooks/useTransitionPreview.js` uses the manifest from
+    Details or the resume refresh. An empty object means the lookup found no
+    previews. If metadata is missing, request `getItem` with `includeTrickplay`
+    independently. Reuse the lookup and one sheet for the current server, user,
+    item and source across audio switches and recovery. Ignore stale responses.
 
   HLS engine bootstrap, client-rendered subtitle preparation, and post-`play()` progress
   use independent 30-, 15-, and 12-second deadlines. Server burn-in bypasses the client
@@ -568,7 +638,15 @@ usePlayerInteractionReveal({
   - show persistent switching status immediately and bound the best-effort paused-progress
     reporting barrier to five seconds
   - serialize one runtime audio transition and lock Player actions other than Back
-  - commit one replacement source only after negotiation succeeds
+  - pass the pre-prompt position and play state through `audioSnapshot` when the
+    user accepts a compatible track or video-copy audio conversion during playback.
+    Pass `audioOnlyTranscode` only for confirmed conversion. Preserve SyncPlay authority.
+    If the alternative is already active on the same source generation, save the
+    preference and restore the previous play state without attaching another source.
+  - record requested, negotiated, and applied indices, pause state, and elapsed
+    time in transition diagnostics. Startup diagnostics distinguish overlay
+    dismissal from confirmed progress.
+  - commit a replacement after negotiation and allow one server retry for native selection failure
   - restore metadata position before releasing startup and preserve the prior play state
   - save the selected preference only after the replacement becomes ready
   - restore the previous source in a fresh paused generation after post-swap failure
@@ -577,7 +655,7 @@ usePlayerInteractionReveal({
     or failed replacement session before decision handoff, cancellation, or rollback
   - use the SyncPlay bridge's server-clock position and wait for Ready/Unpause authority
   - use DirectPlay, DirectStream, or Transcode negotiation for replacement playback
-  - select the native audio track before startup completes for a non-default DirectPlay track
+  - use `needsNativeAudioSelection` for explicit multi-track DirectPlay and implicit non-default selections
 
   Native runtime changes must use this hook rather than enabling `AudioTrackList` and
   waiting an arbitrary delay. HLS.js remains in `usePlayerSeekAndTrackSwitching` because
@@ -588,6 +666,9 @@ usePlayerInteractionReveal({
 - Purpose:
   - report `PlaybackStart` once per item/session/generation
   - serialize progress, pause, seek, and stop reporting
+  - `usePlayerCoreControls` captures the stop before video teardown. It uses the last
+    recorded position if the video ref is gone. A null session ref means there is
+    nothing to report, not that Jellyfin omitted the session ID.
   - coalesce timer ticks while preserving the latest forced state; forced callers await
     their queued report attempt rather than the request that happened to be active
   - stop captured superseded sessions through immutable session metadata without stopping
@@ -618,7 +699,9 @@ usePlayerInteractionReveal({
 - File: `src/views/player-panel/hooks/usePlayerSeekAndTrackSwitching.js`
 - Purpose: centralize seek behavior and track switching reload/session-override behavior for HLS/direct/transcode flows:
   - explicit same-item stream indexes replace stale cross-item semantic intents;
-  - HLS.js audio/subtitle assignments are registered before mutation and committed only
+  - Off disables local rendering, HLS.js subtitles, and native captions in place.
+    Removing burned-in subtitles requires source replacement;
+  - HLS.js audio/subtitle track selections are registered before mutation and committed only
     after the matching current-generation switch event;
   - failed/timed-out HLS audio changes enter `usePlayerAudioTransition`;
   - native runtime audio changes always enter the controlled prepare/swap flow.
@@ -1122,6 +1205,13 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
     the admitted load as the identity handoff.
 - `src/views/player-panel/hooks/usePlayerLifecycleEffects.js`
   - centralizes player lifecycle effects (item bootstrap, control hide timers, stall watchdog, focus/cleanup timers).
+- `src/views/player-panel/hooks/usePlayerStallMonitor.js`
+  - samples the current source every three seconds after startup. Twelve seconds
+    without timeline or buffer progress triggers direct recovery or `recoverHlsStall`.
+    Wait for one direct recovery at a time. If recovery fails or is unavailable,
+    show Retry and Back only for the same source while playback remains stalled.
+  - `describePlaybackStall` records buffer, frame, engine and requested video codec
+    evidence without source URLs. Player keeps at most 150 diagnostic entries per item.
 - `src/views/player-panel/hooks/useNativeSyncPlay.js`
   - timing-only adapter for the currently attached video; app-level membership, queue,
     navigation, suspension, and replacement decisions live in
@@ -1275,3 +1365,28 @@ The existing animation-frame measurement uses that stage for first-cue containme
 - `src/utils/homeContentCache.js` stores Home content for Back navigation. Cache identity
   includes the runtime session generation. Writes preserve the successful fetch time.
   Session teardown clears the cache. Failed refreshes retain stale content for retry.
+
+### `useSettingsHelp`
+- File: `src/views/settings-panel/hooks/useSettingsHelp.js`
+- Purpose: retain technical help content through Popup hide and restore the originating
+  sibling help action only while Settings remains active.
+- The hook uses the Settings disclosure map so panel Back closes help before navigation.
+
+### Playback startup timing
+- File: `src/utils/playbackStartupSettings.js`
+- `normalizeNativeHlsStartupTimeoutSeconds` accepts only the five supported timeout
+  choices and returns the persisted string value. The default is ten seconds.
+- `getPlaybackStartTimeoutMs` in `src/views/player-panel/utils/playerStartupState.js`
+  extends the post-play watchdog only for a fallback-eligible native-HLS source token.
+
+### Skip prompt presentation
+- File: `src/views/player-panel/utils/skipPromptPresentation.js`
+- `getSkipPromptPresentation` combines requested visibility, media-position eligibility,
+  and blocking playback state. Player rendering, focus, shortcuts, and Back must use
+  the derived visibility instead of the requested state.
+
+### libbitsub PGS lifecycle packaging patch
+- File: `scripts/subtitle-assets/libbitsubLifecyclePatch.cjs`
+- The asset preparation script patches only reviewed libbitsub 1.10.1 PGS source.
+  Pristine and patched hashes reject source drift. Runtime guards prevent deferred
+  parsing and load notifications after disposal. See WA-011 in `WORKAROUNDS.md`.

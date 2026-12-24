@@ -8,6 +8,7 @@ export const createPlaybackRuntimeContext = ({
 	selectedAudioTrack,
 	selectedSubtitleTrack,
 	playbackOptions,
+	resumeSeconds = 0,
 	audioTransition = null,
 	requiresInitialNativeAudioSelection = false
 }) => Object.freeze({
@@ -21,6 +22,7 @@ export const createPlaybackRuntimeContext = ({
 	selectedAudioTrack,
 	selectedSubtitleTrack,
 	playbackOptions: Object.freeze({...playbackOptions}),
+	resumeSeconds: Math.max(0, Number(resumeSeconds) || 0),
 	audioTransition: audioTransition ? Object.freeze({...audioTransition}) : null,
 	requiresInitialNativeAudioSelection: requiresInitialNativeAudioSelection === true
 });
@@ -47,6 +49,8 @@ export const createNativePlaybackSourceToken = ({
 	engine = 'native',
 	sourceGeneration = runtimeContext?.generation,
 	serverBurnIn = false,
+	nativeHlsFallbackTimeoutMs = 0,
+	runtimeResumeSeconds = null,
 	attachedAtEpochMs = Date.now(),
 	attachedAtEventTime = (
 		typeof performance !== 'undefined' &&
@@ -63,6 +67,8 @@ export const createNativePlaybackSourceToken = ({
 	sourceUrl: String(sourceUrl || ''),
 	engine,
 	serverBurnIn: serverBurnIn === true,
+	nativeHlsFallbackTimeoutMs,
+	runtimeResumeSeconds,
 	attachedAtEpochMs,
 	attachedAtEventTime
 });

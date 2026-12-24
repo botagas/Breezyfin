@@ -2,7 +2,7 @@ import {act, renderHook} from '@testing-library/react';
 
 import {usePlayerMediaEventHandlers} from '../usePlayerMediaEventHandlers';
 
-const createProps = () => {
+const createProps = (context = {}) => {
 	const video = document.createElement('video');
 	Object.defineProperty(video, 'currentTime', {configurable: true, writable: true, value: 0});
 	Object.defineProperty(video, 'paused', {configurable: true, writable: true, value: true});
@@ -10,7 +10,8 @@ const createProps = () => {
 		generation: 4,
 		itemId: 'item-1',
 		mediaSourceId: 'source-1',
-		playMethod: 'DirectPlay'
+		playMethod: 'DirectPlay',
+		...context
 	});
 	const sourceToken = Object.freeze({
 		generation: 4,
@@ -63,6 +64,42 @@ const createProps = () => {
 };
 
 describe('usePlayerMediaEventHandlers', () => {
+	it.each([0, 1366.846])('uses the admitted position instead of stale item metadata: %s', resumeSeconds => {
+		const view = createProps({resumeSeconds});
+		view.props.item.UserData = {PlaybackPositionTicks: 17548100000};
+		const {result} = renderHook(() => usePlayerMediaEventHandlers(view.props));
+		act(() => result.current.handleLoadedMetadata({currentTarget: view.video}));
+		expect(view.video.currentTime).toBe(resumeSeconds);
+	});
+
+	it('delivers startup evidence without publishing preroll to the UI or skip segments', () => {
+		const {props, video} = createProps({requiresInitialNativeAudioSelection: true});
+		props.pendingResumeRef = {current: 1366.846};
+		video.paused = false;
+		video.currentTime = 1347.208;
+		const {result} = renderHook(() => usePlayerMediaEventHandlers(props));
+		act(() => result.current.handleTimeUpdate({currentTarget: video}));
+		expect(props.onPlaybackEvidence).toHaveBeenCalled();
+		expect(props.setCurrentTime).not.toHaveBeenCalled();
+		expect(props.checkSkipSegments).not.toHaveBeenCalled();
+		props.pendingResumeRef.current = null;
+		video.currentTime = 1367.256;
+		act(() => result.current.handleTimeUpdate({currentTarget: video}));
+		expect(props.setCurrentTime).toHaveBeenCalledWith(1367.256);
+		expect(props.checkSkipSegments).toHaveBeenCalledWith(1367.256);
+	});
+
+	it.each([{requiresInitialNativeAudioSelection: true}, {audioTransition: {id: 'switch', seekSeconds: 42}}])(
+		'leaves audio startup seeks to the coordinator: %j', (context) => {
+			const view = createProps(context);
+			view.props.playbackOverrideRef.current = {seekSeconds: 42};
+			const {result} = renderHook(() => usePlayerMediaEventHandlers(view.props));
+			act(() => result.current.handleLoadedMetadata({currentTarget: view.video}));
+			expect(view.video.currentTime).toBe(0);
+			expect(view.props.appendPlaybackDiagnostic).toHaveBeenCalled();
+		}
+	);
+
 	it('accepts only genuine unpaused timeline progress as startup evidence', () => {
 		const view = createProps();
 		const {result} = renderHook(() => usePlayerMediaEventHandlers(view.props));

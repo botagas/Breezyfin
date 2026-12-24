@@ -173,11 +173,11 @@ describe('playbackApi', () => {
 			}
 		]
 	});
-	const arrangeExplicitDtsAudioFallback = () => {
+	const arrangeExplicitDtsAudioFallback = (params = '', video = 'copy') => {
 		const source = createDvSourceWithAudioFallbackCandidate({
 			supportsDirectPlay: true,
 			supportsDirectStream: true,
-			transcodingUrl: '/Videos/item-1/master.m3u8?VideoCodec=copy&TranscodeReasons=AudioCodecNotSupported',
+			transcodingUrl: '/Videos/item-1/master.m3u8?VideoCodec=' + video + '&TranscodeReasons=AudioCodecNotSupported' + params,
 			defaultAudioStreamIndex: 0
 		});
 		source.MediaStreams[1] = {
@@ -488,7 +488,7 @@ describe('playbackApi', () => {
 		expect(playbackInfo?.__breezyfin?.dynamicRange?.id).toBe('DV');
 	});
 
-	it('keeps direct-audio probe selection when probing fMP4-HLS sources', async () => {
+	it('keeps the language-matched direct-audio probe selection when probing fMP4-HLS sources', async () => {
 		const service = createService();
 		const sourceWithUnsupportedDefaultAudio = createMediaSource('SDR', {
 			id: 'source-audio-probe',
@@ -499,7 +499,8 @@ describe('playbackApi', () => {
 			defaultAudioStreamIndex: 0,
 			audioStreams: [
 				{Codec: 'truehd', Index: 0, IsDefault: true},
-				{Codec: 'eac3', Index: 1, IsDefault: false}
+				{Codec: 'eac3', Index: 2, Language: 'eng'},
+				{Codec: 'eac3', Index: 1, Language: 'kor'}
 			]
 		});
 		global.fetch
@@ -545,6 +546,7 @@ describe('playbackApi', () => {
 
 		const playbackInfo = await getItemPlaybackInfo(service, 'item-1', {
 			enableFmp4HlsContainerPreference: true,
+			preferredAudioLanguage: 'ko',
 			enableDiagnostics: true
 		});
 		const audioProbePayload = JSON.parse(global.fetch.mock.calls[1][1].body);
@@ -1024,6 +1026,43 @@ describe('playbackApi', () => {
 		expect(playbackInfo?.__breezyfin?.playMethod).toBe('Transcode');
 	});
 
+	it.each([['hevc', 'video-copy-unconfirmed'], ['copy', 'subtitle-encode']])('explains unsafe %s audio conversion without exposing the URL', async (video, reason) => {
+		arrangeExplicitDtsAudioFallback('&AudioStreamIndex=0&AudioCodec=aac,ac3&SubtitleMethod=Encode', video);
+		const info = await getItemPlaybackInfo(createService(), 'item-1', {
+			audioStreamIndex: 0, enableTranscoding: true, enableDiagnostics: true
+		});
+		expect(info.__breezyfin.requiredDecision.canTranscodeAudio).toBe(false);
+		const entry = info.__breezyfin.diagnostics.find(({stage}) => stage === 'unsupported-audio-decision');
+		expect(entry.message).toContain(reason);
+		expect(entry.message).not.toContain('master.m3u8');
+	});
+
+	it.each([true, false])('offers validated audio conversion only when enabled (%s)', async (enableTranscoding) => {
+		arrangeExplicitDtsAudioFallback('&AudioStreamIndex=0&AudioCodec=aac');
+		const info = await getItemPlaybackInfo(createService(), 'item-1', {audioStreamIndex: 0, enableTranscoding});
+		expect(info.__breezyfin.requiredDecision.canTranscodeAudio).toBe(enableTranscoding);
+	});
+
+	it('converts only the requested audio without prompting again', async () => {
+		arrangeExplicitDtsAudioFallback('&AudioStreamIndex=0&AudioCodec=aac');
+		const info = await getItemPlaybackInfo(createService(), 'item-1', {
+			audioStreamIndex: 0, audioOnlyTranscode: true
+		});
+		expect(info.__breezyfin.requiredDecision).toBeNull();
+		expect(info.__breezyfin.playMethod).toBe('Transcode');
+		expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+			EnableDirectPlay: false, EnableDirectStream: false, AllowVideoStreamCopy: true,
+			AllowAudioStreamCopy: false, AudioStreamIndex: 0
+		});
+	});
+
+	it.each(['AudioStreamIndex=1', 'AudioStreamIndex=0&SubtitleMethod=Encode'])('rejects unsafe conversion: %s', async (params) => {
+		arrangeExplicitDtsAudioFallback('&AudioCodec=aac&' + params);
+		await expect(getItemPlaybackInfo(createService(), 'item-1', {
+			audioStreamIndex: 0, audioOnlyTranscode: true
+		})).rejects.toThrow('could not convert');
+	});
+
 	it('requires confirmation before replacing an explicitly selected DTS-HD track', async () => {
 		const service = createService();
 		arrangeExplicitDtsAudioFallback();
@@ -1037,6 +1076,28 @@ describe('playbackApi', () => {
 			selectedTrack: expect.objectContaining({index: 0, codec: 'dts-hd'}),
 			proposedTrack: expect.objectContaining({index: 1, codec: 'ac3'})
 		}));
+	});
+
+	it('offers compatible Japanese audio before the saved English preference without changing the explicit selection', async () => {
+		const service = createService();
+		const source = createMediaSource('DV', {
+			supportsDirectPlay: true,
+			supportsDirectStream: true,
+			defaultAudioStreamIndex: 0,
+			audioStreams: [
+				{Index: 0, Codec: 'dts-hd', Language: 'jpn', Channels: 8},
+				{Index: 1, Codec: 'eac3', Language: 'eng', Channels: 6, IsDefault: true},
+				{Index: 2, Codec: 'aac', Language: 'jpn', Channels: 2}
+			]
+		});
+		global.fetch.mockResolvedValue({ok: true, json: async () => ({MediaSources: [source]})});
+		const playbackInfo = await getItemPlaybackInfo(service, 'item-1', {audioStreamIndex: 0, preferredAudioLanguage: 'eng'});
+		expect(playbackInfo.__breezyfin.requiredDecision).toEqual(expect.objectContaining({
+			type: 'unsupported-audio-switch',
+			selectedTrack: expect.objectContaining({index: 0, language: 'jpn'}),
+			proposedTrack: expect.objectContaining({index: 2, language: 'jpn'})
+		}));
+		expect(JSON.parse(global.fetch.mock.calls[0][1].body).AudioStreamIndex).toBe(0);
 	});
 
 	it('does not auto-replace an unsupported audio track remapped from explicit intent', async () => {

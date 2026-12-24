@@ -10,6 +10,7 @@ jest.mock('../../../../services/jellyfinService', () => ({
 import {act, renderHook, waitFor} from '@testing-library/react';
 
 import jellyfinService from '../../../../services/jellyfinService';
+import {usePlayerCoreControls} from '../usePlayerCoreControls';
 import {usePlayerPlaybackReporter} from '../usePlayerPlaybackReporter';
 
 const createDeferred = () => {
@@ -42,6 +43,100 @@ const createProps = () => ({
 describe('usePlayerPlaybackReporter', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
+	});
+
+	const renderControls = (props) => {
+		props.getPlaybackSessionContext = () => ({...props.playbackSessionRef.current});
+		return renderHook(() => {
+			const reporter = usePlayerPlaybackReporter(props);
+			return usePlayerCoreControls({
+				...props,
+				...reporter,
+				startupDeadlineTimerRef: {current: null},
+				detachPlaybackSource: () => { if (props.videoRef.current) props.videoRef.current.currentTime = 0; }
+			});
+		});
+	};
+
+	it('detaches immediately but waits for the intended stop report on Back', async () => {
+		const props = createProps();
+		props.pendingResumeRef = {current: 609};
+		const report = createDeferred();
+		jellyfinService.reportPlaybackStopped.mockReturnValueOnce(report.promise);
+		const {result} = renderControls(props);
+		const navigate = jest.fn();
+		const stopped = result.current.handleStop({waitForReport: true}).then(navigate);
+		expect(props.videoRef.current.currentTime).toBe(0);
+		await waitFor(() => expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalled());
+		expect(jellyfinService.reportPlaybackStopped.mock.calls[0][1]).toBe(6090000000);
+		expect(navigate).not.toHaveBeenCalled();
+		report.resolve(true);
+		await stopped;
+		expect(navigate).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps the intended resume position on progress and Back during unconfirmed preroll', async () => {
+		const props = createProps();
+		props.videoRef.current.currentTime = 1347.007;
+		props.pendingResumeRef = {current: 1366.846};
+		const {result: reporter} = renderHook(() => usePlayerPlaybackReporter(props));
+		await act(async () => { await reporter.current.reportPlaybackProgressNow(true); });
+		expect(jellyfinService.reportPlaybackProgress.mock.calls[0][1]).toBe(13668460000);
+		const {result} = renderControls(props);
+		await act(async () => { await result.current.handleStop(); });
+		expect(jellyfinService.reportPlaybackStopped.mock.calls[0][1]).toBe(13668460000);
+	});
+
+	it.each(['session-1', null])('reports the real position once on Back then cleanup (session %s)', async (playSessionId) => {
+		const props = createProps();
+		props.playbackSessionRef.current.playSessionId = playSessionId;
+		props.videoRef.current.currentTime = 713.25;
+		const {result} = renderControls(props);
+		await act(async () => {
+			await result.current.handleStop();
+			await result.current.handleStop();
+		});
+		expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalledTimes(1);
+		expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalledWith(
+			'item-1', 7132500000, expect.objectContaining({playSessionId})
+		);
+	});
+
+	it('reports the intended resume position once when discovery fails before seeking', async () => {
+		const props = createProps();
+		props.videoRef.current.currentTime = 0;
+		const {result} = renderControls(props);
+		await act(async () => {
+			await result.current.handleStop({positionSeconds: 2700});
+			await result.current.handleStop();
+		});
+		expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalledTimes(1);
+		expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalledWith(
+			'item-1', 27000000000, expect.objectContaining({playSessionId: 'session-1'})
+		);
+	});
+
+	it('uses the last position on unmount if the video ref is already cleared', async () => {
+		const props = createProps();
+		props.videoRef.current = null;
+		props.lastProgressRef = {current: {time: 73}};
+		const {result} = renderControls(props);
+		await act(async () => { await result.current.handleStop(); });
+		expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalledWith(
+			'item-1', 730000000, expect.objectContaining({playSessionId: 'session-1'})
+		);
+	});
+
+	it('ignores cleanup before session assignment but allows a real stop at zero', async () => {
+		const props = createProps();
+		const session = props.playbackSessionRef.current;
+		props.playbackSessionRef.current = null;
+		const {result} = renderControls(props);
+		await act(async () => { await result.current.handleStop(); });
+		expect(jellyfinService.reportPlaybackStopped).not.toHaveBeenCalled();
+		props.playbackSessionRef.current = session;
+		await act(async () => { await result.current.handleStop(); });
+		expect(jellyfinService.reportPlaybackStopped).toHaveBeenCalledWith('item-1', 0, session);
 	});
 
 	it('reports PlaybackStart once for the active item, session, and generation', async () => {

@@ -1,6 +1,7 @@
 /* global __dirname */
 
 const fs = require('fs');
+const {validateLibbitsubRendererChunk} = require('./subtitle-assets/libbitsubLifecyclePatch.cjs');
 const path = require('path');
 const {
 	validateJassubCanvas2dWorkerSource,
@@ -84,6 +85,9 @@ const transpileExperimentalRendererChunks = () => {
 		const chunkPath = path.join(outputDir, chunkName);
 		const source = fs.readFileSync(chunkPath, 'utf8');
 		const transformed = transpileChunk(source);
+		if (chunkName.startsWith('chunk.subtitle-renderer-libbitsub.')) {
+			validateLibbitsubRendererChunk(transformed || source);
+		}
 		if (transformed && transformed !== source) {
 			fs.writeFileSync(chunkPath, transformed);
 		}

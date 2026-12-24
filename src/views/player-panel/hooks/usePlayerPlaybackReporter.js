@@ -4,8 +4,8 @@ import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {getRuntimeSuspended} from '../../../hooks/useRuntimeSuspension';
 import jellyfinService from '../../../services/jellyfinService';
 
-const getPositionTicks = (video) => Math.floor(
-	Math.max(0, Number(video?.currentTime) || 0) * JELLYFIN_TICKS_PER_SECOND
+const getPositionTicks = (seconds) => Math.floor(
+	Math.max(0, Number(seconds) || 0) * JELLYFIN_TICKS_PER_SECOND
 );
 
 const MAX_STOPPED_SESSION_KEYS = 32;
@@ -15,6 +15,7 @@ const getPlaySessionId = (snapshot) => (
 );
 
 export const usePlayerPlaybackReporter = ({
+	pendingResumeRef,
 	item,
 	videoRef,
 	progressIntervalRef,
@@ -41,11 +42,11 @@ export const usePlayerPlaybackReporter = ({
 			itemId: item?.Id || null,
 			generation: playbackGenerationRef.current,
 			playSessionId: session?.playSessionId || session?.PlaySessionId || null,
-			positionTicks: getPositionTicks(videoRef.current),
+			positionTicks: getPositionTicks(pendingResumeRef?.current ?? videoRef.current?.currentTime),
 			session,
 			...overrides
 		};
-	}, [getPlaybackSessionContext, item?.Id, playbackGenerationRef, videoRef]);
+	}, [getPlaybackSessionContext, item?.Id, pendingResumeRef, playbackGenerationRef, videoRef]);
 
 	const enqueue = useCallback((operation) => {
 		reportChainRef.current = reportChainRef.current

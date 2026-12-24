@@ -177,6 +177,17 @@ describe('playbackPlan', () => {
 		});
 	});
 
+	it.each([1, 13])('enforces explicit stream %i even when Jellyfin echoes it as default', (index) => {
+		const playbackInfo = createInfo();
+		const source = playbackInfo.MediaSources[0];
+		source.DefaultAudioStreamIndex = index;
+		source.MediaStreams[1].Language = 'jpn';
+		source.MediaStreams[2] = {Type: 'Audio', Index: 13, Language: 'kor', Codec: 'aac'};
+		playbackInfo.__breezyfin.selectedAudioStreamIndex = index;
+		const plan = build({playbackInfo, playbackOptions: {audioStreamIndex: index}});
+		expect(plan.runtimeInput.requiresInitialNativeAudioSelection).toBe(true);
+	});
+
 	it('does not gate the IsDefault track when DefaultAudioStreamIndex is absent', () => {
 		const playbackInfo = createInfo();
 		delete playbackInfo.__breezyfin.selectedAudioStreamIndex;

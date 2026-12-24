@@ -1,3 +1,4 @@
+import {ownsAudioPosition} from './nativeAudioPreparation';
 import {useCallback} from 'react';
 import {redactSensitiveUrl} from '../../../utils/sensitiveData';
 
@@ -35,6 +36,7 @@ const isImageSubtitleBurnInPlaybackPath = ({video, mediaSourceData, currentSubti
 };
 
 export const usePlayerMediaEventHandlers = ({
+	pendingResumeRef,
 	item,
 	loading,
 	videoRef,
@@ -81,14 +83,15 @@ export const usePlayerMediaEventHandlers = ({
 
 	const handleLoadedMetadata = useCallback((event) => {
 		if (!isCurrentNativeEvent(event)) return;
-		if (videoRef.current) {
+		if (videoRef.current && !ownsAudioPosition(nativeSourceTokenRef.current)) {
 			const overrideSeek = playbackOverrideRef.current?.seekSeconds;
 			if (typeof overrideSeek === 'number') {
 				videoRef.current.currentTime = overrideSeek;
 				setCurrentTime(overrideSeek);
-			} else if (item?.UserData?.PlaybackPositionTicks) {
-				const startPosition = item.UserData.PlaybackPositionTicks / JELLYFIN_TICKS_PER_SECOND;
-				videoRef.current.currentTime = startPosition;
+			} else {
+				const startPosition = nativeSourceTokenRef.current.runtimeContext.resumeSeconds ??
+					(Number(item?.UserData?.PlaybackPositionTicks) || 0) / JELLYFIN_TICKS_PER_SECOND;
+				if (startPosition > 0) videoRef.current.currentTime = startPosition;
 				setCurrentTime(startPosition);
 			}
 		}
@@ -139,14 +142,16 @@ export const usePlayerMediaEventHandlers = ({
 		if (videoRef.current) {
 			const actualTime = videoRef.current.currentTime + seekOffsetRef.current;
 			const previousTime = Number(lastProgressRef.current?.time) || 0;
-			setCurrentTime(actualTime);
-			checkSkipSegments(actualTime);
 			lastProgressRef.current = {time: actualTime, timestamp: Date.now()};
-			if (videoRef.current.paused === false && Math.abs(actualTime - previousTime) >= 0.25) {
+			if (videoRef.current.paused === false && !videoRef.current.seeking &&
+				(actualTime - previousTime >= 0.25 || (ownsAudioPosition(nativeSourceTokenRef.current) && actualTime > previousTime))) {
 				onPlaybackEvidence?.('timeline-progress', nativeSourceTokenRef.current);
 			}
+			if (pendingResumeRef?.current != null) return;
+			setCurrentTime(actualTime);
+			checkSkipSegments(actualTime);
 		}
-	}, [checkSkipSegments, isCurrentNativeEvent, lastProgressRef, nativeSourceTokenRef, onPlaybackEvidence, seekOffsetRef, setCurrentTime, videoRef]);
+	}, [checkSkipSegments, isCurrentNativeEvent, lastProgressRef, nativeSourceTokenRef, onPlaybackEvidence, pendingResumeRef, seekOffsetRef, setCurrentTime, videoRef]);
 
 	const handleVideoPlaying = useCallback((event) => {
 		if (!isCurrentNativeEvent(event)) return;

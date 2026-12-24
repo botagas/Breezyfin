@@ -1,7 +1,10 @@
 import {useEffect} from 'react';
 import {buildMediaSegmentsLoadDiagnostic} from '../utils/playerDiagnostics';
+import {usePlayerStallMonitor} from './usePlayerStallMonitor';
 
 export const usePlayerLifecycleEffects = ({
+	allowPlaybackFocus = true,
+	stallMonitoringEnabled,
 	item,
 	resetRecoveryGuards,
 	playSessionRebuildAttemptsRef,
@@ -26,9 +29,8 @@ export const usePlayerLifecycleEffects = ({
 	lastInteractionRef,
 	setShowControls,
 	mediaSourceData,
-	isCurrentTranscoding,
-	lastProgressRef,
-	videoRef,
+	sourcePipelineControlRef,
+	showPlaybackError,
 	attemptTranscodeFallback,
 	skipFocusRetryTimerRef,
 	seekFeedbackTimerRef,
@@ -90,20 +92,11 @@ export const usePlayerLifecycleEffects = ({
 		return () => clearInterval(hideTimer);
 	}, [lastInteractionRef, playing, setShowControls, showAudioPopup, showControls, showSubtitlePopup]);
 
-	useEffect(() => {
-		if (!mediaSourceData || isCurrentTranscoding || !playing) return undefined;
-		const interval = setInterval(() => {
-			const now = Date.now();
-			const last = lastProgressRef.current;
-			if (playing && now - last.timestamp > 12000) {
-				if (videoRef.current && Math.abs(videoRef.current.currentTime - last.time) < 0.5) {
-					console.warn('[Player] Playback stall detected, attempting transcode fallback');
-					attemptTranscodeFallback('Playback stalled');
-				}
-			}
-		}, 5000);
-		return () => clearInterval(interval);
-	}, [attemptTranscodeFallback, isCurrentTranscoding, lastProgressRef, mediaSourceData, playing, videoRef]);
+	usePlayerStallMonitor({
+		active: Boolean(mediaSourceData && playing && stallMonitoringEnabled),
+		sourcePipelineControlRef, playbackStartedRef, attemptTranscodeFallback,
+		showPlaybackError, appendPlaybackDiagnostic
+	});
 
 	useEffect(() => () => {
 		if (skipFocusRetryTimerRef.current) {
@@ -125,6 +118,11 @@ export const usePlayerLifecycleEffects = ({
 		const becameHidden = !skipOverlayVisible && wasSkipOverlayVisibleRef.current;
 		wasSkipOverlayVisibleRef.current = skipOverlayVisible;
 
+		if (!skipOverlayVisible && skipFocusRetryTimerRef.current) {
+			clearTimeout(skipFocusRetryTimerRef.current);
+			skipFocusRetryTimerRef.current = null;
+		}
+		if (!allowPlaybackFocus) return undefined;
 		if (becameVisible) {
 			focusTimer = setTimeout(() => {
 				focusSkipOverlayAction();
@@ -146,6 +144,8 @@ export const usePlayerLifecycleEffects = ({
 			}
 		};
 	}, [
+		allowPlaybackFocus,
+		skipFocusRetryTimerRef,
 		focusPlayerWakeAction,
 		focusSkipOverlayAction,
 		lastInteractionRef,

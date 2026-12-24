@@ -2,6 +2,12 @@ export const PLAYER_SUBTITLE_STARTUP_TIMEOUT_MS = 15000;
 export const PLAYER_PLAYBACK_START_TIMEOUT_MS = 12000;
 export const PLAYER_HLS_ENGINE_STARTUP_TIMEOUT_MS = 30000;
 
+export const getPlaybackStartTimeoutMs = (sourceToken) => (
+	sourceToken?.engine === 'native-hls' && Number.isFinite(sourceToken.nativeHlsFallbackTimeoutMs)
+		? Math.max(PLAYER_PLAYBACK_START_TIMEOUT_MS, sourceToken.nativeHlsFallbackTimeoutMs)
+		: PLAYER_PLAYBACK_START_TIMEOUT_MS
+);
+
 export const isInterruptedPlaybackStartError = (error) => {
 	if (!error) return false;
 	if (error.name === 'AbortError') return true;

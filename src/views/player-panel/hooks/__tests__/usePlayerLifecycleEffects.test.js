@@ -70,4 +70,18 @@ describe('usePlayerLifecycleEffects skip overlay focus', () => {
 		expect(props.focusPlayerWakeAction).toHaveBeenCalledTimes(1);
 		expect(props.lastInteractionRef.current).toBeGreaterThan(0);
 	});
+	it('suppresses focus and cancels pending skip retries during loading', () => {
+		const props = createProps();
+		const {rerender} = renderHook((value) => usePlayerLifecycleEffects(value), {initialProps: props});
+		const pendingFocus = jest.fn();
+		props.skipFocusRetryTimerRef.current = setTimeout(pendingFocus, 40);
+		rerender({...props, allowPlaybackFocus: false, skipOverlayVisible: false});
+		act(() => { jest.advanceTimersByTime(100); });
+		expect(props.focusSkipOverlayAction).not.toHaveBeenCalled();
+		expect(props.focusPlayerWakeAction).not.toHaveBeenCalled();
+		expect(props.setShowControls).not.toHaveBeenCalled();
+		expect(pendingFocus).not.toHaveBeenCalled();
+		expect(props.skipFocusRetryTimerRef.current).toBeNull();
+	});
+
 });

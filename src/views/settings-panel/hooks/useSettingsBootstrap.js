@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
+import {normalizeNativeHlsStartupTimeoutSeconds} from '../../../utils/playbackStartupSettings';
 
 import {HOME_ROW_ORDER} from '../../../constants/homeRows';
 import jellyfinService from '../../../services/jellyfinService';
@@ -173,6 +174,7 @@ export const useSettingsBootstrap = ({
 			setSettings({
 				...DEFAULT_SETTINGS,
 				...parsedWithoutLegacyFmp4Preference,
+				nativeHlsStartupTimeoutSeconds: normalizeNativeHlsStartupTimeoutSeconds(parsed.nativeHlsStartupTimeoutSeconds),
 				capabilityProbeRefreshDays,
 				assSubtitleRenderer,
 				bitmapSubtitleRenderer,

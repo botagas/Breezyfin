@@ -2,7 +2,7 @@ import {useCallback, useEffect, useState} from 'react';
 
 import {createPlaybackDiagnostic} from '../../../utils/playbackDiagnostics';
 
-const MAX_RUNTIME_DIAGNOSTICS = 40;
+const MAX_RUNTIME_DIAGNOSTICS = 150;
 
 export const usePlayerRuntimeDiagnostics = ({enabled = false, itemId = null} = {}) => {
 	const [diagnostics, setDiagnostics] = useState([]);
