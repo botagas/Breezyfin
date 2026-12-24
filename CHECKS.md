@@ -386,3 +386,14 @@ These checks do not apply to ordinary built-in Home rows.
 - Recover from a crash with missing or expired saved credentials. Complete manual sign-in,
   then activate a fresh Home card. The old crash action must not block playback or restore
   another account's navigation. Repeat with an unavailable user lookup and Return Home recovery.
+
+## Home profile link v1
+
+Use a test account and a compatible Home helper. Follow [the handoff](PROFILE_LINK.md).
+Check cold and warm starts with the pointer and 5-way input. Confirm that Cancel
+has focus before approval. Test Back, stale codes, duplicate launches, a different
+server, sign-out, session replacement, hiding and active playback. No rejected
+request may authorize a new session. Check an in-flight cancellation separately
+because the server may already have approved the code. Verify that only Home
+changes profile after confirmation. Then launch a normal media card and check
+Player Back, Details focus and Home. Keep secrets and codes out of test reports.

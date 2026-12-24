@@ -6,6 +6,7 @@
     "main": "index.html",
     "title": "Breezyfin",
     "breezyfinLaunchVersion": 1,
+    "breezyfinProfileLinkVersion": 1,
     "icon": "icon.png",
     "requiredPermissions": [
         "time.query",

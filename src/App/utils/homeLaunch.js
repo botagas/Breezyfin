@@ -1,3 +1,5 @@
+import {parseProfileLink} from './homeProfileLink';
+
 const GUID = /^[0-9a-f]{32}$/i;
 const RECEIPTS_KEY = 'breezyfin-home-launch-receipts-v1';
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -9,6 +11,7 @@ export const parseHomeLaunch = (params) => {
 		if (params.length > 8192) throw new Error('The Home playback request is invalid.');
 		try { params = JSON.parse(params); } catch (_) { throw new Error('The Home playback request is invalid.'); }
 	}
+	if (params?.breezyfinProfileLink) return parseProfileLink(params.breezyfinProfileLink);
 	if (!params?.breezyfinHome) return null;
 	const value = params.breezyfinHome;
 	const itemId = normalizeId(value.itemId);

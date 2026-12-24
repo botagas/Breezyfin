@@ -27,7 +27,8 @@ const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidde
 		<div ref={content} className={popupStyles.popupSurface}>
 			<BodyText>{notice?.message || ''}</BodyText>
 			{notice?.account ? <PanelActionButton onClick={chooseAccount}>Choose account</PanelActionButton> : null}
-			<PanelActionButton onClick={cancel}>{notice?.account || notice?.loading ? 'Cancel' : 'Close'}</PanelActionButton>
+			<PanelActionButton onClick={cancel}>{notice?.account || notice?.loading || notice?.approve ? 'Cancel' : 'Close'}</PanelActionButton>
+			{notice?.approve ? <PanelActionButton onClick={notice.approve}>Approve link</PanelActionButton> : null}
 		</div>
 	</Popup>;
 };

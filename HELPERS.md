@@ -1390,3 +1390,11 @@ The existing animation-frame measurement uses that stage for first-cue containme
 - The asset preparation script patches only reviewed libbitsub 1.10.1 PGS source.
   Pristine and patched hashes reject source drift. Runtime guards prevent deferred
   parsing and load notifications after disposal. See WA-011 in `WORKAROUNDS.md`.
+
+## Home profile linking
+
+`src/App/hooks/useHomeProfileLink.js` validates the active account with the existing
+runtime session identity helpers. It owns explicit approval, cancellation and expiry.
+`src/App/utils/homeProfileLink.js` parses the request and returns the result to the
+fixed Home app. `approveHomeCode` in `src/services/jellyfin/quickConnectApi.js`
+uses the authenticated server only. See [the v1 contract](PROFILE_LINK.md).

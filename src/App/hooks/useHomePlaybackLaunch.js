@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import jellyfinService from '../../services/jellyfinService';
 import {captureRuntimeSessionIdentity, isRuntimeSessionIdentityCurrent} from '../../utils/savedSessionIdentity';
+import {useHomeProfileLink} from './useHomeProfileLink';
 import {homeLaunchInbox} from '../utils/homeLaunch';
 
 export const useHomePlaybackLaunch = ({
@@ -34,6 +35,11 @@ export const useHomePlaybackLaunch = ({
 		waitingForForeground.current = false;
 		inbox.clear();
 	}, [inbox]);
+	const linking = request?.action === 'authorizeProfile';
+	const dismissLink = useHomeProfileLink({
+		inbox, request, ready: !restoring && !crashRecoveryPending, visibilityRevision,
+		player: currentView === 'player' || !authenticated, setNotice, cancel, sessionKey
+	});
 	const chooseAccount = useCallback((options = {}) => {
 		choosingAccount.current = latest.current.request;
 		setNotice(null);
@@ -45,7 +51,7 @@ export const useHomePlaybackLaunch = ({
 		if (crashRecoveryPending) { cancel(); return undefined; }
 		if (document.hidden) { waitingForForeground.current = true; setNotice(null); return undefined; }
 		latest.current.onWake?.();
-		if (restoring) return undefined;
+		if (restoring || linking) return undefined;
 		if (admittedSession.current?.request === request && admittedSession.current.key !== sessionKey && choosingAccount.current !== request) {
 			cancel();
 			return undefined;
@@ -101,7 +107,7 @@ export const useHomePlaybackLaunch = ({
 			if (admitCompletion()) setNotice({message: 'The Home item could not be opened. Check access and the server connection, then try again.'});
 		});
 		return () => { generation.current += 1; };
-	}, [request, error, authenticated, restoring, crashRecoveryPending, sessionKey, visibilityRevision, inbox, cancel]);
+	}, [linking, request, error, authenticated, restoring, crashRecoveryPending, sessionKey, visibilityRevision, inbox, cancel]);
 	useEffect(() => {
 		if (prepared && prepared.request !== request) { setPrepared(null); return; }
 		if (!prepared || currentView !== 'details' || selectedItem?.Id !== prepared.item.Id) return;
@@ -126,5 +132,5 @@ export const useHomePlaybackLaunch = ({
 		document.addEventListener('visibilitychange', visibilityChanged);
 		return () => document.removeEventListener('visibilitychange', visibilityChanged);
 	}, [cancel, inbox]);
-	return {notice, pending: Boolean(request), cancel, chooseAccount, noticeShown, noticeHidden};
+	return {notice, pending: Boolean(request), cancel: linking ? dismissLink : cancel, chooseAccount, noticeShown, noticeHidden};
 };

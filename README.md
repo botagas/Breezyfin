@@ -211,3 +211,10 @@ and packaged assets remain under their respective licenses, listed in
 Nowadays, I use AI assistance for a significant part of Breezyfin's development. I created the initial versions myself, but the project's scope and complexity eventually exceeded the time that I could give to manual implementation. I now direct the work, review the code, and test the resulting behavior on the webOS Simulator and real TVs.
 
 I have experience with Python and basic HTML/CSS, but I do not claim expert knowledge of every system in this project. Breezyfin remains primarily a personal project that aims to provide a responsive Jellyfin client for webOS. As such, I'm often finding myself guiding the AI, verifying and testing the changes, and trying to prevent it from conquering the world. Reports, reviews, and specific improvement suggestions are welcome.
+
+### Experimental Home profile linking
+
+Sign in to the desired account and stop playback. In Breezyfin Home, open
+**Home profiles → Link from Breezyfin**. Compare the code before you approve.
+Home receives its own sign-in. Anyone with the TV remote can use a saved Home
+profile. See [the profile linking contract](PROFILE_LINK.md).

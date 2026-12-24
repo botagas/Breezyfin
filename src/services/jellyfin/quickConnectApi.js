@@ -1,3 +1,4 @@
+import {buildTokenAuthHeaders} from '../../utils/auth';
 import {createJellyfinRequestError} from './requestErrors';
 import {commitAuthenticationResult, resolveClientAuthHeaders} from './sessionApi';
 
@@ -76,4 +77,12 @@ export const authenticateWithQuickConnect = async (service, secret, options = {}
 	assertSuccessfulResponse(result, 'Quick Connect authentication');
 	const data = parseResponseJson(result.bodyText, 'Quick Connect authentication');
 	return commitAuthenticationResult(service, data);
+};
+
+// Only the current authenticated account can approve. Never use a launch-supplied URL.
+export const approveHomeCode = async (identity, code, signal) => {
+	const response = await fetch(identity.serverUrl + '/QuickConnect/Authorize?code=' + encodeURIComponent(code), {
+		method: 'POST', headers: buildTokenAuthHeaders(identity.accessToken), redirect: 'error', signal
+	});
+	return response.ok && (await response.json()) === true;
 };

@@ -17,6 +17,7 @@ import {
 	switchUserSession
 } from './jellyfin/sessionApi';
 import {
+	approveHomeCode,
 	authenticateWithQuickConnect,
 	getQuickConnectEnabled,
 	getQuickConnectState,
@@ -267,6 +268,14 @@ class JellyfinService {
 		const user = await authenticateWithServer(this, username, password);
 		if (this.accessToken) startJellyfinWebSocket(this);
 		return user;
+	}
+
+	async getHomeLinkUser(signal) {
+		return this._request('/Users/Me', {signal, context: 'getHomeLinkUser', suppressAuthHandling: true});
+	}
+
+	async approveHomeCode(identity, code, signal) {
+		return approveHomeCode(identity, code, signal);
 	}
 
 	async getQuickConnectEnabled(options = {}) {

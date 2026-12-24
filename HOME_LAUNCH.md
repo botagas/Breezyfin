@@ -65,3 +65,9 @@ Cancelled or superseded requests must not publish a late failure notice.
 
 Errors do not launch another client or account. The Home launcher owns its separate
 Jellyfin Native option and must preserve that client's existing launch behavior.
+
+## Independent profile authorization
+
+See [Home profile link v1](PROFILE_LINK.md). The launch inbox also accepts
+profile requests. Profile requests must never start playback or change the
+active Breezyfin account.
