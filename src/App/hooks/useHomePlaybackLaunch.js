@@ -35,7 +35,7 @@ export const useHomePlaybackLaunch = ({
 		waitingForForeground.current = false;
 		inbox.clear();
 	}, [inbox]);
-	const linking = request?.action === 'authorizeProfile';
+	const linking = request?.action === 'authorizeProfile' || request?.action === 'authorizeProfiles';
 	const dismissLink = useHomeProfileLink({
 		inbox, request, ready: !restoring && !crashRecoveryPending, visibilityRevision,
 		player: currentView === 'player' || !authenticated, setNotice, cancel, sessionKey

@@ -1,14 +1,21 @@
+import {authorizeProfileBatch} from '../utils/authorizeProfileBatch';
 import {useCallback, useEffect, useRef} from 'react';
 import jellyfinService from '../../services/jellyfinService';
 import {captureRuntimeSessionIdentity, isRuntimeSessionIdentityCurrent} from '../../utils/savedSessionIdentity';
 import {linkId, returnToHome} from '../utils/homeProfileLink';
 
 export const useHomeProfileLink = ({inbox, request, ready, player, setNotice, cancel, sessionKey, visibilityRevision}) => {
+	const panelBack = useRef(null);
+	const registerBackHandler = useCallback((handler) => { panelBack.current = handler; }, []);
 	const operation = useRef(null);
 	const admitted = useRef(null);
-	const dismiss = useCallback(() => {
+	const dismiss = useCallback((fromPanel = false) => {
 		const link = inbox.getSnapshot().request;
-		const canReturn = link?.action === 'authorizeProfile' && !document.hidden;
+		if (!fromPanel && link?.slots && panelBack.current) {
+			panelBack.current();
+			return;
+		}
+		const canReturn = (link?.action === 'authorizeProfile' || link?.slots) && !document.hidden;
 		operation.current?.abort();
 		cancel();
 		if (canReturn) {
@@ -19,7 +26,7 @@ export const useHomeProfileLink = ({inbox, request, ready, player, setNotice, ca
 	}, [inbox, cancel, setNotice]);
 
 	useEffect(() => {
-		if (request?.action !== 'authorizeProfile' || !ready || document.hidden) return undefined;
+		if ((request?.action !== 'authorizeProfile' && !request?.slots) || !ready || document.hidden) return undefined;
 		if (admitted.current?.request === request && admitted.current.key !== sessionKey) {
 			cancel();
 			return undefined;
@@ -65,6 +72,24 @@ export const useHomeProfileLink = ({inbox, request, ready, player, setNotice, ca
 					fail('Choose the same Jellyfin server in both apps and retry.');
 					return;
 				}
+				if (request.slots) {
+					const batch = await jellyfinService.prepareProfileAccounts(controller.signal);
+					if (!valid()) return;
+					let stop = false;
+					const submit = async (keys, progress) => {
+						if (submitted || !valid()) return;
+						submitted = true;
+						try {
+							const results = await authorizeProfileBatch({...batch, keys, slots: request.slots, valid, progress, stopped: () => stop});
+							if (!valid() || !results) return;
+							await returnToHome(request, results);
+							if (current()) cancel();
+						} catch { fail('Could not return the linked profiles. Retry in Home.'); }
+					};
+					setNotice({batch: {accounts: batch.accounts, registerBackHandler, dismiss: () => dismiss(true), slots: request.slots, submit, stop: () => { stop = true; },
+						host: new URL(identity.serverUrl).host, id: request.requestId}});
+					return;
+				}
 				const user = await jellyfinService.getHomeLinkUser(controller.signal);
 				if (!valid()) return;
 				if (!user?.Name || !/^[a-f0-9]{32}$/.test(linkId(user.Id)) || linkId(user.Id) !== linkId(identity.userId)) {
@@ -78,6 +103,6 @@ export const useHomeProfileLink = ({inbox, request, ready, player, setNotice, ca
 		};
 		inspect();
 		return () => { controller.abort(); clearTimeout(timeout); };
-	}, [inbox, request, ready, player, sessionKey, visibilityRevision, setNotice, cancel]);
+	}, [inbox, request, ready, player, sessionKey, visibilityRevision, setNotice, cancel, registerBackHandler, dismiss]);
 	return dismiss;
 };

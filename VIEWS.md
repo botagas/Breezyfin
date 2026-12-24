@@ -118,3 +118,10 @@ Player skip prompts share one effective visibility policy. Loading, incomplete s
 errors, playback decisions, inactive panels, and audio transitions suppress the prompt
 without clearing segment dismissal state. Suppression cancels pending skip-focus work
 and must not reveal or focus transport controls beneath a blocking surface.
+
+## ProfileLinkPanel
+
+`src/views/ProfileLinkPanel.js` uses a full-screen Sandstone popup during v2
+linking. The existing Home launch notice owns presentation. The panel registers
+its Back handler with the request, preserves selection during review and lets
+the user stop remaining approvals. Profile validation stays in the service.

@@ -218,3 +218,8 @@ Sign in to the desired account and stop playback. In Breezyfin Home, open
 **Home profiles → Link from Breezyfin**. Compare the code before you approve.
 Home receives its own sign-in. Anyone with the TV remote can use a saved Home
 profile. See [the profile linking contract](PROFILE_LINK.md).
+
+A v2-capable Home can request up to three saved accounts from the active
+server in one visit. Select profiles, choose **Review**, compare the numbered
+codes with Home and approve. Home saves only verified sessions after confirmation.
+The active Breezyfin account stays selected. See [batch linking](PROFILE_LINK.md#batch-profile-link-v2).

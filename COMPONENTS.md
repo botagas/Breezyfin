@@ -159,3 +159,7 @@ The link dialog focuses Cancel before Approve link. Account navigation starts af
 - [`DEVELOPING.md`](./DEVELOPING.md)
 - [`VIEWS.md`](./VIEWS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+For batch linking, HomePlaybackNotice displays ProfileLinkPanel. The panel
+owns selection, review and stop confirmation. The shared notice continues
+to handle single-account linking and errors.

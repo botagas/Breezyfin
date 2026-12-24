@@ -1,3 +1,4 @@
+import {prepareProfileAccounts} from './jellyfin/homeProfileLinkApi';
 import {Jellyfin} from '@jellyfin/sdk';
 import {getAppVersion, loadAppVersion} from '../utils/appInfo';
 import {getDeviceId} from '../utils/deviceIdentity';
@@ -268,6 +269,10 @@ class JellyfinService {
 		const user = await authenticateWithServer(this, username, password);
 		if (this.accessToken) startJellyfinWebSocket(this);
 		return user;
+	}
+
+	prepareProfileAccounts(signal) {
+		return prepareProfileAccounts(this.serverUrl, signal);
 	}
 
 	async getHomeLinkUser(signal) {

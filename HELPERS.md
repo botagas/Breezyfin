@@ -1398,3 +1398,8 @@ runtime session identity helpers. It owns explicit approval, cancellation and ex
 `src/App/utils/homeProfileLink.js` parses the request and returns the result to the
 fixed Home app. `approveHomeCode` in `src/services/jellyfin/quickConnectApi.js`
 uses the authenticated server only. See [the v1 contract](PROFILE_LINK.md).
+
+For v2, `src/services/jellyfin/homeProfileLinkApi.js` validates saved credentials
+without switching the runtime session. Use `jellyfinService.prepareProfileAccounts`
+to obtain sanitized cards and the scoped approval function.
+`src/App/utils/authorizeProfileBatch.js` orders approvals and isolates failures.

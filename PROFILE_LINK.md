@@ -56,3 +56,37 @@ profile lists or callback addresses in launch messages. Do not log codes or
 payloads. The launcher helper reads capability metadata only. Linking does
 not change playback settings, synchronize future account changes or sign
 either app out when the other removes a profile.
+
+## Batch profile link v2
+
+The manifest keeps the singular v1 field and adds
+`breezyfinProfileLinkVersions: [1, 2]`. The helper exposes the array only for
+Breezyfin. A new Home uses v2 when the array includes 2. A v1-only peer
+continues to use the original flow. The same envelope, app IDs, normalized
+IDs and four-minute window apply to v2.
+
+- Home sends `version: 2`, `action: "authorizeProfiles"`, `requestId`,
+  `serverId`, `expiresAt` and `slots`. Each slot has a sequential string
+  `slotId` starting at `"1"` and a distinct six-digit `code`. Home prepares
+  three slots. Breezyfin accepts one to three slots.
+- Breezyfin checks the active server and validates each saved session for
+  that address with its own authenticated user lookup. Validation must
+  never activate another account. The user must check the numbered codes
+  and approve the selected profiles. Each profile uses one code.
+- Breezyfin replies with `version: 2`, `action: "profilesAuthorized"`,
+  the request and server IDs, and `results` in selection order. Each result
+  has a unique known `slotId`. Status `authorized` includes the verified
+  `userId` and an `active` boolean. Status `authorizationFailed` includes
+  no account identity. An unused slot has no result. Cancellation uses
+  `cancelProfileLink` with version 2.
+- For both versions, Home generates an independent device ID before each
+  initiation. Home uses that same ID through polling, exchange and later
+  authenticated requests. Only Home holds the secrets. Unused requests
+  expire on the server.
+- Home checks each returned user against the authenticated session. Save
+  writes verified profiles together. Existing entries retain names and
+  positions. Matching uses the user and verified server IDs, with a URL
+  fallback for older entries. An empty Home prefers the included active
+  account. Otherwise Home preserves its selection. A renewal replaces the
+  previous local sign-in. Home attempts to log out discarded new sessions.
+  Interrupted authorizations or failed cleanup can leave sessions in Jellyfin.

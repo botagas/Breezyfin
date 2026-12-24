@@ -111,3 +111,18 @@ it('drops an in-flight approval when hidden', async () => {
 	expect(launch).not.toHaveBeenCalled();
 	expect(inbox.getSnapshot().request).toBeNull();
 });
+
+it('routes v2 Back through the open panel, then dismisses to Home without recursion', async () => {
+	jellyfinService.prepareProfileAccounts = jest.fn().mockResolvedValue({accounts: []});
+	inbox.receive(payload({version: 2, action: 'authorizeProfiles', slots: [{slotId: '1', code: '123456'}]}));
+	const view = renderHook(() => useHomePlaybackLaunch(options));
+	await waitFor(() => expect(view.result.current.notice?.batch).toBeDefined());
+	const batch = view.result.current.notice.batch;
+	const back = jest.fn();
+	batch.registerBackHandler(back);
+	act(() => { view.result.current.cancel(); });
+	expect(back).toHaveBeenCalledTimes(1);
+	expect(launch).not.toHaveBeenCalled();
+	await act(async () => { batch.dismiss(); });
+	expect(launch.mock.calls[0][1].params.breezyfinProfileLink).toMatchObject({version: 2, action: 'cancelProfileLink'});
+});

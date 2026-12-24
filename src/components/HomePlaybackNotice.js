@@ -1,3 +1,4 @@
+import ProfileLinkPanel from '../views/ProfileLinkPanel';
 import {useCallback, useEffect, useRef} from 'react';
 import Popup from '@enact/sandstone/Popup';
 import BodyText from '@enact/sandstone/BodyText';
@@ -9,9 +10,10 @@ import popupStyles from '../styles/popupStyles.module.less';
 const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidden}) => {
 	const content = useRef(null);
 	const afterHide = useRef(null);
-	usePopupInitialFocus(Boolean(notice), content);
+	usePopupInitialFocus(Boolean(notice && !notice.batch), content);
 	const open = Boolean(notice);
 	useEffect(() => { if (open) onShown(); }, [open, onShown]);
+	useEffect(() => notice?.batch ? onHidden : undefined, [notice?.batch, onHidden]);
 	const finishAfterHide = useCallback(() => {
 		const action = afterHide.current;
 		afterHide.current = null;
@@ -23,6 +25,7 @@ const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidde
 		afterHide.current = onChooseAccount;
 		onChooseAccount({hideOnly: true});
 	}, [onChooseAccount]);
+	if (notice?.batch) return <ProfileLinkPanel key={notice.batch.id} batch={notice.batch} onCancel={notice.batch.dismiss} />;
 	return <Popup open={Boolean(notice)} onClose={cancel} onHide={finishAfterHide} css={popupShellCss}>
 		<div ref={content} className={popupStyles.popupSurface}>
 			<BodyText>{notice?.message || ''}</BodyText>

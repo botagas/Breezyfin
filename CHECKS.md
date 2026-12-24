@@ -397,3 +397,13 @@ request may authorize a new session. Check an in-flight cancellation separately
 because the server may already have approved the code. Verify that only Home
 changes profile after confirmation. Then launch a normal media card and check
 Player Back, Details focus and Home. Keep secrets and codes out of test reports.
+
+## Batch linking
+
+Check v1 compatibility and v2 with three saved accounts on one server. Test
+Classic and Elegant, 5-way and pointer. Verify separate focus and selection,
+Back from review, active-only preselection, Select all and stop confirmation.
+Check inactive, expired, removed and different-server accounts. Confirm that
+Home receives partial results and the active client session remains unchanged.
+Test actual webOS backgrounding, resumption, timeout and normal media playback
+after save or cancellation. Use disposable accounts for revocation tests.
