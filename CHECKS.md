@@ -67,6 +67,16 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 
 ### Track selection and native audio
 
+- Expose one unlabeled Korean track for two Korean source tracks. Check that the
+  player does not guess. Repeat with distinguishing channel metadata.
+- Give English and Korean tracks the same title. Expose a partial runtime list
+  and verify that the title cannot override the selected language. Repeat with
+  equal track counts and a conflicting language at the selected position.
+- Resume at a saved position and suppress metadata or track discovery. Verify
+  that the stop report and the replacement stream retain the saved position.
+- Switch audio with each native HLS timeout. Delay metadata until fallback and
+  delay the first HLS.js fragment. Check for premature rollback and stale timers.
+
 - On TV, use an MKV with a selected non-default Korean audio track. Confirm a Jellyfin
   `kor` stream maps to the native `ko` track, including when another language has a
   different track count. Verify the audible language, enabled native track, and unchanged
@@ -84,8 +94,32 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Switch to another AC3 track while playing and paused. Verify the audible track,
   position, A/V sync, subtitle selection, and forward progress. A requested seek
   must finish before playback. Test Back during the seek and during recovery.
-- On a native audio resume, check that the loading overlay disappears on
-  `playing`. Without forward progress, the startup timeout must still run.
+- Use `TestUser` for TV playback and Jellyfin diagnostic connections. Resume a
+  movie twice in one session, moving the saved position both forward and backward.
+  Check Continue from Details and Search, episode resume, and explicit restart at zero.
+- Delay movement after `playing` on DirectPlay, native HLS and HLS.js. Verify
+  continuous coverage until 250 ms of media progress. A seek must not count.
+  Check Back, error, source replacement and stall recovery during the delay.
+  Switch audio while playing and paused with both themes and performance modes.
+  Verify a single cropped preview when available and artwork on missing or failed
+  tiles. Paused switches must not play audio or reveal a blank frame.
+  Repeat after DirectPlay falls back to native HLS and after HLS.js replacement.
+  Verify silence until visual readiness and preservation of intentional mute on
+  reveal, Back, failure and retry. Confirm a matching preview survives recovery
+  and does not appear on another item or version.
+  Delay the first sheet request. Check that artwork does not flash before the
+  preview. Move across thumbnail and sheet boundaries in both directions.
+  Verify dimming, crop edges and the Performance+ no-blur fallback.
+- For a nonzero native DirectPlay audio resume, verify that `playing` alone does
+  not reveal video, audio, subtitles, skip prompts or progress. Check the original
+  mute state after confirmation, Back and replacement. A frozen clock must still
+  reach the startup timeout.
+- Test an SDR seek target of 1366.846 s with samples of 1347.007 and 1347.208 s.
+  Expect one early `native-position-rollback` recovery with diagnostics on or off.
+  Compare the picture and sound with a short rollback that recovers normally.
+  Verify no early retry for paused replacements, SyncPlay, HDR/DV or manual seeks.
+  Check `IsVideoDirect` and `IsAudioDirect` in the matching Jellyfin session.
+  Requested codecs and the Transcode label alone do not prove re-encoding.
 - Verify a saved subtitle selection restores across episodes with equivalent codes.
   Check HLS selection, distinct script and region tags, duplicate tracks, and
   subtitles Off. Record whether the original 28-track file from #43 was available.
@@ -97,13 +131,20 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Back with pointer and 5-way input. For audio conversion, confirm the requested
   index, video copy, and unchanged HDR/DV. Disable transcoding or remove server
   support and verify that the conversion action is absent.
-- Accept a supported alternative during playback and while paused. Check the
+- Accept a supported alternative or audio conversion during playback and while paused. Check the
   original play state, position, subtitles, and audible language. Verify that
   the preference changes only after the replacement is ready. Compare the
   requested, negotiated, and applied audio indices in Diagnostics.
 
 ### Audio recovery and cancellation
 
+- Resume DirectPlay with a selected native track on both sides of a long keyframe
+  gap. With diagnostics enabled, compare the `native-timeline` target, confirmed
+  seek, playing samples, first update, largest backward jump, buffered ranges and
+  frame delta. A clock rollback before startup must not move the stop report or
+  retry away from the requested position. Verify zero and SyncPlay positions.
+  After startup, stall recovery must use the current position. Check that Back
+  and source replacement discard pending observations.
 - Simulate `playing` without progress on an SDR native audio resume. Check the
   stall diagnostic before teardown. Verify the first eligible server retry keeps
   the audio index and position without forcing video transcoding. Check video
@@ -130,6 +171,18 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   does not restore an older source or stop the active recovery session.
 
 ### Resume, HLS and playback recovery
+
+- On a 20-track MKV with 12 native tracks, verify the full language sequence after
+  excluding DTS and TrueHD. Accept Japanese FLAC while playing and paused. Check
+  DirectPlay, the audible language, the restored position, and subtitles Off.
+- Delay the HLS seek beyond five seconds. Verify success before fifteen seconds
+  and rollback on timeout. DirectPlay keeps the five-second seek deadline.
+- Stall native SDR HLS after playback starts. Verify HLS.js resumes at the stall
+  position. Exhaust network recovery and check Retry and Back. Repeat with HDR/DV
+  and verify no engine switch. Check pause, seek, buffer growth and replacement.
+- Inspect the last 150 runtime records with Diagnostics enabled. Check engine,
+  video codec request, buffer growth, frame delta and recovery action. Disable
+  Diagnostics and verify the history clears.
 
 - Play an episode past the server resume threshold, then press Back.
   Check Jellyfin for one stop at the current position and no trailing stop at zero.

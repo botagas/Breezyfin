@@ -60,7 +60,9 @@
 	overflow: hidden !important;
 }
 
-.videoHidden + :global(.libassjs-canvas-parent) {
+.videoHidden + :global(.libassjs-canvas-parent),
+.video[data-restoring-position='true'] ~ :global(.libassjs-canvas-parent),
+.video[data-restoring-position='true'] ~ .externalSubtitleLayer {
 	opacity: 0 !important;
 }
 

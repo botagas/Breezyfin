@@ -298,8 +298,10 @@ export const usePlayerPlaybackDecision = ({
 			const convert = action === 'audio-only' && playbackDecisionPrompt.canTranscodeAudio;
 			const proposedAudioIndex = convert ? pendingAudioStreamIndex : playbackDecisionPrompt.proposedTrack?.index;
 			if (!Number.isInteger(proposedAudioIndex)) return;
-			if (!convert && playbackDecisionPrompt.pendingAudioSelection && playbackDecisionPrompt.audioSnapshot) {
-				return requestAudioTransition(proposedAudioIndex, playbackDecisionPrompt.audioSnapshot);
+			if (playbackDecisionPrompt.pendingAudioSelection && playbackDecisionPrompt.audioSnapshot) {
+				return requestAudioTransition(proposedAudioIndex, playbackDecisionPrompt.audioSnapshot, {
+					audioOnlyTranscode: Boolean(convert)
+				});
 			}
 			const result = await restartWithPlaybackOverride({
 				audioStreamIndex: proposedAudioIndex,
@@ -440,9 +442,9 @@ export const usePlayerPlaybackDecision = ({
 		setCurrentSubtitleTrack
 	]);
 
-	const handleAlternatePlaybackDecision = useCallback(async () => {
+	const handleAlternatePlaybackDecision = useCallback(async (requestAudioTransition) => {
 		if (playbackDecisionPrompt?.type === 'unsupported-audio-switch' && playbackDecisionPrompt.canTranscodeAudio) {
-			return handleConfirmPlaybackDecision('audio-only');
+			return handleConfirmPlaybackDecision('audio-only', requestAudioTransition);
 		}
 		if (!playbackDecisionPrompt || playbackDecisionPrompt.type !== 'dolby-vision-original-quality') {
 			return;

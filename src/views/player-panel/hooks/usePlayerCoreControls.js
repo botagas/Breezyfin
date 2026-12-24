@@ -5,6 +5,7 @@ import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {cancelVideoMountAdmission} from '../utils/playerVideoLoaderHelpers';
 
 export const usePlayerCoreControls = ({
+	pendingResumeRef,
 	skipOverlayFocusAllowedRef,
 	item,
 	lastProgressRef,
@@ -83,13 +84,13 @@ export const usePlayerCoreControls = ({
 		tryFocus();
 	}, [focusSkipOverlayAction, playPauseButtonRef, skipFocusRetryTimerRef]);
 
-	const handleStop = useCallback(async () => {
+	const handleStop = useCallback(async ({positionSeconds} = {}) => {
 		cancelVideoMountAdmission(videoMountRetryTimerRef);
 		stopProgressReporting();
 		clearStartupDeadline();
 		// Back and effect cleanup can both stop the same source. Snapshot it before detach.
 		if (item && playbackSessionRef.current) {
-			const time = videoRef.current?.currentTime ?? lastProgressRef.current.time;
+			const time = positionSeconds ?? pendingResumeRef?.current ?? videoRef.current?.currentTime ?? lastProgressRef.current.time;
 			const positionTicks = Math.floor(Math.max(0, Number(time) || 0) * JELLYFIN_TICKS_PER_SECOND);
 			reportPlaybackStopped({positionTicks});
 			playbackSessionRef.current = null;
@@ -102,6 +103,7 @@ export const usePlayerCoreControls = ({
 	}, [
 		clearStartupDeadline,
 		detachPlaybackSource,
+		pendingResumeRef,
 		item,
 		lastProgressRef,
 		playbackSessionRef,

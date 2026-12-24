@@ -1,4 +1,4 @@
-import {useCallback} from 'react';
+import {useCallback, useRef} from 'react';
 import jellyfinService from '../../../services/jellyfinService';
 import {getPlaybackErrorMessage} from '../../../utils/errorMessages';
 import {readBreezyfinSettings} from '../../../utils/settingsStorage';
@@ -52,6 +52,8 @@ export const usePlayerVideoLoader = ({
 	playbackRuntimeContextRef,
 	videoMountRetryTimerRef
 }) => {
+	// Source teardown clears mediaSourceData, but the manifest belongs to the item.
+	const trickplayRef = useRef(null);
 	const preparePlaybackPlan = useCallback(async ({
 		playbackOverride = playbackOverrideRef.current,
 		forceTranscodeOverride = false
@@ -182,6 +184,9 @@ export const usePlayerVideoLoader = ({
 					forceTranscodeOverride
 				});
 			let playbackInfo = playbackPlan?.playbackInfo || null;
+			let resumeItem = item;
+			const retained = trickplayRef.current?.itemId === item.Id ? trickplayRef.current.manifest : null;
+			let manifest = retained ?? item.Trickplay;
 			let playbackInfoError = null;
 			try {
 				if (playbackPlan) {
@@ -198,7 +203,19 @@ export const usePlayerVideoLoader = ({
 						...playbackSettingsSnapshot,
 						...playbackOverrideOptions
 					};
-					playbackInfo = await jellyfinService.getPlaybackInfo(item.Id, options);
+					// Refresh resume data and preview metadata together, never on a prepared replacement.
+					const refresh = !admittedOverride && !options.syncPlay &&
+						options.seekSeconds == null && options.startTimeTicks == null &&
+						(item.Type === 'Movie' || item.Type === 'Episode');
+					const [info, latest] = await Promise.all([
+						jellyfinService.getPlaybackInfo(item.Id, options),
+						refresh ? jellyfinService.getItem(item.Id, {includeTrickplay: true}).catch(() => null) : null
+					]);
+					playbackInfo = info;
+					if (latest?.Id === item.Id) manifest = latest.Trickplay ?? item.Trickplay;
+					if (latest?.Id === item.Id && Number.isFinite(latest.UserData?.PlaybackPositionTicks)) {
+						resumeItem = {...item, UserData: latest.UserData};
+					}
 				}
 			} catch (infoError) {
 				playbackInfoError = infoError;
@@ -226,8 +243,11 @@ export const usePlayerVideoLoader = ({
 				throw new Error('No media source available');
 			}
 			if (beginPlaybackPlanCommit(playbackPlan) === null || isStaleLoad()) return {status: 'stale', reason: 'plan-commit-superseded'};
+			trickplayRef.current = {itemId: item.Id, manifest};
 			return await commitPlaybackPlan(playbackPlan, {
-				item,
+				item: resumeItem,
+				trickplay: manifest,
+				playbackOptions,
 				generation,
 				loadOptions,
 				playbackSettingsSnapshot,

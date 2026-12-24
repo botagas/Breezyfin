@@ -148,6 +148,10 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - Track preference persistence: `src/hooks/useTrackPreferences.js`
   Track language comparisons must use `normalizeTrackLanguage`. Keep source codes in
   metadata, requests, and saved identities. Saved ordinals retain their raw-code grouping.
+  A partial runtime language group must not identify a duplicate source track by
+  language alone. Use distinguishing metadata or fall back to server selection.
+  A title-only match requires a unique source title. Neither title nor position
+  may override conflicting language codes.
   Runtime ordinal matching across equivalent spellings requires equal group sizes and one
   raw spelling per group. Do not remove the equal-total-count guard for positional matching.
 - Image fallback handling: `src/hooks/useImageErrorFallback.js`
@@ -245,9 +249,14 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   its `play()` request has been issued, and that request resolves or produces `playing`
   or genuine timeline advancement. For a nonzero resume with native audio selection,
   the coordinator must confirm forward progress after position restoration before
-  it commits startup. The media surface may hide the loading overlay and backdrop
-  on an active, unpaused `playing` event while the progress check remains active.
-  A paused track replacement does not start playback.
+  it commits startup. Keep the loading overlay and opaque backdrop visible during
+  verification. A `playing` event alone does not establish accurate positioning.
+  For ordinary Movie and Episode starts, refresh the resume data alongside
+  PlaybackInfo. Explicit positions, replacements and SyncPlay retain their own targets.
+  A paused track replacement waits for current frame data without starting playback.
+  Engine confirmation and visual readiness are separate. The player must keep
+  runtime stall detection active after engine confirmation while the picture
+  remains covered. The visual check must not initiate transport recovery.
 - The startup coordinator's reducer is authority only for visible lifecycle phase and
   legal generation/source transitions. Media objects, source tokens, timers, current
   time, and final event-validity checks remain in refs. `sourceVersion` remains an effect
@@ -689,6 +698,13 @@ normalizer. The commit passes that value to the source pipeline. Only fallback-e
 native HLS receives a nonzero immutable `nativeHlsFallbackTimeoutMs` source-token field.
 The pipeline arms its fallback before registering engine readiness. The startup coordinator
 uses that token to extend its post-play watchdog without changing other engines' budgets.
+During audio replacement, the metadata wait must not preempt native HLS fallback.
+HLS.js starts position restoration only after the first fragment is buffered.
+After startup, an eligible stalled SDR native HLS stream can switch to HLS.js
+at the current media position. The new source token carries `runtimeResumeSeconds`
+instead of reusing the completed audio transition's seek or pause state. HLS.js
+shares its generation's network retry limit. An exhausted or ineligible HLS
+recovery must expose Retry and Back instead of forcing another transcode.
 Do not read live Settings from an active timeout callback or restart timers on Settings
 rerenders. Keep explicit-error recovery and dynamic-range eligibility authoritative.
 

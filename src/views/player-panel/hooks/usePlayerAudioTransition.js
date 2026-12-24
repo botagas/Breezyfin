@@ -200,7 +200,7 @@ export const usePlayerAudioTransition = ({
 		stopTransitionSession
 	]);
 
-	const requestAudioTransition = useCallback(async (trackIndex, audioSnapshot = null) => {
+	const requestAudioTransition = useCallback(async (trackIndex, audioSnapshot = null, {audioOnlyTranscode = false} = {}) => {
 		if (
 			operationRef.current ||
 			!Number.isInteger(trackIndex) ||
@@ -280,6 +280,7 @@ export const usePlayerAudioTransition = ({
 			subtitleStreamIndex: currentSubtitleTrack,
 			seekSeconds: resolvedPosition,
 			extra: {
+				audioOnlyTranscode,
 				audioTransition: {
 					id: operation.id,
 					startPaused: !wasPlaying,
@@ -493,6 +494,7 @@ export const usePlayerAudioTransition = ({
 	return {
 		phase,
 		active: Boolean(phase),
+		previewSeconds: operationRef.current?.snapshot.position,
 		requestAudioTransition,
 		handleAudioTransitionReady,
 		handleAudioTransitionFailed,

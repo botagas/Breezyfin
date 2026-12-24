@@ -1,8 +1,10 @@
 import {useEffect} from 'react';
-import {buildMediaSegmentsLoadDiagnostic, describePlaybackStall} from '../utils/playerDiagnostics';
+import {buildMediaSegmentsLoadDiagnostic} from '../utils/playerDiagnostics';
+import {usePlayerStallMonitor} from './usePlayerStallMonitor';
 
 export const usePlayerLifecycleEffects = ({
 	allowPlaybackFocus = true,
+	stallMonitoringEnabled,
 	item,
 	resetRecoveryGuards,
 	playSessionRebuildAttemptsRef,
@@ -27,9 +29,8 @@ export const usePlayerLifecycleEffects = ({
 	lastInteractionRef,
 	setShowControls,
 	mediaSourceData,
-	isCurrentTranscoding,
-	lastProgressRef,
-	videoRef,
+	sourcePipelineControlRef,
+	showPlaybackError,
 	attemptTranscodeFallback,
 	skipFocusRetryTimerRef,
 	seekFeedbackTimerRef,
@@ -91,23 +92,11 @@ export const usePlayerLifecycleEffects = ({
 		return () => clearInterval(hideTimer);
 	}, [lastInteractionRef, playing, setShowControls, showAudioPopup, showControls, showSubtitlePopup]);
 
-	useEffect(() => {
-		if (!mediaSourceData || isCurrentTranscoding || !playing) return undefined;
-		const interval = setInterval(() => {
-			const now = Date.now();
-			const last = lastProgressRef.current;
-			if (playbackStartedRef.current && now - last.timestamp > 12000) {
-				if (videoRef.current && Math.abs(videoRef.current.currentTime - last.time) < 0.5) {
-					appendPlaybackDiagnostic?.({
-						scope: 'runtime-fallback', stage: 'stall', status: 'failed',
-						reason: 'no-progress', message: describePlaybackStall(videoRef.current, last.time)
-					});
-					attemptTranscodeFallback('Playback stalled');
-				}
-			}
-		}, 5000);
-		return () => clearInterval(interval);
-	}, [appendPlaybackDiagnostic, playbackStartedRef, attemptTranscodeFallback, isCurrentTranscoding, lastProgressRef, mediaSourceData, playing, videoRef]);
+	usePlayerStallMonitor({
+		active: Boolean(mediaSourceData && playing && stallMonitoringEnabled),
+		sourcePipelineControlRef, playbackStartedRef, attemptTranscodeFallback,
+		showPlaybackError, appendPlaybackDiagnostic
+	});
 
 	useEffect(() => () => {
 		if (skipFocusRetryTimerRef.current) {

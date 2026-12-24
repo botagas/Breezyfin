@@ -571,7 +571,23 @@ usePlayerInteractionReveal({
   - register and invalidate generation-bound source tokens
   - use `prepareNativeAudio` in `src/views/player-panel/hooks/nativeAudioPreparation.js` for native audio
     selection and audio replacement seeks. `ownsAudioPosition` prevents a second
-    seek from the metadata handler. The runtime context stores `resumeSeconds`.
+    seek from the metadata handler. If preparation fails, the clock rolls back or
+    the watchdog expires, retain the intended position for recovery. The shared
+    `pendingResumeRef` protects progress and stop reports until confirmation.
+    Only an active SyncPlay follower can override a saved audio transition position.
+    Audio switches use their transition snapshot. Runtime stalls use the live clock.
+    Defer HLS.js position restoration until the engine reports readiness.
+  - use `guardNativeResume` in `src/views/player-panel/utils/nativeResume.js`
+    to mute nonzero DirectPlay audio resumes during position verification. The
+    guard runs independently of diagnostics. Release the mute on confirmation or
+    pause before restoring the original mute state on failure or cancellation.
+  - with diagnostics enabled, use `observeStartupTimeline` for native audio resumes
+    that require forward progress. The `native-timeline` record contains the first
+    four playing samples, clock changes, buffer ranges and frame counter delta.
+    Samples use seconds for position and milliseconds since the play request.
+    The observer does not provide playback evidence or change startup deadlines.
+    `describeStreamRequest` reports requested codecs only. A server URL does not
+    confirm whether Jellyfin copied or encoded either stream.
   - use `describePlaybackStall` before recovery to record media time, buffered
     duration, frame count, enabled audio indices, readiness, and media error code
   - invoke the latest initial-audio fallback callback after discovery delays while
@@ -590,7 +606,18 @@ usePlayerInteractionReveal({
     current engine is ready and its `play()` request has been issued. A playing
     native audio resume at a nonzero position requires timeline movement.
   - own the single post-`play()` startup deadline and DirectPlay fallback
-  - finalize loading/reporting exactly once
+  - finalize engine startup and reporting once per source. For local starts
+    outside native resume verification, `src/views/player-panel/utils/playbackReveal.js`
+    observes 250 ms of cumulative media movement with current frame data.
+    Seeking resets the baseline. Replacement and teardown cancel the observer.
+    A 30-second limit after confirmation prevents an indefinite cover.
+    Both reveal paths use `src/views/player-panel/utils/startupAudio.js` to mute
+    the video element before play. Cancellation pauses the source before restoring
+    the original mute state. The helper must not change system volume.
+  - `src/views/player-panel/utils/transitionPreview.js` selects a bounded sprite
+    sheet and frame for the active version. `getItem` accepts `includeTrickplay`
+    on the resume refresh. The loader retains the admitted item's manifest through
+    source teardown and recovery. `getTrickplayTileUrl` requests the JPEG without WebP negotiation.
 
   HLS engine bootstrap, client-rendered subtitle preparation, and post-`play()` progress
   use independent 30-, 15-, and 12-second deadlines. Server burn-in bypasses the client
@@ -605,7 +632,8 @@ usePlayerInteractionReveal({
     reporting barrier to five seconds
   - serialize one runtime audio transition and lock Player actions other than Back
   - pass the pre-prompt position and play state through `audioSnapshot` when the
-    user accepts a compatible track during playback. Preserve SyncPlay authority.
+    user accepts a compatible track or video-copy audio conversion during playback.
+    Pass `audioOnlyTranscode` only for confirmed conversion. Preserve SyncPlay authority.
   - record requested, negotiated, and applied indices, pause state, and elapsed
     time in transition diagnostics. Startup diagnostics distinguish overlay
     dismissal from confirmed progress.
@@ -1166,6 +1194,11 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
     the admitted load as the identity handoff.
 - `src/views/player-panel/hooks/usePlayerLifecycleEffects.js`
   - centralizes player lifecycle effects (item bootstrap, control hide timers, stall watchdog, focus/cleanup timers).
+- `src/views/player-panel/hooks/usePlayerStallMonitor.js`
+  - samples the current source every three seconds after startup. Twelve seconds
+    without timeline or buffer progress triggers direct recovery or `recoverHlsStall`.
+  - `describePlaybackStall` records buffer, frame, engine and requested video codec
+    evidence without source URLs. Player keeps at most 150 diagnostic entries per item.
 - `src/views/player-panel/hooks/useNativeSyncPlay.js`
   - timing-only adapter for the currently attached video; app-level membership, queue,
     navigation, suspension, and replacement decisions live in

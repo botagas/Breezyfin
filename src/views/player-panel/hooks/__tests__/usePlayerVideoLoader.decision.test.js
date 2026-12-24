@@ -1,6 +1,7 @@
 import {act, renderHook} from '@testing-library/react';
 import jellyfinService from '../../../../services/jellyfinService';
 import {usePlayerVideoLoader} from '../usePlayerVideoLoader';
+import {getTransitionPreview} from '../../utils/transitionPreview';
 import {createPlaybackGenerationAllocator} from '../../utils/playbackGeneration';
 import {createPlaybackRecoveryLedger, PLAYBACK_RECOVERY_KEYS} from '../../utils/playbackRecoveryLedger';
 
@@ -8,6 +9,7 @@ jest.mock('../../../../services/jellyfinService', () => ({
 	__esModule: true,
 	default: {
 		serverUrl: 'https://example.test',
+		getItem: jest.fn(),
 		getPlaybackInfo: jest.fn(),
 		getPlaybackUrl: jest.fn(() => 'https://example.test/Videos/item-1/stream')
 	}
@@ -74,6 +76,74 @@ const createProps = () => {
 };
 
 describe('usePlayerVideoLoader blocking playback decisions', () => {
+	it('retains the admitted manifest across server recovery but not a different movie', async () => {
+		const {props} = createProps();
+		props.item = {...props.item, Type: 'Movie'};
+		const info = {Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, Interval: 10000, ThumbnailCount: 747};
+		jellyfinService.getItem.mockClear().mockResolvedValueOnce({
+			Id: props.item.Id, Trickplay: {'source-1': {320: info}}
+		});
+		jellyfinService.getPlaybackInfo.mockResolvedValue({
+			MediaSources: [{Id: 'source-1', SupportsDirectPlay: true, MediaStreams: []}]
+		});
+		props.attachPlaybackSource.mockReturnValue({engine: 'native'});
+		let source;
+		props.setMediaSourceData.mockImplementation(value => {
+			source = typeof value === 'function' ? value(source) : value;
+		});
+		const {result, rerender} = renderHook(input => usePlayerVideoLoader(input), {initialProps: props});
+		await act(async () => { await result.current(); });
+		expect(getTransitionPreview(source, 1429.536)?.index).toBe(1);
+		props.playbackOverrideRef.current = {seekSeconds: 1386.424};
+		await act(async () => { await result.current(); });
+		expect(jellyfinService.getItem).toHaveBeenCalledTimes(1);
+		expect(getTransitionPreview(source, 1429.536)).toMatchObject({
+			index: 1, style: {left: '-200%', top: '-400%'}
+		});
+		rerender({...props, item: {...props.item, Id: 'item-2'}});
+		await act(async () => { await result.current(); });
+		expect(source.__itemId).toBe('item-2');
+		expect(getTransitionPreview(source, 1429.536)).toBeNull();
+	});
+
+	it.each([
+		['Movie', 17548100000, 13668460000, 1366.846],
+		['Movie', 13668460000, 14141140000, 1414.114],
+		['Episode', 17548100000, 0, 0],
+		['Episode', 420000000, null, 42]
+	])('reconciles %s resume ticks %s with %s on admission', async (Type, cached, fresh, expected) => {
+		const {props} = createProps();
+		props.item = {...props.item, Type, UserData: {PlaybackPositionTicks: cached}};
+		jellyfinService.getItem.mockResolvedValueOnce(fresh === null ? null : {
+			Id: props.item.Id, UserData: {PlaybackPositionTicks: fresh}
+		});
+		jellyfinService.getPlaybackInfo.mockResolvedValueOnce({
+			MediaSources: [{Id: 'source-1', SupportsDirectPlay: true, MediaStreams: []}]
+		});
+		props.attachPlaybackSource.mockReturnValue({engine: 'native'});
+		const {result} = renderHook(() => usePlayerVideoLoader(props));
+		await act(async () => { await result.current(); });
+		expect(props.playbackRuntimeContextRef.current.resumeSeconds).toBe(expected);
+		expect(props.item.UserData.PlaybackPositionTicks).toBe(cached);
+	});
+
+	it('does not replace explicit restart at zero with server or cached progress', async () => {
+		const {props} = createProps();
+		const Trickplay = {'source-1': {320: {Interval: 10000}}};
+		props.item = {...props.item, Type: 'Movie', Trickplay, UserData: {PlaybackPositionTicks: 420000000}};
+		props.playbackOptions = {startTimeTicks: 0};
+		jellyfinService.getItem.mockClear();
+		jellyfinService.getPlaybackInfo.mockResolvedValueOnce({
+			MediaSources: [{Id: 'source-1', SupportsDirectPlay: true, MediaStreams: []}]
+		});
+		props.attachPlaybackSource.mockReturnValue({engine: 'native'});
+		const {result} = renderHook(() => usePlayerVideoLoader(props));
+		await act(async () => { await result.current(); });
+		expect(jellyfinService.getItem).not.toHaveBeenCalled();
+		expect(props.setMediaSourceData).toHaveBeenCalledWith(expect.objectContaining({__trickplay: Trickplay}));
+		expect(props.playbackRuntimeContextRef.current.resumeSeconds).toBe(0);
+	});
+
 	it('allows one new audio fallback after consent without resetting other recovery limits', async () => {
 		const {props} = createProps();
 		const ledger = props.playbackRecoveryLedger;

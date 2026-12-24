@@ -26,6 +26,7 @@ const createDeferred = () => {
 
 const createCoordinatorProps = ({syncPlayStartupBridge = createSyncPlayStartupBridge()} = {}) => {
 	const video = document.createElement('video');
+	video.pause = jest.fn();
 	video.play = jest.fn().mockResolvedValue(undefined);
 	const runtimeContext = createPlaybackRuntimeContext({
 		generation: 1,
@@ -262,14 +263,14 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(view.props.onInitialAudioSelectionFallback).not.toHaveBeenCalled();
 	});
 
-	const createDiscoveryView = (resumeSeconds = 0) => {
+	const createDiscoveryView = (resumeSeconds = 0, range = 'SDR') => {
 		jest.useFakeTimers();
 		const view = createCoordinatorProps();
 		const runtimeContext = createPlaybackRuntimeContext({
 			generation: 1,
 			itemId: 'item-1',
 			resumeSeconds,
-			dynamicRange: {id: 'SDR'},
+			dynamicRange: {id: range},
 			mediaSourceData: {Id: 'source-1', MediaStreams: [{Type: 'Audio', Index: 2, Language: 'jpn'}]},
 			playMethod: 'DirectPlay',
 			selectedAudioTrack: 2,
@@ -281,6 +282,102 @@ describe('usePlayerStartupCoordinator state', () => {
 		view.props.onInitialAudioSelectionFallback = jest.fn();
 		return view;
 	};
+
+	it.each([false, true])('preserves resume on initial audio failure (metadata=%s)', (metadata) => {
+		const view = createDiscoveryView(2700);
+		const {result} = renderHook(() => usePlayerStartupCoordinator(view.props));
+		act(() => {
+			result.current.registerPlaybackSource(view.sourceToken);
+			if (metadata) view.video.dispatchEvent(new Event('loadedmetadata'));
+			jest.advanceTimersByTime(metadata ? 1800 : 10000);
+		});
+		expect(view.video.currentTime).toBe(0);
+		expect(view.props.onInitialAudioSelectionFallback).toHaveBeenCalledWith(expect.objectContaining({
+			resumeSeconds: 2700, reason: metadata ? 'native-track-discovery-timeout' : 'native-metadata-timeout'
+		}));
+	});
+
+	it.each([5, 10, 15, 20, 30])('keeps the %is native HLS budget and resets restoration on replacement', (seconds) => {
+		jest.useFakeTimers();
+		const {video, props} = createCoordinatorProps();
+		const runtimeContext = createPlaybackRuntimeContext({
+			generation: 1, itemId: 'item-1', mediaSourceData: {Id: 'source-1'},
+			audioTransition: {id: 'switch', seekSeconds: 42, startPaused: true}
+		});
+		const source = {runtimeContext, video, sourceUrl: 'video.m3u8'};
+		const native = createNativePlaybackSourceToken({...source, engine: 'native-hls', nativeHlsFallbackTimeoutMs: seconds * 1000});
+		const replacement = createNativePlaybackSourceToken({...source, engine: 'hls.js', sourceGeneration: 2});
+		props.playbackRuntimeContextRef.current = runtimeContext;
+		props.nativeSourceTokenRef.current = native;
+		props.onAudioTransitionFailed = jest.fn();
+		props.onAudioTransitionReady = jest.fn();
+		const {result} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => {
+			setTimeout(() => {
+				props.nativeSourceTokenRef.current = replacement;
+				result.current.registerPlaybackSource(replacement, {engineReady: false});
+			}, seconds * 1000);
+			result.current.registerPlaybackSource(native);
+			jest.advanceTimersByTime(seconds * 1000 + PLAYER_HLS_ENGINE_STARTUP_TIMEOUT_MS - 1);
+		});
+		expect(props.onAudioTransitionFailed).not.toHaveBeenCalled();
+		act(() => {
+			result.current.reportPlaybackEngineReady(replacement);
+			Object.defineProperty(video, 'readyState', {value: 2});
+			video.dispatchEvent(new Event('loadedmetadata'));
+			video.dispatchEvent(new Event('seeked'));
+		});
+		expect(video.currentTime).toBe(42);
+		expect(props.onAudioTransitionReady).toHaveBeenCalledWith(replacement, {started: false});
+		expect(video.play).not.toHaveBeenCalled();
+	});
+
+	it.each(['native-hls', 'hls.js'])('gives %s fifteen seconds to complete a replacement seek', engine => {
+		jest.useFakeTimers();
+		const {video, props} = createCoordinatorProps();
+		const runtimeContext = createPlaybackRuntimeContext({
+			generation: 1, itemId: 'item-1', mediaSourceData: {Id: 'source-1'},
+			audioTransition: {id: 'switch', seekSeconds: 42, startPaused: true}
+		});
+		const token = createNativePlaybackSourceToken({engine, runtimeContext, video, sourceUrl: 'test.m3u8'});
+		props.nativeSourceTokenRef.current = token;
+		props.playbackRuntimeContextRef.current = runtimeContext;
+		props.onAudioTransitionFailed = jest.fn();
+		const {result} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => {
+			result.current.registerPlaybackSource(token);
+			video.dispatchEvent(new Event('loadedmetadata'));
+			jest.advanceTimersByTime(14999);
+		});
+		expect(props.onAudioTransitionFailed).not.toHaveBeenCalled();
+		act(() => jest.advanceTimersByTime(1));
+		expect(props.onAudioTransitionFailed).toHaveBeenCalledWith(token, 'position-restore-timeout');
+	});
+
+	it('recovers at the stall position instead of replaying the old paused transition', async () => {
+		jest.useFakeTimers();
+		const {video, props} = createCoordinatorProps();
+		const runtimeContext = createPlaybackRuntimeContext({
+			generation: 1, itemId: 'item-1', mediaSourceData: {Id: 'source-1'},
+			audioTransition: {id: 'old', seekSeconds: 42, startPaused: true}
+		});
+		const token = createNativePlaybackSourceToken({
+			engine: 'hls.js', runtimeContext, video, sourceUrl: 'test.m3u8', runtimeResumeSeconds: 1663.45
+		});
+		props.nativeSourceTokenRef.current = token;
+		props.playbackRuntimeContextRef.current = runtimeContext;
+		const {result} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => {
+			result.current.registerPlaybackSource(token, {engineReady: false});
+			result.current.reportPlaybackEngineReady(token);
+			video.dispatchEvent(new Event('loadedmetadata'));
+			jest.advanceTimersByTime(6000);
+		});
+		expect(video.currentTime).toBe(1663.45);
+		expect(video.play).not.toHaveBeenCalled();
+		await act(async () => { video.dispatchEvent(new Event('seeked')); });
+		expect(video.play).toHaveBeenCalledTimes(1);
+	});
 
 	it('does not accept currentTime alone when seeked never arrives', () => {
 		const view = createDiscoveryView(42);
@@ -296,6 +393,147 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(view.props.onInitialAudioSelectionFallback).toHaveBeenCalledWith(
 			expect.objectContaining({reason: 'position-restore-timeout'})
 		);
+	});
+
+	const startResume = async ({range, muted = false, diagnostics = false} = {}) => {
+		const view = createDiscoveryView(1366.846, range);
+		const {video, props} = view;
+		props.pendingResumeRef = {current: null};
+		props.diagnosticsEnabled = diagnostics;
+		video.muted = muted;
+		Object.defineProperties(video, {
+			audioTracks: {value: [{language: 'ja', enabled: true}]},
+			paused: {value: false}
+		});
+		const {result, unmount} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => {
+			result.current.registerPlaybackSource(view.sourceToken);
+			video.dispatchEvent(new Event('loadedmetadata'));
+		});
+		await act(async () => { video.dispatchEvent(new Event('seeked')); });
+		const update = (time) => {
+			video.currentTime = time;
+			video.dispatchEvent(new Event('timeupdate'));
+		};
+		return {result, unmount, ...view, update};
+	};
+
+	it('cancels a moving rollback if Back invalidates the source before retry', async () => {
+		const {props, update, video, result} = await startResume();
+		await act(async () => {
+			update(1347.007);
+			update(1347.208);
+			result.current.invalidatePlaybackSource();
+		});
+		expect(video.muted).toBe(false);
+		expect(props.attemptTranscodeFallback).not.toHaveBeenCalled();
+		expect(props.pendingResumeRef.current).toBeNull();
+	});
+
+	it.each([true, false])('recovers once from moving preroll before timeout (diagnostics=%s)', async diagnostics => {
+		const {props, video, update, result} = await startResume({diagnostics});
+		expect(video.muted).toBe(true);
+		expect(result.current.awaitingProgress).toBe(true);
+		act(() => update(1347.007));
+		expect(props.attemptTranscodeFallback).not.toHaveBeenCalled();
+		await act(async () => { update(1347.208); });
+		expect(props.attemptTranscodeFallback).toHaveBeenCalledWith('native-position-rollback');
+		expect(video.pause).toHaveBeenCalledTimes(1);
+		expect(video.muted).toBe(false);
+		expect(props.pendingResumeRef.current).toBe(1366.846);
+		await act(async () => { jest.advanceTimersByTime(PLAYER_PLAYBACK_START_TIMEOUT_MS); });
+		expect(props.attemptTranscodeFallback).toHaveBeenCalledTimes(1);
+		expect(props.reportPlaybackStartedOnce).not.toHaveBeenCalled();
+	});
+
+	it.each([true, false])('keeps the original mute state after short preroll (muted=%s)', async muted => {
+		const {props, video, update, result} = await startResume({muted});
+		act(() => {
+			update(1347);
+			update(1364);
+			update(1364.3);
+			update(1367.256);
+			result.current.reportPlaybackEvidence('timeline-progress');
+		});
+		expect(props.attemptTranscodeFallback).not.toHaveBeenCalled();
+		expect(video.muted).toBe(muted);
+		expect(props.pendingResumeRef.current).toBeNull();
+		expect(props.reportPlaybackStartedOnce).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(['HDR10', 'DV'])('does not use early SDR recovery for %s', async range => {
+		const {props, video, update, result} = await startResume({range});
+		act(() => {
+			update(1347);
+			update(1347.3);
+			result.current.invalidatePlaybackSource();
+			update(1347.6);
+		});
+		expect(video.muted).toBe(false);
+		expect(props.pendingResumeRef.current).toBeNull();
+		expect(props.attemptTranscodeFallback).not.toHaveBeenCalled();
+	});
+
+	const runNativeTimeline = async (action) => {
+		const view = createDiscoveryView(1368.467);
+		const {video, props} = view;
+		props.diagnosticsEnabled = action !== 'disabled';
+		Object.defineProperties(video, {
+			audioTracks: {value: [{language: 'ja', enabled: true}]},
+			webkitDecodedFrameCount: {value: 7, writable: true},
+			buffered: {value: {length: 1, start: () => 1350, end: () => 1360}}
+		});
+		const remove = jest.spyOn(video, 'removeEventListener');
+		const {result, unmount} = renderHook(() => usePlayerStartupCoordinator(props));
+		act(() => {
+			result.current.registerPlaybackSource(view.sourceToken);
+			video.dispatchEvent(new Event('loadedmetadata'));
+		});
+		await act(async () => { video.dispatchEvent(new Event('seeked')); });
+		expect(video.play).toHaveBeenCalled();
+		video.dispatchEvent(new Event('playing'));
+		video.currentTime = 1357.018;
+		video.dispatchEvent(new Event('timeupdate'));
+		for (let i = 0; i < 6; i++) video.dispatchEvent(new Event('playing'));
+		video.currentTime += 0.1;
+		video.dispatchEvent(new Event('timeupdate'));
+		video.webkitDecodedFrameCount++;
+		if (action === 'invalidate') act(() => result.current.invalidatePlaybackSource());
+		if (action === 'replace') act(() => result.current.registerPlaybackSource(view.sourceToken));
+		if (action === 'unmount') unmount();
+		if (action === 'progress') {
+			video.currentTime = 1369;
+			act(() => result.current.reportPlaybackEvidence('timeline-progress'));
+		}
+		await act(async () => { jest.advanceTimersByTime(PLAYER_PLAYBACK_START_TIMEOUT_MS); });
+		const records = props.appendPlaybackDiagnostic.mock.calls.map(([record]) => record)
+			.filter(record => record.stage === 'native-timeline');
+		return {records, remove, props};
+	};
+
+	it('records rollback and partial movement without confirming startup', async () => {
+		const {records, props, remove} = await runNativeTimeline('stall');
+		expect(records).toHaveLength(1);
+		expect(records[0].reason).toBe('timeout');
+		expect(records[0].message).toContain('target=1368.467 seeked=1368.467');
+		expect(records[0].message).toContain('firstUpdate=1357.018@');
+		expect(records[0].message).toMatch(/playing=7\[[^,]+,[^,]+,[^,]+,[^,]+\]/);
+		expect(records[0].message).toContain('maxBackward=11.449');
+		expect(records[0].message).toContain('forward=0.100 actualBuffer=1350..1360 targetBuffer=none frameDelta=1');
+		expect(props.attemptTranscodeFallback).toHaveBeenCalledWith('startup-no-progress');
+		expect(remove).toHaveBeenCalledWith('timeupdate', expect.any(Function), true);
+	});
+
+	it('finishes the observation once when the clock recovers', async () => {
+		const {records, remove} = await runNativeTimeline('progress');
+		expect(records.map(record => record.reason)).toEqual(['confirmed']);
+		expect(remove).toHaveBeenCalledWith('timeupdate', expect.any(Function), true);
+	});
+
+	it.each(['disabled', 'invalidate', 'replace', 'unmount'])('discards native timeline: %s', async (action) => {
+		const {records, remove} = await runNativeTimeline(action);
+		expect(records).toEqual([]);
+		expect(remove.mock.calls.some(([event, , capture]) => event === 'playing' && capture)).toBe(action !== 'disabled');
 	});
 
 	it.each(['progress', 'stall', 'cancel'])('waits for the native resume seek and advancing media time: %s', async (action) => {
@@ -319,7 +557,7 @@ describe('usePlayerStartupCoordinator state', () => {
 		if (action === 'cancel') act(() => result.current.invalidatePlaybackSource());
 		await act(async () => { view.video.dispatchEvent(new Event('seeked')); });
 		expect(view.video.play).toHaveBeenCalledTimes(action === 'cancel' ? 0 : 1);
-		expect(result.current.awaitingProgress).toBe(false);
+		expect(result.current.awaitingProgress).toBe(action !== 'cancel');
 		Object.defineProperty(view.video, 'paused', {value: false});
 		act(() => { result.current.reportPlaybackEvidence('playing-event'); });
 		expect(result.current.awaitingProgress).toBe(action !== 'cancel');
@@ -329,7 +567,7 @@ describe('usePlayerStartupCoordinator state', () => {
 			act(() => { result.current.reportPlaybackEvidence('timeline-progress'); });
 		}
 		await act(async () => { jest.advanceTimersByTime(PLAYER_PLAYBACK_START_TIMEOUT_MS); });
-		expect(result.current.awaitingProgress).toBe(false);
+		expect(result.current.awaitingProgress).toBe(action === 'stall');
 		expect(view.props.reportPlaybackStartedOnce).toHaveBeenCalledTimes(action === 'progress' ? 1 : 0);
 		expect(view.props.attemptTranscodeFallback).toHaveBeenCalledTimes(action === 'stall' ? 1 : 0);
 	});
@@ -462,6 +700,11 @@ describe('usePlayerStartupCoordinator state', () => {
 			view.video.dispatchEvent(new Event('loadedmetadata'));
 			view.video.dispatchEvent(new Event('seeked'));
 		});
+		expect(view.props.onAudioTransitionReady).not.toHaveBeenCalled();
+		act(() => {
+			readyState = 2;
+			view.video.dispatchEvent(new Event('loadeddata'));
+		});
 
 		await waitFor(() => expect(view.props.onAudioTransitionReady).toHaveBeenCalledWith(
 			view.sourceToken,
@@ -577,6 +820,11 @@ describe('usePlayerStartupCoordinator state', () => {
 			readyState = 1;
 			view.video.dispatchEvent(new Event('loadedmetadata'));
 			view.video.dispatchEvent(new Event('seeked'));
+		});
+		expect(view.props.onAudioTransitionReady).not.toHaveBeenCalled();
+		act(() => {
+			readyState = 2;
+			view.video.dispatchEvent(new Event('loadeddata'));
 		});
 
 		await waitFor(() => expect(view.props.onAudioTransitionReady).toHaveBeenCalled());
@@ -963,4 +1211,78 @@ describe('usePlayerStartupCoordinator state', () => {
 		expect(view.props.attemptTranscodeFallback).toHaveBeenCalledTimes(1);
 	});
 
+});
+
+describe('visual playback readiness', () => {
+	const start = async (engine, muted = false) => {
+		const {video, props, sourceToken} = createCoordinatorProps();
+		video.muted = muted;
+		video.play.mockImplementation(async () => {
+			expect(video.muted).toBe(true);
+		});
+		Object.defineProperties(video, {paused: {value: false}, readyState: {value: 3}});
+		const token = {...sourceToken, engine};
+		props.nativeSourceTokenRef.current = token;
+		props.diagnosticsEnabled = true;
+		const view = renderHook(() => usePlayerStartupCoordinator(props));
+		await act(async () => { view.result.current.registerPlaybackSource(token); });
+		const update = (time, event = 'timeupdate') => act(() => {
+			video.currentTime = time;
+			video.dispatchEvent(new Event(event));
+		});
+		return {...view, video, props, token, update};
+	};
+
+	it.each(['native', 'native-hls', 'hls.js'])('keeps %s covered after play and seek until cumulative progress', async engine => {
+		const {result, props, update, video} = await start(engine);
+		update(0, 'playing');
+		expect(props.reportPlaybackStartedOnce).toHaveBeenCalledTimes(1);
+		expect(result.current.awaitingPicture).toBe(true);
+		update(0.2);
+		update(0.2, 'seeking');
+		update(1386, 'seeked');
+		update(1386.1);
+		update(1386.2);
+		expect(result.current.awaitingPicture).toBe(true);
+		expect(video.muted).toBe(true);
+		update(1386.26);
+		expect(video.muted).toBe(false);
+		expect(video.pause).not.toHaveBeenCalled();
+		expect(result.current.awaitingPicture).toBe(false);
+		expect(props.appendPlaybackDiagnostic).toHaveBeenCalledWith(expect.objectContaining({stage: 'visual-ready'}));
+		expect(props.attemptTranscodeFallback).not.toHaveBeenCalled();
+	});
+
+	it('preserves intentional mute when the HLS picture is ready', async () => {
+		const {video, update, result} = await start('native-hls', true);
+		update(0.3);
+		expect(result.current.awaitingPicture).toBe(false);
+		expect(video.muted).toBe(true);
+	});
+
+	it.each(['Back', 'replacement', 'unmount'])('cancels the presentation deadline on %s', async mode => {
+		jest.useFakeTimers();
+		try {
+			const {result, props, token, unmount, update, video} = await start('native-hls');
+			act(() => {
+				if (mode === 'Back') result.current.invalidatePlaybackSource();
+				else if (mode === 'unmount') unmount();
+				else {
+					const next = {...token, sourceGeneration: 2, video: document.createElement('video')};
+					props.nativeSourceTokenRef.current = next;
+					result.current.registerPlaybackSource(next, {engineReady: false});
+				}
+			});
+			expect(video.pause).toHaveBeenCalledTimes(1);
+			expect(video.muted).toBe(false);
+			video.muted = true;
+			update(5);
+			act(() => jest.advanceTimersByTime(31000));
+			expect(video.muted).toBe(true);
+			expect(props.showPlaybackError).not.toHaveBeenCalled();
+			expect(props.appendPlaybackDiagnostic).not.toHaveBeenCalledWith(expect.objectContaining({stage: 'visual-ready'}));
+		} finally {
+			jest.useRealTimers();
+		}
+	});
 });

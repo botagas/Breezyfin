@@ -12,6 +12,8 @@ All notable changes to Breezyfin are documented in this file.
   choices from five to thirty seconds. Changes apply to the next playback attempt.
 - Added contextual help for technical playback and subtitle settings, including help for
   disabled controls.
+- Added dimmed scene previews during audio changes when Jellyfin provides trickplay
+  images for the selected media version.
 
 ### Changed
 
@@ -21,12 +23,18 @@ All notable changes to Breezyfin are documented in this file.
 
 ### Fixed
 
+- Refreshed saved progress on Continue and preserved the requested position when
+  webOS resumed at an earlier keyframe. Playback stays covered and muted while
+  the player checks for progress.
+- Preserved the paused position and subtitle selection when accepting an alternative
+  audio track. Improved recovery from stalled native and HLS playback.
 - Prevented repeated Player cleanup from overwriting the saved resume position with
   a second stop report at zero (#44).
 - Fixed Direct Play ignoring selected audio when Jellyfin reports the requested track as its default. Added a one-time server retry and an audio-only conversion option for compatible server streams.
 
 - Matched equivalent audio and subtitle language codes across Jellyfin and the player.
   Direct Play can select Korean when Jellyfin reports `kor` and webOS reports `ko` (#43).
+  A shared track title or position no longer overrides a conflicting language.
 
 - Kept matching multi-layer ASS lyric foregrounds fixed with their animated coloring
   when Player controls appear, without disabling controls avoidance for ordinary styled dialogue.

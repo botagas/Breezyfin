@@ -260,7 +260,10 @@ video and create persistent A/V desynchronization.
   and restores the prior position and play/pause state.
 - When a user accepts a supported alternative during a track switch, the player
   starts a controlled replacement from the pre-prompt position and play state.
-  Initial playback decisions and explicit audio conversion keep the restart path.
+  Runtime audio conversion uses the same transition. Initial decisions keep the restart path.
+- If native matching fails, exclude DTS and TrueHD only when the remaining supported
+  codecs and complete language sequence agree with the TV. Never apply this mapping
+  to subtitles, saved preferences, or HLS playlists.
 - The replacement uses DirectPlay, DirectStream, or Transcode negotiation for the requested
   audio track.
 - For explicit multi-track DirectPlay, the startup coordinator selects the native
@@ -286,15 +289,25 @@ video and create persistent A/V desynchronization.
   gate immediately. The coordinator checks the list again at each deadline because
   a runtime may omit track events. These deadlines do not measure audible readiness.
 - The coordinator selects native audio before restoring the position. It allows
-  five seconds for a requested seek to emit `seeked` with `seeking` false and
+  five seconds on direct files and fifteen seconds on HLS for a requested seek
+  to emit `seeked` with `seeking` false and
   the position within 0.35 seconds of the target. A matching timestamp alone
   does not confirm that the decoder completed a seek.
 - For a nonzero native audio resume, the coordinator requires at least 0.25 seconds
   of forward playback before it confirms startup. Paused replacements stay paused.
+  On webOS, both `seeked` and `playing` can report the target before an earlier
+  keyframe appears. Keep local DirectPlay output covered and muted during verification.
+  For SDR, a sample at least four seconds behind the target followed by at least
+  0.1 seconds of advancement still four seconds behind triggers the existing
+  recovery path early. Four seconds is a position difference, not a timer.
+  Do not apply early recovery to SyncPlay followers, HDR/DV, or ordinary user seeks.
   On an SDR native audio stall, the player can retry with DirectPlay disabled
   without forcing a video encode. Jellyfin determines whether it can copy video.
 - If the client cannot select the native audio track during initial DirectPlay startup, it
-  can use the server remux/transcode fallback.
+  can use the server remux/transcode fallback. If selection fails before the
+  initial seek, retain the intended resume position instead of the decoder's zero.
+  During audio replacement, allow the full eligible native HLS fallback interval.
+  Start the HLS.js metadata wait after the first buffered fragment.
 - HLS.js remains in-place only when the current instance emits the matching
   `AUDIO_TRACK_SWITCHED` event. Timeout or stale events enter the controlled replacement.
 - SyncPlay obtains the replacement position from its server-clock target and returns to
@@ -307,7 +320,8 @@ lifecycle investigation in `TODOS.md` before replacing this workaround with a co
 or readiness-based path.
 
 **Validation:** During native DirectPlay/DirectStream/native HLS, switch repeatedly while
-playing and paused. Confirm the old frame remains visible during PlaybackInfo preparation.
+playing and paused. Confirm the paused source stays attached behind the loading
+surface during PlaybackInfo preparation. Check preview and artwork fallback separately.
 Confirm all controls except Back remain locked. Verify the transition restores position and
 the prior pause state.
 
@@ -345,6 +359,11 @@ correct classification. Keep application security findings blocking.
 Review remaining unscoped build-tool advisories separately using `QUALITY.md`.
 
 ### WA-008 timing configuration
+
+On webOS, native HLS can emit `playing` before the presentation clock advances.
+Keep the visual cover independent of fallback evidence. Compare `first-playing`,
+`first-advance` and `visual-ready` in startup diagnostics. Remove the extra visual
+check only if supported TVs consistently present moving video at engine confirmation.
 
 The native-HLS fallback window is snapshotted during playback preparation. Settings
 provides 5, 10, 15, 20, and 30 seconds, with a ten-second default. Only sources already

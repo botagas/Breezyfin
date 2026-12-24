@@ -101,6 +101,13 @@ Settings technical controls use sibling help actions rather than nested buttons.
 `SettingsOptionPickerPopup` shares selected-option presentation for bitrate and subtitle
 renderer pickers. Numeric, confirmation, and log popups retain their existing composition.
 
+Media Details passes available trickplay metadata only for the selected item or episode.
+PlayerMediaSurface keeps the backdrop behind the loading indicator during blocking
+audio changes. While a matching trickplay sheet loads, the player shows the
+themed loading surface without artwork. Missing or failed previews use the
+normal artwork. The crop follows the transition target, not the decoder clock.
+The player must not wait for the preview or request a new manifest on track changes.
+
 Player skip prompts share one effective visibility policy. Loading, incomplete startup,
 errors, playback decisions, inactive panels, and audio transitions suppress the prompt
 without clearing segment dismissal state. Suppression cancels pending skip-focus work

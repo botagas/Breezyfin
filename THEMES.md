@@ -143,6 +143,10 @@ Performance uses a smaller image with less server blur. Performance+ uses an unb
 image at lower opacity. Authenticated plugin artwork requests an equivalent width,
 quality, and blur variant from the plugin. Do not apply full-screen CSS blur.
 
+Player track changes dim the selected trickplay frame over the player background.
+Crop the sheet before softening the reduced-size frame. Performance Mode reduces
+the blur and removes the fade. Performance+ keeps the dimming without blur.
+
 ### Performance+ Mode (`data-bf-all-animations='off'`)
 
 - Disables transitions/animations globally.

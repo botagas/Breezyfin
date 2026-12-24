@@ -117,10 +117,8 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
     semantics, Performance modes, and webOS compatibility files.
   - Consolidate one primitive family at a time with rendered and real-TV validation. Do
     not replace intentional panel-specific composition with one universal component.
-- Investigate shorter audio replacements and less disruptive switching feedback.
-  The player already retains the current frame during negotiation and restores
-  position before playback. Measure preparation, source attachment, seek and
-  first-frame latency separately. Do not preload a second native surface without
+- Investigate shorter audio replacements. Measure negotiation, source attachment,
+  seek, first preview and first moving frame separately. Do not preload a second native surface without
   webOS evidence that the approach is safe.
 - Profile sluggish audio and subtitle popup interactions during active playback
   on webOS. Compare paused playback before changing rendering or switching behavior.

@@ -1,10 +1,13 @@
 import {applyNativeAudioTrackSelection} from '../../../utils/trackMatching';
+import {describePlaybackStall} from '../utils/playerDiagnostics';
 
 const METADATA_TIMEOUT_MS = 10000;
 const TRACK_TIMEOUT_MS = 1800;
-const RESTORE_TIMEOUT_MS = 5000;
+const HLS_RESTORE_TIMEOUT_MS = 15000;
+const DIRECT_RESTORE_TIMEOUT_MS = 5000;
 
 export const ownsAudioPosition = (token) => Boolean(
+	Number.isFinite(token?.runtimeResumeSeconds) ||
 	token?.runtimeContext?.audioTransition?.id ||
 	(token?.engine !== 'hls.js' && token?.runtimeContext?.requiresInitialNativeAudioSelection)
 );
@@ -23,6 +26,8 @@ export const prepareNativeAudio = ({sourceToken, requiresAudioSelection, targetS
 	let finished = false;
 	let restoring = false;
 	let seekRequested = false;
+	let seekCompleted = false;
+	let seekStartedAt = null;
 
 	function observeTracks (list) {
 		if (tracks === list) return;
@@ -38,6 +43,8 @@ export const prepareNativeAudio = ({sourceToken, requiresAudioSelection, targetS
 		observeTracks(null);
 		video.removeEventListener('loadedmetadata', advance);
 		video.removeEventListener('seeked', advance);
+		video.removeEventListener('loadeddata', advance);
+		video.removeEventListener('canplay', advance);
 	}
 	function finish (ready, reason) {
 		cancel();
@@ -45,7 +52,8 @@ export const prepareNativeAudio = ({sourceToken, requiresAudioSelection, targetS
 			`Audio stream ${selectedTrackIndex}: ${selectionStatus}. Native tracks: ${video.audioTracks?.length ?? 'unavailable'}; source tracks: ${mediaTracks.length}.`,
 			`elapsedMs=${Date.now() - startedAt} metadataMs=${metadataMs ?? 'pending'} firstTrackMs=${firstTrackMs ?? 'pending'}`,
 			`target=${targetSeconds} position=${video.currentTime} seeking=${video.seeking} seekRequested=${seekRequested} method=${method}`,
-			`readyState=${video.readyState} networkState=${video.networkState} bufferedRanges=${video.buffered?.length} errorCode=${video.error?.code ?? 0}`
+			`seekMs=${seekStartedAt === null ? 0 : Date.now() - seekStartedAt} bufferedRanges=${video.buffered?.length}`,
+			describePlaybackStall(video, targetSeconds, sourceToken)
 		].join(' '));
 	}
 	function arm (delay, reason) {
@@ -75,15 +83,19 @@ export const prepareNativeAudio = ({sourceToken, requiresAudioSelection, targetS
 		}
 		if (!restoring) {
 			restoring = true;
-			arm(RESTORE_TIMEOUT_MS, 'position-restore-timeout');
+			const hls = ['native-hls', 'hls.js'].includes(sourceToken.engine);
+			arm(hls ? HLS_RESTORE_TIMEOUT_MS : DIRECT_RESTORE_TIMEOUT_MS, 'position-restore-timeout');
 		}
 		// currentTime can reflect the requested position while the decoder is still seeking.
-		if (video.seeking || (seekRequested && event?.type !== 'seeked')) return;
+		if (event?.type === 'seeked' && !video.seeking) seekCompleted = true;
+		if (video.seeking || (seekRequested && !seekCompleted)) return;
 		if (Math.abs(video.currentTime - targetSeconds) <= 0.35) {
+			if (!Number.isFinite(sourceToken.runtimeResumeSeconds) && runtimeContext.audioTransition?.startPaused && video.readyState < 2) return;
 			return finish(true, seekRequested ? 'seeked' : method);
 		}
 		if (seekRequested) return;
 		seekRequested = true;
+		seekStartedAt = Date.now();
 		try {
 			video.currentTime = targetSeconds;
 		} catch {
@@ -92,7 +104,10 @@ export const prepareNativeAudio = ({sourceToken, requiresAudioSelection, targetS
 	}
 	video.addEventListener('loadedmetadata', advance);
 	video.addEventListener('seeked', advance);
-	arm(METADATA_TIMEOUT_MS, 'native-metadata-timeout');
+	video.addEventListener('loadeddata', advance);
+	video.addEventListener('canplay', advance);
+	// The pipeline arms its eligible native-HLS fallback before registering this gate.
+	arm(Math.max(METADATA_TIMEOUT_MS, sourceToken.nativeHlsFallbackTimeoutMs || 0), 'native-metadata-timeout');
 	advance();
 	return cancel;
 };

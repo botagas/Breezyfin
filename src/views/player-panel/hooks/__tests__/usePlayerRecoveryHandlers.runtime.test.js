@@ -220,19 +220,31 @@ describe('usePlayerRecoveryHandlers runtime isolation', () => {
 		expect(props.loadVideoRef.current).not.toHaveBeenCalled();
 	});
 
-	it.each(['Playback stalled', 'startup-no-progress'])('permits stream copy before forcing transcode for %s', async (reason) => {
+	it.each([
+		['Playback stalled', 1368.467, undefined, 14],
+		['startup-no-progress', 1368.467, undefined, 1368.467],
+		['native-position-rollback', 1366.846, undefined, 1366.846],
+		['startup-no-progress', 0, undefined, 0],
+		['startup-no-progress', 1368.467, 1450, 1450]
+	])('preserves stream copy and position for %s (target %s, group %s)', async (reason, resumeSeconds, group, expected) => {
 		const {props} = createProps();
+		props.syncPlayStartupBridge = {
+			shouldBlockAutomaticStart: () => group !== undefined,
+			getAuthoritativePosition: () => group ?? 14
+		};
 		props.nativeSourceTokenRef.current = {
 			playMethod: 'DirectPlay', generation: 3,
-			runtimeContext: {requiresInitialNativeAudioSelection: true, dynamicRange: {id: 'SDR'}}
+			runtimeContext: {resumeSeconds, requiresInitialNativeAudioSelection: true, dynamicRange: {id: 'SDR'}}
 		};
 		props.playbackRecoveryLedger = {get: jest.fn(), claim: jest.fn(() => ({accepted: true}))};
 		const {result} = renderHook(() => usePlayerRecoveryHandlers(props));
 		await act(async () => { await result.current.attemptTranscodeFallback(reason); });
 		expect(props.playbackOverrideRef.current).toMatchObject({
 			disableDirectPlay: true, initialNativeAudioFallback: true,
-			audioStreamIndex: 1, subtitleStreamIndex: -1, seekSeconds: 14
+			audioStreamIndex: 1, subtitleStreamIndex: -1, seekSeconds: expected
 		});
+		const stopArgs = reason === 'Playback stalled' ? [] : [{positionSeconds: expected}];
+		expect(props.handleStop.mock.calls).toEqual([stopArgs]);
 		expect(props.playbackRecoveryLedger.claim).toHaveBeenCalledWith(3, 'nativeAudioFallback');
 		expect(props.loadVideoRef.current).toHaveBeenCalledWith(false);
 		expect(props.transcodeFallbackAttemptedRef.current).toBe(false);

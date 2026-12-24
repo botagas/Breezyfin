@@ -66,6 +66,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 	actions.setMediaSourceData({
 		...mediaSource,
 		...mediaSourceDebugData,
+		__trickplay: transaction.trickplay,
 		__itemId: item.Id,
 		__playbackGeneration: generation
 	});
@@ -122,6 +123,8 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 	}
 
 	const videoUrl = playbackPlan.source.url;
+	const options = refs.playbackOverride.current ?? transaction.playbackOptions;
+	const resumeTicks = options?.startTimeTicks ?? item.UserData?.PlaybackPositionTicks;
 	const isHls = playbackPlan.source.isHls;
 	const runtimeMediaSourceData = {
 		...mediaSource,
@@ -142,7 +145,7 @@ export const commitPlaybackPlan = async (playbackPlan, transaction) => {
 		selectedAudioTrack: selectedAudio,
 		selectedSubtitleTrack: selectedSubtitle,
 		playbackOptions: playbackSettingsSnapshot,
-		resumeSeconds: refs.playbackOverride.current?.seekSeconds ?? (Number(item.UserData?.PlaybackPositionTicks) || 0) / JELLYFIN_TICKS_PER_SECOND,
+		resumeSeconds: options?.seekSeconds ?? (Number(resumeTicks) || 0) / JELLYFIN_TICKS_PER_SECOND,
 		audioTransition: refs.playbackOverride.current?.audioTransition || null,
 		requiresInitialNativeAudioSelection:
 			playbackPlan.runtimeInput.requiresInitialNativeAudioSelection

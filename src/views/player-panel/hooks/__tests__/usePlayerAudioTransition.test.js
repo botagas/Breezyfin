@@ -77,8 +77,10 @@ describe('usePlayerAudioTransition', () => {
 		jest.useRealTimers();
 	});
 
-	it.each([true, false])('accepts a suggested track through the controlled switch (paused=%s)', async (paused) => {
+	it.each([[true, false], [false, false], [true, true], [false, true]])('preserves the controlled switch (paused=%s, convert=%s)', async (paused, convert) => {
 		const props = createProps();
+		const selected = convert ? 3 : 2;
+		if (convert) props.currentSubtitleTrack = -1;
 		props.videoRef.current.paused = paused;
 		props.handleStop = jest.fn();
 		props.setLoading = jest.fn();
@@ -86,7 +88,11 @@ describe('usePlayerAudioTransition', () => {
 		props.preparePlaybackPlan.mockResolvedValueOnce({
 			session: {playSessionId: 'unsupported'},
 			tracks: {selectedAudioStreamIndex: 3},
-			decision: {required: {type: 'unsupported-audio-switch', proposedTrack: {index: 2}}}
+			decision: {required: {type: 'unsupported-audio-switch', canTranscodeAudio: true, proposedTrack: {index: 2}}}
+		}).mockResolvedValueOnce({
+			session: {playSessionId: 'session-2'},
+			tracks: {audio: props.audioTracks, selectedAudioStreamIndex: selected},
+			decision: {required: null}
 		});
 		const {result} = renderHook(() => {
 			const decision = usePlayerPlaybackDecision(props);
@@ -98,7 +104,9 @@ describe('usePlayerAudioTransition', () => {
 		props.videoRef.current.currentTime = 0;
 		let transition;
 		await act(async () => {
-			const confirm = () => result.current.handleConfirmPlaybackDecision('confirm', result.current.requestAudioTransition);
+			const confirm = () => convert
+				? result.current.handleAlternatePlaybackDecision(result.current.requestAudioTransition)
+				: result.current.handleConfirmPlaybackDecision('confirm', result.current.requestAudioTransition);
 			transition = confirm();
 			await confirm();
 		});
@@ -106,7 +114,7 @@ describe('usePlayerAudioTransition', () => {
 		expect(props.loadVideo).toHaveBeenCalledTimes(1);
 		expect(props.loadVideo.mock.calls[0][2]).toMatchObject({newAudioSelection: true, deferTrackState: true});
 		expect(props.playbackOverrideRef.current).toMatchObject({
-			audioStreamIndex: 2, subtitleStreamIndex: 4, seekSeconds: 42,
+			audioStreamIndex: selected, audioOnlyTranscode: convert, subtitleStreamIndex: props.currentSubtitleTrack, seekSeconds: 42,
 			audioTransition: {startPaused: paused, seekSeconds: 42}
 		});
 		expect(props.saveAudioSelection).not.toHaveBeenCalled();
@@ -114,10 +122,10 @@ describe('usePlayerAudioTransition', () => {
 			result.current.handleAudioTransitionReady(props.nativeSourceTokenRef.current);
 			await transition;
 		});
-		expect(props.saveAudioSelection).toHaveBeenCalledWith(2, props.audioTracks);
+		expect(props.saveAudioSelection).toHaveBeenCalledWith(selected, props.audioTracks);
 		expect(props.appendPlaybackDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
 			stage: 'transition-result',
-			message: expect.stringContaining(`requested=2 negotiated=2 applied=2 alternativeFor=3 startPaused=${paused}`)
+			message: expect.stringContaining(`requested=${selected} negotiated=${selected} applied=${selected} alternativeFor=3 startPaused=${paused}`)
 		}));
 	});
 

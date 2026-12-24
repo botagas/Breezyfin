@@ -1,11 +1,12 @@
 .errorBackdrop {
+	background: var(--bf-theme-player-bg);
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
 	z-index: 1;
 	pointer-events: none;
 
-	img {
+	> img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
@@ -13,6 +14,44 @@
 		filter: blur(18px);
 		transform: scale(1.05);
 	}
+}
+
+// Clip and soften a quarter-size frame, not the entire sprite sheet.
+.transitionPreview {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 25%;
+	height: 25%;
+	overflow: hidden;
+	filter: blur(2.5px);
+	transform: scale(4.16);
+	opacity: 0;
+	transition: opacity 180ms ease-out;
+
+	&[data-ready='true'] {
+		opacity: 0.68;
+	}
+
+	img {
+		position: absolute;
+		max-width: none;
+		max-height: none;
+		object-fit: fill;
+	}
+}
+
+:global([data-bf-animations='off']) .transitionPreview {
+	filter: blur(1.25px);
+	transition: none;
+}
+
+:global([data-bf-all-animations='off']) .transitionPreview {
+	width: 100%;
+	height: 100%;
+	filter: none;
+	transform: none;
+	transition: none;
 }
 
 .errorBackdropGradient {

@@ -31,6 +31,7 @@ import {PLAYBACK_RECOVERY_KEYS} from '../utils/playbackRecoveryLedger';
 import {createPlaybackRecoveryTransactionManager} from '../utils/playbackRecoveryTransaction';
 
 export const usePlayerRecoveryHandlers = ({
+	syncPlayStartupBridge,
 	itemId,
 	maxHlsNetworkRecoveryAttempts,
 	maxHlsMediaRecoveryAttempts,
@@ -361,6 +362,20 @@ export const usePlayerRecoveryHandlers = ({
 
 	const attemptTranscodeFallback = useCallback(async (reason) => {
 		const reasonText = typeof reason === 'string' ? reason.toLowerCase() : '';
+		const token = nativeSourceTokenRef.current;
+		const context = token?.runtimeContext;
+		// webOS can roll the clock back after seeked but before the first decoded frame.
+		const startupFailure = reasonText === 'startup-no-progress' || reasonText === 'native-position-rollback';
+		const preserveResume = startupFailure && !playbackStartedRef.current &&
+			token?.generation === playbackGenerationRef.current && token?.playMethod === 'DirectPlay' &&
+			context?.requiresInitialNativeAudioSelection && !context.audioTransition &&
+			Number.isFinite(context.resumeSeconds);
+		let seekSeconds = resolveVideoSeekSeconds(videoRef.current);
+		if (preserveResume) {
+			seekSeconds = syncPlayStartupBridge?.shouldBlockAutomaticStart()
+				? syncPlayStartupBridge.getAuthoritativePosition(context.resumeSeconds)
+				: context.resumeSeconds;
+		}
 		const currentDynamicRangeCap = normalizeDynamicRangeCap(playbackSettingsRef.current.dynamicRangeCap);
 		const dynamicRangeInfo = getDynamicRangeInfo(mediaSourceData);
 		const nextDynamicRangeCap = currentDynamicRangeCap === 'hdr10' ? 'sdr' : 'hdr10';
@@ -388,12 +403,12 @@ export const usePlayerRecoveryHandlers = ({
 				proposedRange: nextDynamicRangeCap,
 				reason: reasonText || 'dolby-vision-playback-failed',
 				resumeTicks: Math.round(
-					Math.max(0, resolveVideoSeekSeconds(videoRef.current)) * 10000000
+					Math.max(0, seekSeconds) * 10000000
 				)
 			},
-			toast: reasonText === 'startup-no-progress'
+			toast: startupFailure
 				? {
-					message: 'Direct playback did not start. Retrying with server transcoding.',
+					message: 'Direct playback did not start. Retrying through Jellyfin.',
 					severity: 'warning'
 				}
 				: 'Switching to transcoding...'
@@ -452,8 +467,7 @@ export const usePlayerRecoveryHandlers = ({
 			});
 			return false;
 		}
-		const token = nativeSourceTokenRef.current;
-		const retryServerAudio = (reasonText === 'playback stalled' || reasonText === 'startup-no-progress') &&
+		const retryServerAudio = (reasonText === 'playback stalled' || startupFailure) &&
 			token?.playMethod === 'DirectPlay' && token.runtimeContext?.requiresInitialNativeAudioSelection &&
 			token.runtimeContext.dynamicRange?.id === 'SDR' &&
 			!playbackRecoveryLedger?.get(token.generation)?.claims?.nativeAudioFallback;
@@ -462,12 +476,13 @@ export const usePlayerRecoveryHandlers = ({
 			mediaSourceId: mediaSourceData?.Id,
 			audioStreamIndex: currentAudioTrackRef.current,
 			subtitleStreamIndex: currentSubtitleTrackRef.current,
-			seekSeconds: resolveVideoSeekSeconds(videoRef.current),
+			seekSeconds,
 			extra: retryServerAudio ? {disableDirectPlay: true, initialNativeAudioFallback: true} : {}
 		});
 		const recoveryOperation = beginRecoveryTransaction('transcode-fallback', overrideCandidate);
 		try {
-			await handleStop();
+			if (preserveResume) await handleStop({positionSeconds: seekSeconds});
+			else await handleStop();
 		} catch (stopError) {
 			completeRecoveryTransaction(recoveryOperation);
 			throw stopError;
@@ -507,6 +522,8 @@ export const usePlayerRecoveryHandlers = ({
 		return true;
 	}, [
 		nativeSourceTokenRef,
+		playbackStartedRef,
+		syncPlayStartupBridge,
 		beginRecoveryTransaction,
 		completeRecoveryTransaction,
 		handleStop,

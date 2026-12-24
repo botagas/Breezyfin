@@ -233,7 +233,7 @@ const MediaDetailsContent = ({
 
     const latestRef = useRef(null);
     useEffect(() => {
-        latestRef.current = {state, selectedEpisode, picker, episodeNavList, episodes};
+        latestRef.current = {state, selectedEpisode, episodeMetadata, picker, episodeNavList, episodes};
     });
 
     const handlePlay = useCallback(() => {
@@ -248,7 +248,9 @@ const MediaDetailsContent = ({
                 options.subtitleStreamIndex = latest.subtitleTrack;
             }
         }
-        onPlay(target, options);
+        const metadata = isSeries ? latestRef.current.episodeMetadata : latest.details;
+        const manifest = metadata?.Id === target.Id && metadata.Trickplay;
+        onPlay(manifest ? {...target, Trickplay: manifest} : target, options);
     }, [isSeries, item, onPlay]);
 
     const handleBack = useCallback(() => {
