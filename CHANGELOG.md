@@ -13,7 +13,8 @@ All notable changes to Breezyfin are documented in this file.
 - Added contextual help for technical playback and subtitle settings, including help for
   disabled controls.
 - Added dimmed scene previews during audio changes when Jellyfin provides trickplay
-  images for the selected media version.
+  images for the selected media version. The player retains the preview while
+  replacing the stream to reduce flashes of fallback artwork.
 
 ### Changed
 
@@ -26,12 +27,19 @@ All notable changes to Breezyfin are documented in this file.
 - Refreshed saved progress on Continue and preserved the requested position when
   webOS resumed at an earlier keyframe. Playback stays covered and muted while
   the player checks for progress.
+- Updated the Play or Continue label when returning to Media Details.
+- Turning off subtitles no longer restarts playback unless the subtitles are
+  burned into the video.
+- Accepting an audio alternative that is already playing no longer reloads the
+  stream. Playback resumes only if it was playing before the prompt.
 - Preserved the paused position and subtitle selection when accepting an alternative
   audio track. Improved recovery from stalled native and HLS playback.
 - Prevented repeated Player cleanup from overwriting the saved resume position with
-  a second stop report at zero (#44).
-- Fixed Direct Play ignoring selected audio when Jellyfin reports the requested track as its default. Added a one-time server retry and an audio-only conversion option for compatible server streams.
-
+  a second stop report at zero (#44). Pressing Back while a replacement stream
+  loads now preserves the intended position.
+- Fixed Direct Play ignoring selected audio when Jellyfin reports the requested
+  track as its default. Added a one-time server retry and an audio-only conversion
+  option for compatible server streams.
 - Matched equivalent audio and subtitle language codes across Jellyfin and the player.
   Direct Play can select Korean when Jellyfin reports `kor` and webOS reports `ko` (#43).
   A shared track title or position no longer overrides a conflicting language.
