@@ -10,6 +10,75 @@ import {
 import {normalizeTrackLanguage} from '../trackLanguage';
 
 describe('track language aliases', () => {
+	it('does not let a shared title override the requested language in a partial list', () => {
+		const mediaTracks = [
+			{Index: 1, Language: 'eng', Title: 'Stereo'},
+			{Index: 2, Language: 'kor', Title: 'Stereo'},
+			{Index: 3, Language: 'swe', Title: 'Surround'}
+		];
+		const resolve = runtimeTracks => resolveRuntimeTrackIndex({
+			mediaTracks, runtimeTracks, selectedTrackIndex: 2, allowPositionalFallback: true
+		});
+		expect(resolve([{label: 'Stereo'}]).index).toBe(-1);
+		expect(resolve([{language: 'en', label: 'Stereo'}, {language: 'ko'}]).index).toBe(1);
+		expect(resolve([{language: 'ko', label: 'Stereo'}, {language: 'en'}]))
+			.toEqual({index: 0, method: 'language-title'});
+	});
+
+	it('rejects a conflicting language even when the title and position agree', () => {
+		expect(resolveRuntimeTrackIndex({
+			mediaTracks: [{Index: 1, Language: 'kor', Title: 'Stereo'}],
+			runtimeTracks: [{language: 'en', label: 'Stereo'}],
+			selectedTrackIndex: 1, allowPositionalFallback: true
+		})).toEqual({index: -1, method: 'no-match'});
+	});
+
+	it('validates the full 20-to-12 native sequence before selecting Japanese FLAC', () => {
+		const mediaTracks = [
+			'jpn:flac', 'jpn:dts', 'eng:dts', 'fin:dts', 'fra:dts', 'deu:dts', 'ita:truehd',
+			'ita:ac3', 'nor:dts', 'spa:dts', 'por:eac3', 'spa:eac3', 'zho:ac3', 'zho:ac3',
+			'dan:ac3', 'kor:ac3', 'swe:ac3', 'heb:ac3', 'eus:ac3', 'cat:ac3'
+		].map((entry, i) => {
+			const [Language, Codec] = entry.split(':');
+			return {Language, Codec, Index: i + 1};
+		});
+		const audioTracks = 'ja it pt es zh zh da ko sv he eu ca'.split(' ').map(language => ({language, enabled: language === 'ko'}));
+		const select = selectedTrackIndex => applyNativeAudioTrackSelection({video: {audioTracks}, mediaTracks, selectedTrackIndex});
+		expect(select(2).applied).toBe(false);
+		audioTracks.reverse();
+		expect(select(1).applied).toBe(false);
+		audioTracks.reverse();
+		mediaTracks[2].Codec = 'unknown';
+		expect(select(1).applied).toBe(false);
+		mediaTracks[2].Codec = 'dts';
+		expect(select(1)).toMatchObject({applied: true, index: 0, method: 'compatible-native-order'});
+		expect(audioTracks.filter(t => t.enabled)).toEqual([audioTracks[0]]);
+		expect(select(17)).toMatchObject({applied: true, index: 8, method: 'language-details'});
+	});
+
+	it.each(['ko', 'kor'])('does not guess between duplicate Korean tracks from one %s entry', (language) => {
+		const mediaTracks = [1, 2].map(Index => ({Index, Language: 'kor', Codec: 'aac', Channels: 2}));
+		const video = {audioTracks: [{language, enabled: false}]};
+		for (const selectedTrackIndex of [1, 2]) {
+			expect(applyNativeAudioTrackSelection({video, mediaTracks, selectedTrackIndex}))
+				.toMatchObject({applied: false, method: 'no-match'});
+		}
+		expect(video.audioTracks[0].enabled).toBe(false);
+	});
+
+	it('requires the available details to distinguish the selected source track', () => {
+		const mediaTracks = [
+			{Index: 1, Language: 'kor', Codec: 'aac', Channels: 2},
+			{Index: 2, Language: 'kor', Codec: 'aac', Channels: 6}
+		];
+		const resolve = channels => resolveRuntimeTrackIndex({
+			mediaTracks, selectedTrackIndex: 2, allowPositionalFallback: true,
+			runtimeTracks: [{lang: 'ko', codec: 'aac', channels}, {lang: 'en'}]
+		});
+		expect(resolve(null).index).toBe(-1);
+		expect(resolve(6)).toEqual({index: 0, method: 'language-details'});
+	});
+
 	it.each([
 		[' KOR ', 'ko'], ['fre', 'fr'], ['fra', 'fr'], ['chi', 'zh'], ['zho', 'zh'],
 		['zho_Hant', 'zh-hant'], ['por-BR', 'pt-br'], ['por-PT', 'pt-pt'],
