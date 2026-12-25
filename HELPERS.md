@@ -1403,3 +1403,10 @@ For v2, `src/services/jellyfin/homeProfileLinkApi.js` validates saved credential
 without switching the runtime session. Use `jellyfinService.prepareProfileAccounts`
 to obtain sanitized cards and the scoped approval function.
 `src/App/utils/authorizeProfileBatch.js` orders approvals and isolates failures.
+
+`src/hooks/useHomeLaunchFocus.js` combines popup initial focus and the shared
+directional grid helper for Home launch actions. Only the visible step owns
+arrow keys. Mark each focusable control with `data-home-action`.
+Use `focusOnMount: true` in `usePopupInitialFocus` for a step that replaces
+an already visible control group. This option sets focus before paint and
+retains the normal retry behavior for delayed layouts.

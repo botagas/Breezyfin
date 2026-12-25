@@ -163,3 +163,7 @@ The link dialog focuses Cancel before Approve link. Account navigation starts af
 For batch linking, HomePlaybackNotice displays ProfileLinkPanel. The panel
 owns selection, review and stop confirmation. The shared notice continues
 to handle single-account linking and errors.
+
+HomePlaybackNotice keeps one full-screen Sandstone container across loading,
+profile selection and account mismatch. It releases focus on hide before
+opening the saved-account picker. The action area uses the login page background.

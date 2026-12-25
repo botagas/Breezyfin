@@ -407,3 +407,12 @@ Check inactive, expired, removed and different-server accounts. Confirm that
 Home receives partial results and the active client session remains unchanged.
 Test actual webOS backgrounding, resumption, timeout and normal media playback
 after save or cancellation. Use disposable accounts for revocation tests.
+
+## Home launch remote navigation
+
+Cold-launch and relaunch from Home in both themes. With the pointer hidden,
+move across profiles, skip expired cards, move down to actions and back up,
+then review and return. Change from pointer to remote during review. Confirm
+that the shelf beneath never moves. With a different playback account, move
+between Choose account and Cancel. Verify Back, cancellation, restored focus
+and entry to the saved-account list. Check normal playback and Player Back.

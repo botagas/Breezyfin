@@ -6,9 +6,9 @@
 	align-items: center;
 	justify-content: center;
 	text-align: center;
-	background: radial-gradient(ellipse at top, rgba(var(--bf-theme-accent-rgb), .22), transparent 70%), var(--bf-theme-surface-bg);
+	background: radial-gradient(ellipse at top, rgba(var(--bf-theme-accent-rgb), .22), transparent 70%), var(--bf-theme-login-page-bg);
 	h1 { font-size: 4.5vh; margin: 2vh auto; }
-	p { font-size: 2.45vh; max-width: 77vw; margin: 1vh auto 3vh; }
+	p { font-size: 2.45vh; max-width: 77vw; overflow-wrap: anywhere; margin: 1vh auto 3vh; }
 }
 .brand { letter-spacing: .12em; font-size: 2vh; }
 .row { display: flex; justify-content: center; margin: 3vh auto; }
@@ -23,7 +23,6 @@
 	strong { font-size: 3vh; margin: 2vh 0 .6vh; }
 	small { font-size: 2.1vh; }
 	&[aria-checked='true'] { border-color: var(--bf-theme-accent); background: rgba(var(--bf-theme-accent-rgb), .22); }
-	&:focus { outline: .45vh solid currentColor; outline-offset: .55vh; }
 }
 .portrait {
 	position: relative;
@@ -48,4 +47,9 @@
 	border-radius: var(--bf-theme-popup-radius);
 	span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	b { letter-spacing: .15em; }
+}
+
+.screen [data-home-action]:focus {
+	outline: .4vh solid currentColor;
+	outline-offset: .45vh;
 }

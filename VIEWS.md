@@ -125,3 +125,7 @@ and must not reveal or focus transport controls beneath a blocking surface.
 linking. The existing Home launch notice owns presentation. The panel registers
 its Back handler with the request, preserves selection during review and lets
 the user stop remaining approvals. Profile validation stays in the service.
+
+ProfileLinkPanel supplies content inside the shared Home launch surface.
+Each step owns its controls. A direction key can restore focus from an
+underlying panel without activating that panel. Back still follows step order.

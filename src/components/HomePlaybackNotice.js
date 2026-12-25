@@ -1,19 +1,15 @@
 import ProfileLinkPanel from '../views/ProfileLinkPanel';
 import {useCallback, useEffect, useRef} from 'react';
 import Popup from '@enact/sandstone/Popup';
-import BodyText from '@enact/sandstone/BodyText';
 import PanelActionButton from './PanelActionButton';
-import {usePopupInitialFocus} from '../hooks/usePopupInitialFocus';
+import {useHomeLaunchFocus} from '../hooks/useHomeLaunchFocus';
 import {popupShellCss} from '../styles/popupStyles';
-import popupStyles from '../styles/popupStyles.module.less';
+import css from '../views/profile-link-panel/ProfileLinkPanel.module.less';
 
 const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidden}) => {
-	const content = useRef(null);
 	const afterHide = useRef(null);
-	usePopupInitialFocus(Boolean(notice && !notice.batch), content);
 	const open = Boolean(notice);
 	useEffect(() => { if (open) onShown(); }, [open, onShown]);
-	useEffect(() => notice?.batch ? onHidden : undefined, [notice?.batch, onHidden]);
 	const finishAfterHide = useCallback(() => {
 		const action = afterHide.current;
 		afterHide.current = null;
@@ -25,15 +21,25 @@ const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidde
 		afterHide.current = onChooseAccount;
 		onChooseAccount({hideOnly: true});
 	}, [onChooseAccount]);
-	if (notice?.batch) return <ProfileLinkPanel key={notice.batch.id} batch={notice.batch} onCancel={notice.batch.dismiss} />;
-	return <Popup open={Boolean(notice)} onClose={cancel} onHide={finishAfterHide} css={popupShellCss}>
-		<div ref={content} className={popupStyles.popupSurface}>
-			<BodyText>{notice?.message || ''}</BodyText>
-			{notice?.account ? <PanelActionButton onClick={chooseAccount}>Choose account</PanelActionButton> : null}
-			<PanelActionButton onClick={cancel}>{notice?.account || notice?.loading || notice?.approve ? 'Cancel' : 'Close'}</PanelActionButton>
-			{notice?.approve ? <PanelActionButton onClick={notice.approve}>Approve link</PanelActionButton> : null}
-		</div>
+	return <Popup open={open} position="fullscreen" noAnimation no5WayClose
+		onClose={cancel} onHide={finishAfterHide} css={popupShellCss}>
+		{notice?.batch ? <ProfileLinkPanel key={notice.batch.id} batch={notice.batch} onCancel={notice.batch.dismiss} /> :
+			notice ? <LaunchMessage key={notice.message} notice={notice} chooseAccount={chooseAccount} cancel={cancel} /> : null}
 	</Popup>;
+};
+
+const LaunchMessage = ({notice, chooseAccount, cancel}) => {
+	const content = useHomeLaunchFocus();
+	return <section className={css.screen} ref={content}>
+		<div className={css.brand}>BREEZYFIN HOME</div>
+		{notice.account ? <h1>Choose a playback account</h1> : null}
+		<p>{notice.message}</p>
+		<div className={css.row}>
+			{notice.account ? <PanelActionButton data-home-action="" onClick={chooseAccount}>Choose account</PanelActionButton> : null}
+			<PanelActionButton data-home-action="" onClick={cancel}>{notice.account || notice.loading || notice.approve ? 'Cancel' : 'Close'}</PanelActionButton>
+			{notice.approve ? <PanelActionButton data-home-action="" onClick={notice.approve}>Approve link</PanelActionButton> : null}
+		</div>
+	</section>;
 };
 
 export default HomePlaybackNotice;

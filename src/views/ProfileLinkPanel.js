@@ -1,18 +1,16 @@
-import {useCallback, useRef, useState} from 'react';
+import {useCallback, useState} from 'react';
 import {usePanelBackHandler} from '../hooks/usePanelBackHandler';
-import Popup from '@enact/sandstone/Popup';
 import Spottable from '@enact/spotlight/Spottable';
 import PanelActionButton from '../components/PanelActionButton';
-import {usePopupInitialFocus} from '../hooks/usePopupInitialFocus';
+import {useHomeLaunchFocus} from '../hooks/useHomeLaunchFocus';
 import {useImageErrorFallback} from '../hooks/useImageErrorFallback';
-import {popupShellCss} from '../styles/popupStyles';
 import css from './profile-link-panel/ProfileLinkPanel.module.less';
 
 const Card = Spottable('div');
 const ProfileCard = ({account, selected, disabled, toggle}) => {
 	const choose = useCallback(() => { if (!disabled) toggle(account.key); }, [disabled, toggle, account.key]);
 	const fallback = useImageErrorFallback();
-	return <Card role="checkbox" aria-checked={selected} disabled={disabled} className={css.card}
+	return <Card data-home-action="" aria-disabled={disabled} role="checkbox" aria-checked={selected} disabled={disabled} className={css.card}
 		onClick={choose}>
 		<span className={css.portrait}>{account.name?.charAt(0)}
 			{account.avatar && <img alt="" src={account.avatar} onError={fallback} />}
@@ -47,56 +45,53 @@ const ProfileLinkPanel = ({batch, onCancel}) => {
 	const review = useCallback(() => setStep('review'), []);
 	const approve = useCallback(() => { setStep('working'); submit(keys, setProgress); }, [submit, keys]);
 	const stopRemaining = useCallback(() => { stop(); setStep('stopping'); }, [stop]);
-	return <Popup open position="fullscreen" css={popupShellCss} onClose={back}>
-		<section className={css.screen}>
-			<div className={css.brand}>BREEZYFIN HOME / {host}</div>
-			<Step key={step}>
-				{step === 'select' && <>
-					<h1>Link profiles to Home</h1>
-					<p>{eligible.length ? 'Choose up to ' + limit + ' profiles. Your active Breezyfin account will stay the same.' :
-						'No available profiles. Sign in again or check your connection.'}</p>
-					<div className={css.row}>
-						{accounts.slice(page * 3, page * 3 + 3).map((a) => <ProfileCard key={a.key} account={a}
-							selected={keys.includes(a.key)} disabled={Boolean(a.error)} toggle={toggle} />)}
-					</div>
-					{accounts.length > 3 && <div>
-						<PanelActionButton onClick={previous}>Previous</PanelActionButton>
-						{page + 1} / {Math.ceil(accounts.length / 3)}
-						<PanelActionButton onClick={next}>Next</PanelActionButton>
-					</div>}
-					<PanelActionButton onClick={back}>Cancel</PanelActionButton>
-					<PanelActionButton disabled={!eligible.length} onClick={selectAll}>
-						{full ? 'Clear selection' : eligible.length > limit ? 'Select first ' + limit : 'Select all'}
-					</PanelActionButton>
-					<PanelActionButton disabled={!keys.length} onClick={review}>Review ({keys.length})</PanelActionButton>
-				</>}
-				{step === 'review' && <>
-					<h1>Approve linking?</h1>
-					<p>Check each numbered code against Home. Anyone with the remote can use these profiles.</p>
-					{keys.map((key, index) => <div className={css.code} key={key}>
-						<span>{index + 1}. {accounts.find((a) => a.key === key).name}</span><b>{slots[index].code}</b>
-					</div>)}
-					<PanelActionButton onClick={back}>Back</PanelActionButton>
-					<PanelActionButton onClick={approve}>Approve ({keys.length})</PanelActionButton>
-				</>}
-				{step === 'stop' && <>
-					<h1>Stop after this profile?</h1>
-					<p>Already approved profiles will return to Home.</p>
-					<PanelActionButton onClick={back}>Continue</PanelActionButton>
-					<PanelActionButton onClick={stopRemaining}>Stop remaining</PanelActionButton>
-				</>}
-				{(step === 'working' || step === 'stopping') && <>
-					<h1 role="status">Linking {progress + 1} of {keys.length}</h1>
-					{step === 'working' ? <PanelActionButton onClick={back}>Stop</PanelActionButton> : <p>Finishing current request…</p>}
-				</>}
-			</Step>
-		</section>
-	</Popup>;
+	return <section className={css.screen}>
+		<div className={css.brand}>BREEZYFIN HOME / {host}</div>
+		<Step key={step}>
+			{step === 'select' && <>
+				<h1>Link profiles to Home</h1>
+				<p>{eligible.length ? 'Choose up to ' + limit + ' profiles. Your active Breezyfin account will stay the same.' :
+					'No available profiles. Sign in again or check your connection.'}</p>
+				<div className={css.row}>
+					{accounts.slice(page * 3, page * 3 + 3).map((a) => <ProfileCard key={a.key} account={a}
+						selected={keys.includes(a.key)} disabled={Boolean(a.error)} toggle={toggle} />)}
+				</div>
+				{accounts.length > 3 && <div>
+					<PanelActionButton data-home-action="" onClick={previous}>Previous</PanelActionButton>
+					{page + 1} / {Math.ceil(accounts.length / 3)}
+					<PanelActionButton data-home-action="" onClick={next}>Next</PanelActionButton>
+				</div>}
+				<PanelActionButton data-home-action="" onClick={back}>Cancel</PanelActionButton>
+				<PanelActionButton data-home-action="" disabled={!eligible.length} onClick={selectAll}>
+					{full ? 'Clear selection' : eligible.length > limit ? 'Select first ' + limit : 'Select all'}
+				</PanelActionButton>
+				<PanelActionButton data-home-action="" disabled={!keys.length} onClick={review}>Review ({keys.length})</PanelActionButton>
+			</>}
+			{step === 'review' && <>
+				<h1>Approve linking?</h1>
+				<p>Check each numbered code against Home. Anyone with the remote can use these profiles.</p>
+				{keys.map((key, index) => <div className={css.code} key={key}>
+					<span>{index + 1}. {accounts.find((a) => a.key === key).name}</span><b>{slots[index].code}</b>
+				</div>)}
+				<PanelActionButton data-home-action="" onClick={back}>Back</PanelActionButton>
+				<PanelActionButton data-home-action="" onClick={approve}>Approve ({keys.length})</PanelActionButton>
+			</>}
+			{step === 'stop' && <>
+				<h1>Stop after this profile?</h1>
+				<p>Already approved profiles will return to Home.</p>
+				<PanelActionButton data-home-action="" onClick={back}>Continue</PanelActionButton>
+				<PanelActionButton data-home-action="" onClick={stopRemaining}>Stop remaining</PanelActionButton>
+			</>}
+			{(step === 'working' || step === 'stopping') && <>
+				<h1 role="status">Linking {progress + 1} of {keys.length}</h1>
+				{step === 'working' ? <PanelActionButton data-home-action="" onClick={back}>Stop</PanelActionButton> : <p>Finishing current request…</p>}
+			</>}
+		</Step>
+	</section>;
 };
 
 const Step = ({children}) => {
-	const ref = useRef(null);
-	usePopupInitialFocus(true, ref);
+	const ref = useHomeLaunchFocus();
 	return <div ref={ref}>{children}</div>;
 };
 

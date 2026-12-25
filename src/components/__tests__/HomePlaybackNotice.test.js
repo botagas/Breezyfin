@@ -34,3 +34,21 @@ describe('Home account notice', () => {
 		expect(choose).toHaveBeenCalledTimes(1);
 	});
 });
+
+it('moves between account choice and Cancel and releases arrow handling on hide', () => {
+	const props = {onChooseAccount: jest.fn(), onCancel: jest.fn(), onShown: jest.fn(), onHidden: jest.fn()};
+	const view = render(<HomePlaybackNotice notice={{account: true, message: 'Account mismatch'}} {...props} />);
+	const [choose, cancel] = screen.getAllByRole('button');
+	[choose, cancel].forEach((node, i) => {
+		node.getClientRects = () => [{}];
+		node.getBoundingClientRect = () => ({left: i * 120, top: 0, width: 100, height: 60});
+	});
+	choose.focus();
+	fireEvent.keyDown(choose, {key: 'ArrowRight'});
+	expect(document.activeElement).toBe(cancel);
+	fireEvent.keyDown(cancel, {key: 'ArrowLeft'});
+	expect(document.activeElement).toBe(choose);
+	expect(props.onChooseAccount).not.toHaveBeenCalled();
+	view.rerender(<HomePlaybackNotice notice={null} {...props} />);
+	expect(fireEvent.keyDown(document.body, {key: 'ArrowLeft'})).toBe(true);
+});
