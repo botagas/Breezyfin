@@ -1,3 +1,4 @@
+import {consumePlaybackIntent} from '../utils/homePlaybackIntent';
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import jellyfinService from '../../services/jellyfinService';
 import {captureRuntimeSessionIdentity, isRuntimeSessionIdentityCurrent} from '../../utils/savedSessionIdentity';
@@ -14,6 +15,7 @@ export const useHomePlaybackLaunch = ({
 }) => {
 	const {request, error} = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot, inbox.getSnapshot);
 	const [notice, setNotice] = useState(null);
+	const [verified, setVerified] = useState(null);
 	const [prepared, setPrepared] = useState(null);
 	const [noticeHiddenRevision, setNoticeHiddenRevision] = useState(0);
 	const [admissionRevision, setAdmissionRevision] = useState(0);
@@ -56,7 +58,7 @@ export const useHomePlaybackLaunch = ({
 		latest.current.onChooseAccount(options.reauthenticationKey);
 	}, [authenticated, inbox, request]);
 	useEffect(() => {
-		if (!request) { setNotice(error ? {message: error} : null); return undefined; }
+		if (!request) { setVerified(null); setNotice(error ? {message: error} : null); return undefined; }
 		if (crashRecoveryPending) { cancel(); return undefined; }
 		if (document.hidden) { waitingForForeground.current = true; setNotice(null); return undefined; }
 		latest.current.onWake?.();
@@ -66,12 +68,26 @@ export const useHomePlaybackLaunch = ({
 			return undefined;
 		}
 		admittedSession.current = {request, key: sessionKey};
+		const token = ++generation.current;
+		if (verified !== request) {
+			let disposed = false;
+			setNotice({message: 'Verifying the Home request…', loading: true});
+			consumePlaybackIntent(request).then((accepted) => {
+				if (disposed || inbox.getSnapshot().request !== request || generation.current !== token) return;
+				if (document.hidden) { cancel(); return; }
+				if (!accepted) {
+					inbox.reject('Could not verify this playback request. Select the item again in Breezyfin Home.');
+					return;
+				}
+				setVerified(request);
+			});
+			return () => { disposed = true; };
+		}
 		if (!authenticated) {
 			if (choosingAccount.current !== request) setNotice({title: 'Sign in to play', message: `Sign in with the account you used in Home on ${request.serverUrl} to continue playback.`, account: true, label: 'Sign in'});
 			return undefined;
 		}
 		choosingAccount.current = null;
-		const token = ++generation.current;
 		const identity = captureRuntimeSessionIdentity(jellyfinService);
 		const ownsRequest = () => generation.current === token && inbox.getSnapshot().request === request;
 		const current = () => ownsRequest() &&
@@ -133,7 +149,7 @@ export const useHomePlaybackLaunch = ({
 			if (admitCompletion()) setNotice({message: 'The Home item could not be opened. Check access and the server connection, then try again.'});
 		});
 		return () => { generation.current += 1; controller.abort(); };
-	}, [linking, request, error, authenticated, restoring, crashRecoveryPending, sessionKey, admissionRevision, inbox, cancel]);
+	}, [verified, linking, request, error, authenticated, restoring, crashRecoveryPending, sessionKey, admissionRevision, inbox, cancel]);
 	useEffect(() => {
 		if (prepared && prepared.request !== request) { setPrepared(null); return; }
 		if (!prepared || currentView !== 'details' || selectedItem?.Id !== prepared.item.Id) return;

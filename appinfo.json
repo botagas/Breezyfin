@@ -6,6 +6,7 @@
     "main": "index.html",
     "title": "Breezyfin",
     "breezyfinLaunchVersion": 2,
+    "breezyfinPlaybackIntentVersion": 1,
     "breezyfinProfileLinkVersion": 1,
     "breezyfinProfileLinkVersions": [1, 2],
     "icon": "icon.png",

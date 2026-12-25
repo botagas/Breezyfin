@@ -4,6 +4,19 @@ import jellyfinService from '../../../services/jellyfinService';
 import {createHomeLaunchInbox} from '../../utils/homeLaunch';
 import {useHomePlaybackLaunch} from '../useHomePlaybackLaunch';
 
+const originalBridge = window.PalmServiceBridge;
+const calls = jest.fn();
+beforeEach(() => {
+	window.PalmServiceBridge = class {
+		call(uri, body) {
+			const {requestId} = JSON.parse(body);
+			calls(uri, body);
+			this.onservicecallback(JSON.stringify({returnValue: true, consumed: true, requestId}));
+		}
+	};
+});
+afterEach(() => { window.PalmServiceBridge = originalBridge; });
+
 jest.mock('../../../services/jellyfinService', () => ({__esModule: true, default: {
 	getPublicServerInfo: jest.fn(), getItem: jest.fn(), getSyncPlayState: jest.fn(),
 	resolvePlaybackAccount: jest.requireActual('../../../services/jellyfin/homePlaybackAccount').resolvePlaybackAccount,
@@ -28,6 +41,34 @@ describe('Home playback admission', () => {
 		inbox = createHomeLaunchInbox();
 		options = {inbox, authenticated: true, restoring: false, currentView: 'home', selectedItem: null,
 			onPrepare: jest.fn(), onPlay: jest.fn().mockResolvedValue(), onChooseAccount: jest.fn(), onRevealPlayer: jest.fn()};
+	});
+	it.each([true, false])('rejects unverified requests before account lookup or sign-in (authenticated %s)', async (authenticated) => {
+		delete window.PalmServiceBridge;
+		inbox.receive(request());
+		const view = renderHook(() => useHomePlaybackLaunch({...options, authenticated}));
+		await waitFor(() => expect(view.result.current.notice?.message).toMatch(/Could not verify/));
+		expect(inbox.getSnapshot().request).toBeNull();
+		expect(jellyfinService.getPublicServerInfo).not.toHaveBeenCalled();
+		expect(options.onChooseAccount).not.toHaveBeenCalled();
+	});
+	it.each(['cancel', 'newer', 'hidden'])('ignores a late intent response after %s', async (reason) => {
+		const pending = [];
+		window.PalmServiceBridge = class {
+			call(uri, body) {
+				pending.push(() => this.onservicecallback(JSON.stringify({returnValue: true, consumed: true, requestId: JSON.parse(body).requestId})));
+			}
+		};
+		inbox.receive(request());
+		const view = renderHook(() => useHomePlaybackLaunch(options));
+		act(() => {
+			if (reason === 'cancel') view.result.current.cancel();
+			if (reason === 'newer') inbox.receive(request('newer'));
+			if (reason === 'hidden') Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+		});
+		await act(async () => pending[0]());
+		expect(jellyfinService.getPublicServerInfo).not.toHaveBeenCalled();
+		if (pending[1]) await act(async () => pending[1]());
+		expect(options.onPrepare).toHaveBeenCalledTimes(reason === 'newer' ? 1 : 0);
 	});
 	it('waits for restore, stages Details and uses normal playback with fresh progress and no track overrides', async () => {
 		inbox.receive(request());
@@ -254,6 +295,7 @@ describe('Home playback admission', () => {
 			expect(jellyfinService.setActiveServer).toHaveBeenCalledWith(target.serverId, userId);
 			expect(options.onChooseAccount).not.toHaveBeenCalled();
 			expect(options.onSwitched).toHaveBeenCalledTimes(1);
+			expect(calls).toHaveBeenCalledTimes(1);
 			expect(jellyfinService.userId).toBe(userId);
 			expect(global.fetch).toHaveBeenCalledTimes(2);
 			view.rerender({...options, currentView: 'details', selectedItem: item});

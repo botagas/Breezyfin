@@ -425,6 +425,14 @@ approve a link. Verify the Active and Selected badges independently.
 
 ### Private Home playback v2
 
+Use a real Home registration for positive checks. Direct launch fixtures without
+registration must fail before sign-in or playback. With a fresh request ID for each
+case, test changed item, user, server and URL, helper restart, expiry at 30 seconds,
+missing bridge and a reply after four seconds. Check that the account stays unchanged.
+Test replay at the helper independently of the inbox. Verify one consumption through
+a matching login or confirmed switch. Hide or replace the request during verification
+and check that a late response cannot open a prompt or Player.
+
 Install the matching trial pair. Follow the caller checks in Home CHECKS.md.
 Exercise a cold launch and a warm relaunch with the same account, then a different
 account. Verify the account prompt and Cancel. A v1 message, an extra nested caller

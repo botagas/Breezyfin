@@ -6,6 +6,8 @@ import {useAppSessionRestore} from '../useAppSessionRestore';
 import {useHomePlaybackLaunch} from '../useHomePlaybackLaunch';
 import {createHomeLaunchInbox} from '../../utils/homeLaunch';
 
+jest.mock('../../utils/homePlaybackIntent', () => ({consumePlaybackIntent: () => Promise.resolve(true)}));
+
 jest.mock('../../../services/jellyfinService', () => ({__esModule: true, default: {
 	restoreSession: jest.fn(), getCurrentUser: jest.fn(), getPublicServerInfo: jest.fn(), getItem: jest.fn()
 }}));

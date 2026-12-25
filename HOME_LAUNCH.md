@@ -6,7 +6,7 @@
 
 Breezyfin Home can launch `com.breezyfin.app` through Application Manager.
 Breezyfin advertises `breezyfinLaunchVersion: 2` in its application manifest.
-The launcher must check this marker before sending a playback request.
+Home must also require `breezyfinPlaybackIntentVersion: 1`. Install or roll back the client, Home and root helper together.
 
 The launch parameters contain a `breezyfinHome` object:
 
@@ -15,7 +15,7 @@ The launch parameters contain a `breezyfinHome` object:
 | `version` | Numeric `2` |
 | `profilePolicy` | `ask` |
 | `action` | `play` |
-| `requestId` | Unique activation identifier; 1–100 letters, digits, underscores or hyphens |
+| `requestId` | 16 cryptographically random bytes encoded as 32 lowercase hexadecimal characters |
 | `itemId` | Jellyfin Movie or Episode GUID |
 | `serverId` | Jellyfin server GUID from `/System/Info/Public`; not a local saved-server key |
 | `serverUrl` | HTTP(S) server base URL, at most 2048 characters, without credentials, whitespace, backslashes, query or fragment |
@@ -107,27 +107,32 @@ from message payloads. On the trial C2, the installed webos-service library stri
 from applicationID and falls back to senderServiceName when applicationID is empty.
 Both running apps reached the existing helper status method. A retained playback launch
 had no recognized caller field. These observations do not establish caller authenticity.
-The new diagnostic must report distinct application IDs on cold and warm runs.
-The raw LS2 message is firmware-specific. Missing or inconsistent identity fails closed.
+The trial status check distinguished Home, Breezyfin and the shell. These observations
+cannot establish OS enforcement. Missing or inconsistent identity fails closed.
 
-### Proposed authorization boundary (not enabled)
+### Stage 2B playback intent verification
 
-1. Verify app identity enforcement and service ownership on the target firmware.
-   Assume a trusted OS, root helper and installed packages. A compromised TV, modified
-   application package or debugger-controlled app is outside that trust boundary.
-2. If the platform checks pass, let only Home register one short-lived playback intent
-   with the existing local helper. Bind a random, single-use request ID to the complete
-   canonical request, including policy, server, user and item. Replace older intents.
-   Keep the intent in memory. Never log the body or persist a bearer credential.
-3. Require Breezyfin to claim the exact intent directly over LS2 as the verified client.
-   Consume it atomically. Reject mismatches, replay, expiry, restart or missing proof.
-   A sender check on the client's status call alone says nothing about who launched it.
-4. Require separate, explicit consent in Breezyfin for each saved server/user session.
-   A linked profile starts without consent. Revoke on removal, replacement, sign-out or
-   expiry. Preserve account restrictions and reauthentication. Only switch after fresh
-   same-server validation and a final foreground, session and request check.
-5. If identity enforcement cannot be established, keep automatic switching disabled.
-   Explicit confirmation remains the only supported mismatch path in this build.
+1. Home normalizes all three GUIDs to lowercase hex without hyphens. Home serializes
+   the server URL with the URL API and removes trailing slashes.
+2. Home calls `registerPlaybackIntent` on `tld.my.minimalhome.service` with the eight
+   fields directly. The root helper requires the LS2 application ID and sender to
+   agree on `tld.my.minimalhome`. Only the newest valid registration remains in memory.
+   Home must receive a successful registration with the same request ID before launch.
+3. Home sends the same object under `breezyfinHome`. After session restoration in
+   the foreground, Breezyfin sends the parsed object directly to `consumePlaybackIntent`
+   before account resolution, sign-in prompts or playback. The helper requires
+   `com.breezyfin.app` on both identity checks. It compares all eight fields and
+   clears the match before replying. An intent expires after 30 seconds or helper restart.
+4. Both calls require a positive response within four seconds with the matching ID.
+   Denial, expiry, replay or missing verification stops the request. Start again from
+   Home. The same parsed request can continue through confirmation or login without
+   consuming twice. Never log the body or persist the intent.
+
+This check binds playback to a recent registration. It cannot prove who sent a launch
+event or protect against a modified package, debugger or compromised helper. Keep
+unattended switching disabled. Future policies require independent evidence of
+platform enforcement and revocable consent for each saved session. Linking a profile
+does not grant that consent.
 
 ## Independent profile authorization
 

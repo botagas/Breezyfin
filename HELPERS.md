@@ -1420,6 +1420,9 @@ The Home inbox accepts only the playback v2 allowlist with `profilePolicy: "ask"
 Treat platform launch data as untrusted. See [caller verification](HOME_LAUNCH.md#caller-verification-investigation)
 before adding policies. Quick Connect uses a separate parser.
 
+Use `src/App/utils/homePlaybackIntent.js` to consume the helper intent before account lookup.
+Keep the same parsed object through login and retry. The WeakMap shares one result per object.
+
 For confirmed Home switches, `src/App/utils/homeAccountPrompt.js` manages
 confirmation, validation and retry. Call `jellyfinService.resolvePlaybackAccount`
 to resolve the exact target. `src/services/jellyfin/homePlaybackAccount.js`

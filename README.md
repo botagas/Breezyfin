@@ -214,6 +214,9 @@ I have experience with Python and basic HTML/CSS, but I do not claim expert know
 
 ### Confirmed playback from Breezyfin Home
 
+Install the matching Home app and helper. Each card needs a one-use playback request.
+If verification fails, return to Home and select the card again.
+
 If Home requests another saved profile on the same server, check the two
 portraits and select **Switch account**. Breezyfin opens the item with that
 profile's watch history and keeps the profile active. **Cancel** or Back
