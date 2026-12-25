@@ -423,6 +423,17 @@ stay on the same control and that the next arrow moves focus. Repeat with
 Back, OK and a pointer click. The wake event must not dismiss the view or
 approve a link. Verify the Active and Selected badges independently.
 
+### Local Home authorization storage
+
+Run `npm run test -- --watch=false --runInBand homeAuthorization serverManager`.
+Check legacy migration, session replacement, transient outages, confirmed
+expiry, cache retention, isolation, failed writes and cancellation during grant.
+On a TV with saved logins, update the client and verify the active account and
+other saved profiles survive restart. Switch away and back. Verify that Home
+still asks on mismatch and that Cancel and Back leave the account unchanged.
+Check Quick Connect separately. Use a disposable account for sign-out and
+reauthentication. Do not copy tokens or raw saved records into test reports.
+
 ### Private Home playback v2
 
 Use a real Home registration for positive checks. Direct launch fixtures without

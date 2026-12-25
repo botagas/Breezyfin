@@ -35,7 +35,8 @@ describe('serverManager identifiers', () => {
 			accessToken: 'token'
 		});
 
-		expect(getRandomValues).toHaveBeenCalledTimes(1);
+		expect(getRandomValues).toHaveBeenCalledWith(expect.any(Uint32Array));
+		expect(getRandomValues).toHaveBeenCalledWith(expect.any(Uint8Array));
 		expect(saved).toEqual({
 			serverId: expect.stringMatching(/^srv_[a-z0-9]+_3fco$/),
 			userId: 'user-1'

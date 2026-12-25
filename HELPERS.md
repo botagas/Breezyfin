@@ -1423,6 +1423,19 @@ before adding policies. Quick Connect uses a separate parser.
 Use `src/App/utils/homePlaybackIntent.js` to consume the helper intent before account lookup.
 Keep the same parsed object through login and retry. The WeakMap shares one result per object.
 
+- `src/services/jellyfin/homeAuthorization.js` provides `grantHomeAuthorization`,
+  `hasHomeAuthorization`, `revokeHomeAuthorization` and `revokeAllHomeAuthorizations`.
+  Only call grant after explicit consent for an active account. Supply the saved
+  entry, verified normalized Jellyfin server ID and cancellation signal after the
+  service argument. The grant checks the connected server and saved user again.
+  A stored grant alone never authorizes switching. A false write result means
+  the caller cannot report persistence. Retry failed revocations before restart.
+- `src/services/homeAuthorizationStore.js` owns the grant format and invalidation.
+  `src/services/savedSessionStore.js` owns migration, verified writes and runtime
+  blocks for failed revocations. Use serverManager for account changes.
+- `src/utils/jellyfinGuid.js` normalizes compact or canonical Jellyfin GUIDs for
+  launch parsing and server verification. Invalid input returns an empty string.
+
 For confirmed Home switches, `src/App/utils/homeAccountPrompt.js` manages
 confirmation, validation and retry. Call `jellyfinService.resolvePlaybackAccount`
 to resolve the exact target. `src/services/jellyfin/homePlaybackAccount.js`

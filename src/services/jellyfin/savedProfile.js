@@ -1,3 +1,4 @@
+import {revokeHomeAuthorization} from '../homeAuthorizationStore';
 import serverManager from '../serverManager';
 import {buildTokenAuthHeaders} from '../../utils/auth';
 
@@ -6,7 +7,7 @@ export const profileAddress = (url) => url.replace(/\/+$/, '');
 
 export const savedProfileCurrent = (entry, signal) => !signal.aborted && serverManager.listServers().some((saved) =>
 	saved.serverId === entry.serverId && saved.userId === entry.userId &&
-	saved.accessToken === entry.accessToken && profileAddress(saved.url) === profileAddress(entry.url));
+	saved.sessionId === entry.sessionId && saved.accessToken === entry.accessToken && profileAddress(saved.url) === profileAddress(entry.url));
 
 export const profileAvatar = (entry, tag) => tag ?
 	profileAddress(entry.url) + '/Users/' + profileId(entry.userId) + '/Images/Primary?maxWidth=240&tag=' + encodeURIComponent(tag) : null;
@@ -24,7 +25,10 @@ export const inspectSavedProfile = async (entry, signal) => {
 		const res = await fetch(profileAddress(entry.url) + '/Users/Me', {
 			headers: buildTokenAuthHeaders(entry.accessToken), redirect: 'error', signal: controller.signal
 		});
-		if (res.status === 401 || res.status === 403) return {error: 'Sign in again'};
+		if (res.status === 401 || res.status === 403) {
+			if (!signal.aborted && entry.sessionId) revokeHomeAuthorization(entry);
+			return {error: 'Sign in again'};
+		}
 		if (!res.ok) return unavailable;
 		const user = await res.json();
 		if (!savedProfileCurrent(entry, signal) || profileId(user.Id) !== profileId(entry.userId) || !user.Name) return unavailable;

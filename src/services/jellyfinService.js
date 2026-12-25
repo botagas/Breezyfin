@@ -1,3 +1,4 @@
+import {expireActiveHomeAuthorization} from './homeAuthorizationStore';
 import {resolvePlaybackAccount} from './jellyfin/homePlaybackAccount';
 import {prepareProfileAccounts} from './jellyfin/homeProfileLinkApi';
 import {Jellyfin} from '@jellyfin/sdk';
@@ -181,6 +182,7 @@ class JellyfinService {
 			requestServerUrl &&
 			requestServerUrl === activeServerUrl
 		) {
+			expireActiveHomeAuthorization(this);
 			this._notifySessionExpired();
 			return true;
 		}

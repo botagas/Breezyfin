@@ -36,6 +36,14 @@ the App orchestrator. Playback preparation must use the active authenticated ses
 The Home launch hook must verify the helper intent before playback account resolution.
 Keep profile linking independent. Verification grants no account-switch permission.
 
+Home consent belongs to the saved login on this installation. The local
+`sessionId` survives activation changes. The runtime `sessionGeneration` changes
+with the active session and guards asynchronous work. A new authentication
+must replace the saved session ID even if Jellyfin returns the same token.
+The versioned grant lives inside the saved user record in `breezyfin_servers`.
+Do not copy it to account settings sync, launch parameters or Quick Connect.
+Stage 2C.1 has no consent UI. Playback must still ask before switching.
+
 App-local session restoration owns the recovery attempt lifetime. Once the active attempt
 finishes, a failed restore must not leave Home launches disabled. Explicit login discards
 stale crash navigation instead of applying a snapshot from a previous account.

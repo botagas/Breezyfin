@@ -1,10 +1,9 @@
+import {normalizeJellyfinGuid as normalizeId} from '../../utils/jellyfinGuid';
 import {parseProfileLink} from './homeProfileLink';
 
-const GUID = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
 const PLAY_FIELDS = new Set(['version', 'action', 'profilePolicy', 'requestId', 'itemId', 'serverId', 'userId', 'serverUrl']);
 const RECEIPTS_KEY = 'breezyfin-home-launch-receipts-v1';
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,100}$/;
-const normalizeId = (value) => typeof value === 'string' && GUID.test(value) ? value.replace(/-/g, '').toLowerCase() : '';
 
 export const parseHomeLaunch = (params) => {
 	if (typeof params === 'string') {

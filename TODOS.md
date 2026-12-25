@@ -21,6 +21,12 @@ regression risk.
 
 Expected scope: bounded work spanning a small number of services, scripts, tests, or UI surfaces.
 
+- Stage 2C.2. Add a proposed Integrations tab in Settings for Breezyfin Home.
+  Support per-account grants, revocation and revoke-all. Add optional consent
+  to the switch prompt. Save consent only after successful activation and
+  verification. Explain when automatic switching is unavailable.
+- Stage 2C.3. Review platform trust and playback authorization before enabling
+  unattended switching. Keep the ask policy interactive.
 - Move CI and both release workflows to a supported Node.js LTS version. Pin the
   webOS packaging CLI to a tested version. Keep the Enact runtime generation unchanged.
 - Update vulnerable development dependencies independently of the Enact migration.
