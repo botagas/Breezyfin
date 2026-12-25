@@ -1,3 +1,4 @@
+import HomeProfilePortrait from './HomeProfilePortrait';
 import ProfileLinkPanel from '../views/ProfileLinkPanel';
 import {useCallback, useEffect, useRef} from 'react';
 import Popup from '@enact/sandstone/Popup';
@@ -18,9 +19,10 @@ const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidde
 	}, [onHidden]);
 	const cancel = useCallback(() => { afterHide.current = null; onCancel(); }, [onCancel]);
 	const chooseAccount = useCallback(() => {
-		afterHide.current = onChooseAccount;
+		afterHide.current = notice?.reauthenticationKey ?
+			() => onChooseAccount({reauthenticationKey: notice.reauthenticationKey}) : onChooseAccount;
 		onChooseAccount({hideOnly: true});
-	}, [onChooseAccount]);
+	}, [onChooseAccount, notice]);
 	return <Popup open={open} position="fullscreen" noAnimation no5WayClose
 		onClose={cancel} onHide={finishAfterHide} css={popupShellCss}>
 		{notice?.batch ? <ProfileLinkPanel key={notice.batch.id} batch={notice.batch} onCancel={notice.batch.dismiss} /> :
@@ -28,15 +30,30 @@ const HomePlaybackNotice = ({notice, onCancel, onChooseAccount, onShown, onHidde
 	</Popup>;
 };
 
+const Summary = ({profile, requested}) => (
+	<div className={css.card}>
+		<HomeProfilePortrait account={profile} />
+		<strong>{profile.name}</strong>
+		<small><span className={requested ? css.selected : css.badge}>{requested ? 'Requested' : 'Current'}</span></small>
+	</div>
+);
+
 const LaunchMessage = ({notice, chooseAccount, cancel}) => {
 	const content = useHomeLaunchFocus();
 	return <section className={css.screen} ref={content}>
 		<div className={css.brand}>BREEZYFIN HOME</div>
 		{notice.title ? <h1>{notice.title}</h1> : null}
 		<p>{notice.message}</p>
+		{notice.profiles && <div className={css.row}>
+			<Summary profile={notice.profiles.from} />
+			<svg className={css.arrow} viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M3 12h17m-7-7 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2" />
+			</svg>
+			<Summary profile={notice.profiles.to} requested />
+		</div>}
 		<div className={css.row}>
-			{notice.account ? <PanelActionButton data-home-action="" onClick={chooseAccount}>Choose account</PanelActionButton> : null}
-			<PanelActionButton data-home-action="" onClick={cancel}>{notice.account || notice.loading || notice.approve ? 'Cancel' : 'Close'}</PanelActionButton>
+			{notice.account || notice.action ? <PanelActionButton data-home-action="" onClick={notice.action || chooseAccount}>{notice.label || 'Choose account'}</PanelActionButton> : null}
+			<PanelActionButton data-home-action="" onClick={cancel}>{notice.account || notice.action || notice.loading || notice.approve ? 'Cancel' : 'Close'}</PanelActionButton>
 			{notice.approve ? <PanelActionButton data-home-action="" onClick={notice.approve}>Approve link</PanelActionButton> : null}
 		</div>
 	</section>;

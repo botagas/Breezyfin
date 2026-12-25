@@ -212,6 +212,14 @@ Nowadays, I use AI assistance for a significant part of Breezyfin's development.
 
 I have experience with Python and basic HTML/CSS, but I do not claim expert knowledge of every system in this project. Breezyfin remains primarily a personal project that aims to provide a responsive Jellyfin client for webOS. As such, I'm often finding myself guiding the AI, verifying and testing the changes, and trying to prevent it from conquering the world. Reports, reviews, and specific improvement suggestions are welcome.
 
+### Confirmed playback from Breezyfin Home
+
+If Home requests another saved profile on the same server, check the two
+portraits and select **Switch account**. Breezyfin opens the item with that
+profile's watch history and keeps the profile active. **Cancel** or Back
+keeps your original account. Stop playback and leave group sessions before
+switching. Missing or expired sign-ins require manual authentication.
+
 ### Experimental Home profile linking
 
 Sign in to the desired account and stop playback. In Breezyfin Home, open

@@ -623,6 +623,16 @@ const App = (props) => {
 		setCurrentView('login');
 	}, [resetSessionState]);
 
+	const [homeAccountRevision, setHomeAccountRevision] = useState(0);
+	const handleHomeAccountSwitch = useCallback(() => {
+		resetSessionState();
+		setHomeAccountRevision((value) => value + 1);
+		handleLogin();
+	}, [resetSessionState, handleLogin]);
+	const chooseHomeAccount = useCallback((key) => {
+		handleSwitchUser();
+		if (key) setLoginReauthenticationKey(key);
+	}, [handleSwitchUser]);
 	const prepareHomePlayback = useCallback((item) => {
 		clearPanelHistory();
 		setDetailsReturnView('home');
@@ -639,7 +649,8 @@ const App = (props) => {
 		crashRecoveryPending: crashRecoveryPendingRef.current,
 		onPrepare: prepareHomePlayback,
 		onPlay: handlePlay,
-		onChooseAccount: handleSwitchUser,
+		onChooseAccount: chooseHomeAccount,
+		onSwitched: handleHomeAccountSwitch,
 		onWake: dismissScreensaver,
 		onRevealPlayer: () => setPlayerControlsVisible(true)
 	});
@@ -994,6 +1005,7 @@ const App = (props) => {
 				{...props}
 			>
 				<Panels
+					key={homeAccountRevision}
 					index={getPanelIndexForView(currentView)}
 					onBack={handleBack}
 					noAnimation

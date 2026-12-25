@@ -169,6 +169,9 @@ profile selection and account mismatch. It releases focus on hide before
 opening the saved-account picker. The action area uses the login page background.
 
 HomePlaybackNotice distinguishes sign-in, user mismatch and server mismatch.
-Choose account opens the account picker. Cancel abandons playback.
+Switch account confirms the verified target directly. Sign in, Sign in again
+and Choose server use the existing account screen. HomeProfilePortrait shares
+the initials and image fallback between the confirmation and linking cards.
+Only the action buttons receive focus in the confirmation view.
 ProfileLinkPanel uses separate status badges for the current client session
 and the profiles selected for linking.

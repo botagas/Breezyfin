@@ -1,10 +1,13 @@
+import serverManager from '../../../services/serverManager';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import jellyfinService from '../../../services/jellyfinService';
 import {createHomeLaunchInbox} from '../../utils/homeLaunch';
 import {useHomePlaybackLaunch} from '../useHomePlaybackLaunch';
 
 jest.mock('../../../services/jellyfinService', () => ({__esModule: true, default: {
-	getPublicServerInfo: jest.fn(), getItem: jest.fn()
+	getPublicServerInfo: jest.fn(), getItem: jest.fn(), getSyncPlayState: jest.fn(),
+	resolvePlaybackAccount: jest.requireActual('../../../services/jellyfin/homePlaybackAccount').resolvePlaybackAccount,
+	getWatchPartyState: jest.fn(), setActiveServer: jest.fn()
 }}));
 const itemId = 'a'.repeat(32), serverId = 'b'.repeat(32), userId = 'c'.repeat(32);
 const request = (id = 'first', requestedItemId = itemId) => ({breezyfinHome: {
@@ -17,6 +20,7 @@ describe('Home playback admission', () => {
 	let inbox, options;
 	beforeEach(() => {
 		jest.clearAllMocks();
+		jellyfinService.getWatchPartyState.mockReturnValue({room: null});
 		Object.assign(jellyfinService, {sessionGeneration: 1, serverUrl: 'https://jellyfin.example.test', userId, accessToken: 'local-test-token'});
 		jellyfinService.getPublicServerInfo.mockResolvedValue({Id: serverId});
 		jellyfinService.getItem.mockResolvedValue(item);
@@ -41,8 +45,8 @@ describe('Home playback admission', () => {
 		inbox.receive(request());
 		const view = renderHook((props) => useHomePlaybackLaunch(props), {initialProps: options});
 		await waitFor(() => expect(view.result.current.notice?.account).toBe(true));
-		expect(view.result.current.notice.title).toBe('Switch accounts to play?');
-		expect(view.result.current.notice.message).toMatch(/different account.*watch history/);
+		expect(view.result.current.notice.label).toBe('Sign in');
+		expect(view.result.current.notice.message).toMatch(/watch history/);
 		expect(jellyfinService.getItem).not.toHaveBeenCalled();
 		act(() => view.result.current.chooseAccount({hideOnly: true}));
 		act(() => view.result.current.chooseAccount());
@@ -205,5 +209,105 @@ describe('Home playback admission', () => {
 		expect(view.result.current.notice).toBeNull();
 		expect(inbox.getSnapshot().request?.requestId || null).toBe(reason === 'cancel' ? null : 'newer');
 		expect(options.onPlay).not.toHaveBeenCalled();
+	});
+	describe('confirmed switch', () => {
+		const originalFetch = global.fetch;
+		const fromId = 'd'.repeat(32);
+		let from, target;
+		const response = () => ({ok: true, json: async () => ({Id: userId, Name: 'Alex', PrimaryImageTag: 'target'})});
+		beforeEach(() => {
+			const serverUrl = jellyfinService.serverUrl;
+			from = serverManager.addServer({serverUrl, userId: fromId, username: 'Sam', accessToken: 'local-test-token'});
+			target = serverManager.addServer({serverUrl, userId, username: 'Alex', accessToken: 'target-token'});
+			serverManager.setActiveServer(from.serverId, fromId);
+			jellyfinService.userId = fromId;
+			jellyfinService.setActiveServer.mockImplementation((key, id) => {
+				const active = serverManager.setActiveServer(key, id);
+				Object.assign(jellyfinService, {userId: id, accessToken: active.activeUser.accessToken});
+				jellyfinService.sessionGeneration++;
+				return true;
+			});
+			global.fetch = jest.fn(async () => response());
+			options.onSwitched = jest.fn();
+			inbox.receive(request());
+		});
+		afterEach(() => {
+			global.fetch = originalFetch;
+			localStorage.clear();
+			jellyfinService.getSyncPlayState.mockReset();
+		});
+		const prompt = async () => {
+			const view = renderHook((props) => useHomePlaybackLaunch(props), {initialProps: options});
+			await waitFor(() => expect(view.result.current.notice?.label).toBe('Switch account'));
+			return view;
+		};
+		it('switches once and prepares the requested item under the target session', async () => {
+			const view = await prompt();
+			const notice = view.result.current.notice;
+			expect(notice.profiles).toMatchObject({from: {name: 'Sam'}, to: {name: 'Alex'}});
+			expect(JSON.stringify(notice)).not.toContain('target-token');
+			expect(jellyfinService.getItem).not.toHaveBeenCalled();
+			expect(jellyfinService.userId).toBe(fromId);
+			await act(async () => { await Promise.all([notice.action(), notice.action()]); });
+			await waitFor(() => expect(options.onPrepare).toHaveBeenCalledWith(item));
+			expect(jellyfinService.setActiveServer).toHaveBeenCalledTimes(1);
+			expect(jellyfinService.setActiveServer).toHaveBeenCalledWith(target.serverId, userId);
+			expect(options.onChooseAccount).not.toHaveBeenCalled();
+			expect(options.onSwitched).toHaveBeenCalledTimes(1);
+			expect(jellyfinService.userId).toBe(userId);
+			expect(global.fetch).toHaveBeenCalledTimes(2);
+			view.rerender({...options, currentView: 'details', selectedItem: item});
+			await waitFor(() => expect(options.onPlay).toHaveBeenCalledWith(item, null, expect.any(Object)));
+		});
+		it.each(['cancel', 'hidden', 'newer', 'removed', 'expired', 'changed', 'group'])('keeps stale work from activating a session after %s', async (reason) => {
+			const view = await prompt();
+			const pending = deferred();
+			global.fetch.mockReturnValueOnce(pending.promise);
+			let confirmation;
+			await act(async () => { confirmation = view.result.current.notice.action(); });
+			act(() => {
+				if (reason === 'cancel') view.result.current.cancel();
+				if (reason === 'newer') inbox.receive(request('newer'));
+				if (reason === 'hidden') {
+					Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+					document.dispatchEvent(new Event('visibilitychange'));
+				}
+				if (reason === 'removed') serverManager.removeUser(target.serverId, userId);
+				if (reason === 'changed') jellyfinService.sessionGeneration++;
+				if (reason === 'group') jellyfinService.getSyncPlayState.mockReturnValue({GroupId: 'group'});
+			});
+			await act(async () => {
+				pending.resolve(reason === 'expired' ? {status: 401} : response());
+				await confirmation;
+			});
+			expect(view.result.current.notice?.label === 'Sign in again').toBe(reason === 'expired');
+			expect(jellyfinService.setActiveServer).not.toHaveBeenCalled();
+			expect(jellyfinService.getItem).not.toHaveBeenCalled();
+			expect(serverManager.getActiveServer().activeUser.userId).toBe(fromId);
+		});
+		it.each(['player', 'party'])('preserves active %s before inspecting the requested account', async (mode) => {
+			if (mode === 'player') options.currentView = 'player';
+			else jellyfinService.getWatchPartyState.mockReturnValueOnce({room: {id: 'test'}});
+			const view = renderHook(() => useHomePlaybackLaunch(options));
+			await waitFor(() => expect(view.result.current.notice?.message).toMatch(/Stop playback|Leave SyncPlay/));
+			expect(global.fetch).not.toHaveBeenCalled();
+			expect(jellyfinService.setActiveServer).not.toHaveBeenCalled();
+		});
+		it('retries network failure without clearing the current account', async () => {
+			global.fetch.mockRejectedValueOnce(new Error('offline'));
+			const view = renderHook(() => useHomePlaybackLaunch(options));
+			await waitFor(() => expect(view.result.current.notice?.label).toBe('Retry'));
+			act(() => view.result.current.notice.action());
+			await waitFor(() => expect(view.result.current.notice?.label).toBe('Switch account'));
+			expect(jellyfinService.userId).toBe(fromId);
+		});
+		it('restores the original account when activation fails', async () => {
+			const view = await prompt();
+			jellyfinService.setActiveServer.mockImplementationOnce(() => { throw new Error('Failed'); });
+			await act(async () => { await view.result.current.notice.action(); });
+			expect(jellyfinService.setActiveServer).toHaveBeenLastCalledWith(from.serverId, fromId);
+			expect(view.result.current.notice.message).toMatch(/Could not switch/);
+			expect(options.onPrepare).not.toHaveBeenCalled();
+		});
 	});
 });

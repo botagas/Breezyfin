@@ -91,3 +91,16 @@ it('counts navigation as activity and consumes the first arrow on wake', () => {
 		jest.useRealTimers();
 	}
 });
+
+it('presents two local profiles and switches directly without opening the account picker', () => {
+	const action = jest.fn(), choose = jest.fn(), cancel = jest.fn();
+	const notice = {profiles: {from: {name: 'Sam'}, to: {name: 'Alex'}}, label: 'Switch account', action};
+	render(<HomePlaybackNotice notice={notice} onChooseAccount={choose} onCancel={cancel} onShown={jest.fn()} onHidden={jest.fn()} />);
+	for (const text of ['Sam', 'Alex', 'Current', 'Requested']) expect(screen.getByText(text)).toBeTruthy();
+	const [confirm, back] = screen.getAllByRole('button');
+	expect(confirm.textContent).toBe('Switch account');
+	expect(back.textContent).toBe('Cancel');
+	fireEvent.click(confirm);
+	expect(action).toHaveBeenCalledTimes(1);
+	expect(choose).not.toHaveBeenCalled();
+});

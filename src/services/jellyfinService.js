@@ -1,3 +1,4 @@
+import {resolvePlaybackAccount} from './jellyfin/homePlaybackAccount';
 import {prepareProfileAccounts} from './jellyfin/homeProfileLinkApi';
 import {Jellyfin} from '@jellyfin/sdk';
 import {getAppVersion, loadAppVersion} from '../utils/appInfo';
@@ -269,6 +270,10 @@ class JellyfinService {
 		const user = await authenticateWithServer(this, username, password);
 		if (this.accessToken) startJellyfinWebSocket(this);
 		return user;
+	}
+
+	resolvePlaybackAccount(identity, userId) {
+		return resolvePlaybackAccount(identity, userId);
 	}
 
 	prepareProfileAccounts(signal) {

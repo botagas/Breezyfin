@@ -27,8 +27,8 @@ outside the object. Reject simultaneous playback and profile-link requests. Acce
 as 32 hexadecimal characters or canonical UUID strings. Compare normalized IDs.
 The independent Quick Connect contract retains its own version numbers.
 
-`ask` permits playback for the same verified account. On mismatch, require the existing
-account picker. Reject missing or unsupported policies, including the reserved values
+`ask` permits playback for the same verified account. On mismatch, require explicit local
+confirmation or sign-in. Reject missing or unsupported policies, including the reserved values
 `match-home` and `use-client`. Do not retry with another policy. A later client must
 advertise supported policies separately before Home can offer additional choices.
 
@@ -52,9 +52,25 @@ or expired saved sessions must release that attempt and discard the stale crash 
 An explicit login also discards stale recovery before opening the user's Home panel, so
 later Home playback requests can proceed without restoring another account's snapshot.
 
-Missing or mismatched authentication opens an account notice. Choose account closes the
-notice before opening the existing account-selection flow. Cancel or Back abandons the
-request. Completing sign-in to the matching account continues the request.
+## Confirmed account switching
+
+Breezyfin verifies the server ID through its current connection. For a different
+user, Breezyfin looks for one saved account on the same local server entry.
+It validates that user's saved sign-in with `/Users/Me` before showing **Switch account**.
+The profile names and images come from Breezyfin's saved server and verified user.
+The request supplies no display names, images or credentials.
+
+**Switch account** checks server and session identity again. Only the exact saved
+session can replace the active account. The transition resets panel state and
+history and resumes the pending request under the new session generation. If
+activation fails, Breezyfin attempts to restore the previous saved session.
+An item failure after successful activation leaves the confirmed account active.
+Back or Cancel before activation abandons the request and preserves the active user.
+
+The user must stop active playback and leave any SyncPlay group or JellyWatchParty
+room before switching. A connection failure offers Retry. Missing or expired accounts
+and other servers use the login flow after the notice closes. A matching login
+continues the pending request. This confirmation never grants future permission.
 
 Breezyfin fetches fresh item metadata and progress. It stages the item's Details view and
 then calls the existing playback entry point without explicit track overrides.

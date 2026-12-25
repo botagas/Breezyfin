@@ -3,18 +3,15 @@ import {usePanelBackHandler} from '../hooks/usePanelBackHandler';
 import Spottable from '@enact/spotlight/Spottable';
 import PanelActionButton from '../components/PanelActionButton';
 import {useHomeLaunchFocus} from '../hooks/useHomeLaunchFocus';
-import {useImageErrorFallback} from '../hooks/useImageErrorFallback';
+import HomeProfilePortrait from '../components/HomeProfilePortrait';
 import css from './profile-link-panel/ProfileLinkPanel.module.less';
 
 const Card = Spottable('div');
 const ProfileCard = ({account, selected, disabled, toggle}) => {
 	const choose = useCallback(() => { if (!disabled) toggle(account.key); }, [disabled, toggle, account.key]);
-	const fallback = useImageErrorFallback();
 	return <Card data-home-action="" aria-disabled={disabled} role="checkbox" aria-checked={selected} disabled={disabled} className={css.card}
 		onClick={choose}>
-		<span className={css.portrait}>{account.name?.charAt(0)}
-			{account.avatar && <img alt="" src={account.avatar} onError={fallback} />}
-		</span>
+		<HomeProfilePortrait account={account} />
 		<strong>{account.name}</strong>
 		<small>
 			{account.error ? <span className={css.badge}>{account.error}</span> : <>

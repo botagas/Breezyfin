@@ -2,26 +2,29 @@ import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 're
 import jellyfinService from '../../services/jellyfinService';
 import {captureRuntimeSessionIdentity, isRuntimeSessionIdentityCurrent} from '../../utils/savedSessionIdentity';
 import {useHomeProfileLink} from './useHomeProfileLink';
+import {accountSwitchBlock, createHomeAccountPrompt} from '../utils/homeAccountPrompt';
 import {homeLaunchInbox} from '../utils/homeLaunch';
+
+const runtimeKey = () => `${jellyfinService.sessionGeneration}:${jellyfinService.serverUrl}:${jellyfinService.userId}`;
 
 export const useHomePlaybackLaunch = ({
 	authenticated, restoring, currentView, selectedItem, crashRecoveryPending,
-	onPrepare, onPlay, onChooseAccount, onRevealPlayer, onWake,
+	onPrepare, onPlay, onChooseAccount, onSwitched, onRevealPlayer, onWake,
 	inbox = homeLaunchInbox
 }) => {
 	const {request, error} = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot, inbox.getSnapshot);
 	const [notice, setNotice] = useState(null);
 	const [prepared, setPrepared] = useState(null);
 	const [noticeHiddenRevision, setNoticeHiddenRevision] = useState(0);
-	const [visibilityRevision, setVisibilityRevision] = useState(0);
+	const [admissionRevision, setAdmissionRevision] = useState(0);
 	const noticeVisible = useRef(false);
 	const waitingForForeground = useRef(false);
 	const generation = useRef(0);
 	const choosingAccount = useRef(null);
 	const admittedSession = useRef(null);
 	const latest = useRef(null);
-	const sessionKey = `${jellyfinService.sessionGeneration}:${jellyfinService.serverUrl}:${jellyfinService.userId}`;
-	latest.current = {request, currentView, selectedItem, onPrepare, onPlay, onChooseAccount, onRevealPlayer, onWake};
+	const sessionKey = runtimeKey();
+	latest.current = {request, currentView, selectedItem, onPrepare, onPlay, onChooseAccount, onSwitched, onRevealPlayer, onWake};
 	const noticeShown = useCallback(() => { noticeVisible.current = true; }, []);
 	const noticeHidden = useCallback(() => {
 		noticeVisible.current = false;
@@ -37,15 +40,21 @@ export const useHomePlaybackLaunch = ({
 	}, [inbox]);
 	const linking = request?.action === 'authorizeProfile' || request?.action === 'authorizeProfiles';
 	const dismissLink = useHomeProfileLink({
-		inbox, request, ready: !restoring && !crashRecoveryPending, visibilityRevision,
+		inbox, request, ready: !restoring && !crashRecoveryPending, visibilityRevision: admissionRevision,
 		player: currentView === 'player' || !authenticated, setNotice, cancel, sessionKey
 	});
 	const chooseAccount = useCallback((options = {}) => {
-		choosingAccount.current = latest.current.request;
+		if (!request || inbox.getSnapshot().request !== request || document.hidden) return;
+		if (authenticated) {
+			const message = accountSwitchBlock(jellyfinService, latest.current.currentView);
+			if (message) { setNotice({message}); return; }
+		}
+		if (options.hideOnly) choosingAccount.current = request;
+		if (choosingAccount.current !== request) return;
 		setNotice(null);
 		if (options.hideOnly) return;
-		latest.current.onChooseAccount();
-	}, []);
+		latest.current.onChooseAccount(options.reauthenticationKey);
+	}, [authenticated, inbox, request]);
 	useEffect(() => {
 		if (!request) { setNotice(error ? {message: error} : null); return undefined; }
 		if (crashRecoveryPending) { cancel(); return undefined; }
@@ -58,7 +67,7 @@ export const useHomePlaybackLaunch = ({
 		}
 		admittedSession.current = {request, key: sessionKey};
 		if (!authenticated) {
-			if (choosingAccount.current !== request) setNotice({title: 'Sign in to play', message: `Sign in with the account you used in Home on ${request.serverUrl} to continue playback.`, account: true});
+			if (choosingAccount.current !== request) setNotice({title: 'Sign in to play', message: `Sign in with the account you used in Home on ${request.serverUrl} to continue playback.`, account: true, label: 'Sign in'});
 			return undefined;
 		}
 		choosingAccount.current = null;
@@ -73,20 +82,37 @@ export const useHomePlaybackLaunch = ({
 			cancel();
 			return false;
 		};
+		const controller = new AbortController();
+		const {blocked, retry, prompt} = createHomeAccountPrompt({
+			service: jellyfinService, identity, request, signal: controller.signal, current: admitCompletion,
+			getView: () => latest.current.currentView, show: setNotice, retry: () => setAdmissionRevision((value) => value + 1),
+			reject: inbox.reject, onRestoreFailed: () => latest.current.onChooseAccount(),
+			onSwitched: () => {
+				admittedSession.current = {request, key: runtimeKey()};
+				setNotice({message: 'Opening the Home item…', loading: true});
+				latest.current.onSwitched();
+			}
+		});
 		setNotice({message: 'Opening the Home item…', loading: true});
 		(async () => {
-			if (identity?.userId.replace(/-/g, '').toLowerCase() !== request.userId) {
-				if (admitCompletion()) setNotice({title: 'Switch accounts to play?', message: `Home opened this item with a different account. Choose your Home account on ${request.serverUrl} to use its resume position and watch history.`, account: true});
-				return;
-			}
-			const server = await jellyfinService.getPublicServerInfo();
+			const mismatch = identity.userId.replace(/-/g, '').toLowerCase() !== request.userId;
+			const server = await jellyfinService.getPublicServerInfo().catch((reason) => {
+				if (!mismatch) throw reason;
+				return null;
+			});
 			if (!admitCompletion()) return;
 			if (!server?.Id) {
-				setNotice({message: 'The server could not be verified. Check the connection and try the Home card again.'});
+				setNotice({...(mismatch ? {action: retry, label: 'Retry'} : {}), message: 'The server could not be verified. Check the connection and try the Home card again.'});
 				return;
 			}
 			if (server.Id.replace(/-/g, '').toLowerCase() !== request.serverId) {
-				setNotice({title: 'Switch servers to play?', message: `Home opened this item from a different server. Choose your Home account on ${request.serverUrl} to continue playback.`, account: true});
+				if (blocked()) return;
+				setNotice({label: 'Choose server', title: 'Switch servers to play?', message: `Home opened this item from a different server. Choose your Home account on ${request.serverUrl} to continue playback.`, account: true});
+				return;
+			}
+			if (mismatch) {
+				if (blocked()) return;
+				await prompt();
 				return;
 			}
 			if (latest.current.currentView === 'player' && latest.current.selectedItem?.Id === request.itemId) {
@@ -106,8 +132,8 @@ export const useHomePlaybackLaunch = ({
 		})().catch(() => {
 			if (admitCompletion()) setNotice({message: 'The Home item could not be opened. Check access and the server connection, then try again.'});
 		});
-		return () => { generation.current += 1; };
-	}, [linking, request, error, authenticated, restoring, crashRecoveryPending, sessionKey, visibilityRevision, inbox, cancel]);
+		return () => { generation.current += 1; controller.abort(); };
+	}, [linking, request, error, authenticated, restoring, crashRecoveryPending, sessionKey, admissionRevision, inbox, cancel]);
 	useEffect(() => {
 		if (prepared && prepared.request !== request) { setPrepared(null); return; }
 		if (!prepared || currentView !== 'details' || selectedItem?.Id !== prepared.item.Id) return;
@@ -126,7 +152,7 @@ export const useHomePlaybackLaunch = ({
 				if (inbox.getSnapshot().request) cancel();
 			} else if (waitingForForeground.current) {
 				waitingForForeground.current = false;
-				setVisibilityRevision((value) => value + 1);
+				setAdmissionRevision((value) => value + 1);
 			}
 		};
 		document.addEventListener('visibilitychange', visibilityChanged);

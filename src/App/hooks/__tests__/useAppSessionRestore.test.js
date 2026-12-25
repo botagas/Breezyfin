@@ -123,6 +123,7 @@ describe('session restoration crash-recovery ownership', () => {
 		}}));
 		await waitFor(() => expect(view.result.current.home.notice?.account).toBe(true));
 		act(() => {
+			view.result.current.home.chooseAccount({hideOnly: true});
 			view.result.current.home.chooseAccount();
 			jellyfinService.userId = userId;
 			jellyfinService.sessionGeneration += 1;

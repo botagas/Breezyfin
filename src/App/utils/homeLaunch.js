@@ -55,6 +55,7 @@ export const createHomeLaunchInbox = ({getStorage = () => null} = {}) => {
 		getSnapshot: () => snapshot,
 		subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
 		clear: () => publish({request: null, error: ''}),
+		reject: (error) => publish({request: null, error}),
 		remember,
 		receive: (params) => {
 			try {

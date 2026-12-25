@@ -731,3 +731,12 @@ PGS teardown safety for libbitsub is applied through the version-guarded asset p
 step, not through delayed Player teardown or global exception suppression. Keep the
 libbitsub pin, source-hash guards, packaged-chunk validation, and WA-011 removal condition
 aligned when updating the dependency.
+
+### Confirmed Home session transition
+
+Only a confirmed switch can advance the pending Home request to the exact
+new runtime session. Recheck the local saved account and current request
+before activation. Use the existing service activation path to replace
+real-time connections. Reset session state and remount the panel tree
+before preparing Details for the new user. Keep the launch notice outside
+the keyed tree so the popup can finish hiding before playback.

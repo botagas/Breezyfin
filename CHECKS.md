@@ -367,8 +367,8 @@ These checks do not apply to ordinary built-in Home rows.
   item is not restarted. Confirm Player Back returns to Details, then Breezyfin Home.
 - Compare Home and in-app playback for resume, multiple audio languages, subtitles Off,
   forced/preferred subtitles, source versions and HDR/DV or subtitle consent.
-- Use mismatched server/user sessions and expired credentials. Confirm Choose account closes
-  the popup before sign-in; matching sign-in continues playback. Cancel and Back must abandon it.
+- Use mismatched server/user sessions and expired credentials. Verify the popup closes
+  before manual sign-in. Matching sign-in continues playback. Cancel and Back must abandon it.
 - Delay server/item requests, then cancel, hide the app, change account or launch a newer card.
   Confirm stale results cannot open Player. Repeat with an existing SyncPlay group and preserve
   its normal queue-replacement decision.
@@ -414,8 +414,7 @@ Cold-launch and relaunch from Home in both themes. With the pointer hidden,
 move across profiles, skip expired cards, move down to actions and back up,
 then review and return. Change from pointer to remote during review. Confirm
 that the shelf beneath never moves. With a different playback account, move
-between Choose account and Cancel. Verify Back, cancellation, restored focus
-and entry to the saved-account list. Check normal playback and Player Back.
+between Switch account and Cancel. Verify Back, cancellation and restored focus. Check normal playback and Player Back.
 
 On the link selection, review and account mismatch screens, navigate with
 arrows for longer than the idle delay. The screensaver must stay off.
@@ -431,3 +430,23 @@ Exercise a cold launch and a warm relaunch with the same account, then a differe
 account. Verify the account prompt and Cancel. A v1 message, an extra nested caller
 claim or a reserved policy must fail before item lookup. Verify ordinary tile
 launches and Quick Connect independently. Do not log request bodies or tokens.
+
+### Confirmed Home account switch (Home 0.5.17)
+
+1. Save accounts A and B on one server with different progress for the same item.
+   Start on A in Breezyfin. Request B from Home on cold and warm starts.
+2. Check both portraits, initials on image failure, names and Current/Requested
+   badges in both themes. Verify initial focus on Switch account, directional
+   navigation, pointer input, first screensaver wake, Cancel and Back.
+3. Confirm once. Verify no account picker appears. Check B's resume position,
+   audio, subtitles, playback reports, Details and Home. Reopen Breezyfin and
+   verify B persists. Check A's history stays unchanged. Repeat B to A.
+4. Cancel during slow validation. Test a newer card, network loss, target
+   removal, expired credentials and a different server. Verify Retry, Sign in
+   again and Choose server where applicable. Do not remove real accounts for
+   failure tests. Use disposable profiles.
+5. Check active Player, SyncPlay and JellyWatchParty individually. A mismatch
+   must leave the session intact. Stop playback or leave the group manually
+   and retry. Confirm a denied item after switching keeps B active.
+6. Recheck batch linking and ordinary app launches. No automatic permission
+   can be saved through this prompt.

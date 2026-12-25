@@ -1419,3 +1419,10 @@ and restores focus before the next navigation event.
 The Home inbox accepts only the playback v2 allowlist with `profilePolicy: "ask"`.
 Treat platform launch data as untrusted. See [caller verification](HOME_LAUNCH.md#caller-verification-investigation)
 before adding policies. Quick Connect uses a separate parser.
+
+For confirmed Home switches, `src/App/utils/homeAccountPrompt.js` manages
+confirmation, validation and retry. Call `jellyfinService.resolvePlaybackAccount`
+to resolve the exact target. `src/services/jellyfin/homePlaybackAccount.js`
+retains the saved session in a closure. `src/services/jellyfin/savedProfile.js`
+shares the isolated user lookup with profile linking. It rejects redirects
+and limits the lookup to ten seconds. Keep credentials out of view props.
