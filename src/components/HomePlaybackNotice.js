@@ -32,7 +32,7 @@ const LaunchMessage = ({notice, chooseAccount, cancel}) => {
 	const content = useHomeLaunchFocus();
 	return <section className={css.screen} ref={content}>
 		<div className={css.brand}>BREEZYFIN HOME</div>
-		{notice.account ? <h1>Choose a playback account</h1> : null}
+		{notice.title ? <h1>{notice.title}</h1> : null}
 		<p>{notice.message}</p>
 		<div className={css.row}>
 			{notice.account ? <PanelActionButton data-home-action="" onClick={chooseAccount}>Choose account</PanelActionButton> : null}

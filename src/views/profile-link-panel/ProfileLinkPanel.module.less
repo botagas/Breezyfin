@@ -1,3 +1,5 @@
+@import (reference) '../../styles/cardStyles.less';
+
 .screen {
 	width: 100vw;
 	height: 100vh;
@@ -19,9 +21,8 @@
 	border-radius: var(--bf-theme-popup-radius);
 	background: var(--bf-theme-surface-bg);
 	border: .3vh solid var(--bf-theme-surface-border);
-	strong, small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-	strong { font-size: 3vh; margin: 2vh 0 .6vh; }
-	small { font-size: 2.1vh; }
+	strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 3vh; margin: 2vh 0 .6vh; }
+	small { display: flex; justify-content: center; flex-wrap: wrap; font-size: 2.5vh; }
 	&[aria-checked='true'] { border-color: var(--bf-theme-accent); background: rgba(var(--bf-theme-accent-rgb), .22); }
 }
 .portrait {
@@ -53,3 +54,7 @@
 	outline: .4vh solid currentColor;
 	outline-offset: .45vh;
 }
+
+.badge { .status-badge-pill(); }
+.selected { .status-badge-success(); }
+.card small span { margin: .4vh; padding: .35vh .7vw; }

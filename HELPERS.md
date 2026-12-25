@@ -1410,3 +1410,8 @@ arrow keys. Mark each focusable control with `data-home-action`.
 Use `focusOnMount: true` in `usePopupInitialFocus` for a step that replaces
 an already visible control group. This option sets focus before paint and
 retains the normal retry behavior for delayed layouts.
+
+`useAppScreensaver` registers its activity handler at window capture during
+layout, before Home step navigation registers in a passive effect. Keep the
+listener mounted across idle transitions. The first input wakes the screen
+and restores focus before the next navigation event.

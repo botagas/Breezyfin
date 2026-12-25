@@ -16,7 +16,12 @@ const ProfileCard = ({account, selected, disabled, toggle}) => {
 			{account.avatar && <img alt="" src={account.avatar} onError={fallback} />}
 		</span>
 		<strong>{account.name}</strong>
-		<small>{account.error || [selected ? '✓ Selected' : 'Select', account.active && 'Active'].filter(Boolean).join(' · ')}</small>
+		<small>
+			{account.error ? <span className={css.badge}>{account.error}</span> : <>
+				<span className={selected ? css.selected : css.badge}>{selected ? '✓ Selected' : 'Select'}</span>
+				{account.active && <span className={css.badge}>Active</span>}
+			</>}
+		</small>
 	</Card>;
 };
 

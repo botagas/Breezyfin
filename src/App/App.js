@@ -471,12 +471,12 @@ const App = (props) => {
 	}, [runtimeDataAttributes]);
 
 	const handleBack = useCallback(() => {
-		if (homeLaunchRef.current?.pending || homeLaunchRef.current?.notice) {
-			homeLaunchRef.current.cancel();
-			return true;
-		}
 		if (screensaverActive) {
 			dismissScreensaver();
+			return true;
+		}
+		if (homeLaunchRef.current?.pending || homeLaunchRef.current?.notice) {
+			homeLaunchRef.current.cancel();
 			return true;
 		}
 		if (debugErrorMenuOpen) {

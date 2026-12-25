@@ -58,7 +58,7 @@ export const useHomePlaybackLaunch = ({
 		}
 		admittedSession.current = {request, key: sessionKey};
 		if (!authenticated) {
-			if (choosingAccount.current !== request) setNotice({message: `Sign in to the Home account on ${request.serverUrl} to play this item.`, account: true});
+			if (choosingAccount.current !== request) setNotice({title: 'Sign in to play', message: `Sign in with the account you used in Home on ${request.serverUrl} to continue playback.`, account: true});
 			return undefined;
 		}
 		choosingAccount.current = null;
@@ -76,7 +76,7 @@ export const useHomePlaybackLaunch = ({
 		setNotice({message: 'Opening the Home item…', loading: true});
 		(async () => {
 			if (identity?.userId.replace(/-/g, '').toLowerCase() !== request.userId) {
-				if (admitCompletion()) setNotice({message: `Choose the same account as Home on ${request.serverUrl}.`, account: true});
+				if (admitCompletion()) setNotice({title: 'Switch accounts to play?', message: `Home opened this item with a different account. Choose your Home account on ${request.serverUrl} to use its resume position and watch history.`, account: true});
 				return;
 			}
 			const server = await jellyfinService.getPublicServerInfo();
@@ -86,7 +86,7 @@ export const useHomePlaybackLaunch = ({
 				return;
 			}
 			if (server.Id.replace(/-/g, '').toLowerCase() !== request.serverId) {
-				setNotice({message: `Choose the same server and account as Home: ${request.serverUrl}.`, account: true});
+				setNotice({title: 'Switch servers to play?', message: `Home opened this item from a different server. Choose your Home account on ${request.serverUrl} to continue playback.`, account: true});
 				return;
 			}
 			if (latest.current.currentView === 'player' && latest.current.selectedItem?.Id === request.itemId) {

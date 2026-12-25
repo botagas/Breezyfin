@@ -167,3 +167,8 @@ to handle single-account linking and errors.
 HomePlaybackNotice keeps one full-screen Sandstone container across loading,
 profile selection and account mismatch. It releases focus on hide before
 opening the saved-account picker. The action area uses the login page background.
+
+HomePlaybackNotice distinguishes sign-in, user mismatch and server mismatch.
+Choose account opens the account picker. Cancel abandons playback.
+ProfileLinkPanel uses separate status badges for the current client session
+and the profiles selected for linking.

@@ -416,3 +416,10 @@ then review and return. Change from pointer to remote during review. Confirm
 that the shelf beneath never moves. With a different playback account, move
 between Choose account and Cancel. Verify Back, cancellation, restored focus
 and entry to the saved-account list. Check normal playback and Player Back.
+
+On the link selection, review and account mismatch screens, navigate with
+arrows for longer than the idle delay. The screensaver must stay off.
+Then wait for idle. Press one arrow to wake. Check that focus and selection
+stay on the same control and that the next arrow moves focus. Repeat with
+Back, OK and a pointer click. The wake event must not dismiss the view or
+approve a link. Verify the Active and Selected badges independently.

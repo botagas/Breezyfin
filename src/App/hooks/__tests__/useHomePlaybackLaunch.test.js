@@ -41,6 +41,8 @@ describe('Home playback admission', () => {
 		inbox.receive(request());
 		const view = renderHook((props) => useHomePlaybackLaunch(props), {initialProps: options});
 		await waitFor(() => expect(view.result.current.notice?.account).toBe(true));
+		expect(view.result.current.notice.title).toBe('Switch accounts to play?');
+		expect(view.result.current.notice.message).toMatch(/different account.*watch history/);
 		expect(jellyfinService.getItem).not.toHaveBeenCalled();
 		act(() => view.result.current.chooseAccount({hideOnly: true}));
 		act(() => view.result.current.chooseAccount());
@@ -56,6 +58,7 @@ describe('Home playback admission', () => {
 		inbox.receive(request());
 		const view = renderHook(() => useHomePlaybackLaunch(options));
 		await waitFor(() => expect(view.result.current.notice?.account).toBe(true));
+		expect(view.result.current.notice.title).toBe('Switch servers to play?');
 		expect(jellyfinService.getItem).not.toHaveBeenCalled();
 	});
 	it('waits for the progress popup to finish hiding before transferring focus to Player', async () => {

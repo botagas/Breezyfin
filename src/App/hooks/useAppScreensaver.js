@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import Spotlight from '@enact/spotlight';
 import useInactivityDeadline from '../../hooks/useInactivityDeadline';
 import {setRuntimeSuspension} from '../../hooks/useRuntimeSuspension';
@@ -100,9 +100,11 @@ export const useAppScreensaver = ({
 		return () => setRuntimeSuspension('app-screensaver', false);
 	}, [active]);
 
-	useEffect(() => {
+	// Observe activity before full-screen views consume directional keys at window capture.
+	useLayoutEffect(() => {
 		const removeActivityListeners = addManagedScreensaverActivityListeners({
-			active,
+			target: window,
+			active: true,
 			activeRef,
 			onWake: (event) => {
 				consumeWakeEvent(event);
@@ -114,7 +116,7 @@ export const useAppScreensaver = ({
 			consumeEvent: consumeWakeEvent
 		});
 		return removeActivityListeners;
-	}, [active, dismiss, markActivity]);
+	}, [dismiss, markActivity]);
 
 	useEffect(() => () => {
 		clearInactivityDeadline();
