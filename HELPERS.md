@@ -1415,3 +1415,7 @@ retains the normal retry behavior for delayed layouts.
 layout, before Home step navigation registers in a passive effect. Keep the
 listener mounted across idle transitions. The first input wakes the screen
 and restores focus before the next navigation event.
+
+The Home inbox accepts only the playback v2 allowlist with `profilePolicy: "ask"`.
+Treat platform launch data as untrusted. See [caller verification](HOME_LAUNCH.md#caller-verification-investigation)
+before adding policies. Quick Connect uses a separate parser.

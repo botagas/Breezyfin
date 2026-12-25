@@ -1,9 +1,10 @@
 import {parseProfileLink} from './homeProfileLink';
 
-const GUID = /^[0-9a-f]{32}$/i;
+const GUID = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
+const PLAY_FIELDS = new Set(['version', 'action', 'profilePolicy', 'requestId', 'itemId', 'serverId', 'userId', 'serverUrl']);
 const RECEIPTS_KEY = 'breezyfin-home-launch-receipts-v1';
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,100}$/;
-const normalizeId = (value) => typeof value === 'string' ? value.replace(/-/g, '').toLowerCase() : '';
+const normalizeId = (value) => typeof value === 'string' && GUID.test(value) ? value.replace(/-/g, '').toLowerCase() : '';
 
 export const parseHomeLaunch = (params) => {
 	if (typeof params === 'string') {
@@ -11,14 +12,17 @@ export const parseHomeLaunch = (params) => {
 		if (params.length > 8192) throw new Error('The Home playback request is invalid.');
 		try { params = JSON.parse(params); } catch (_) { throw new Error('The Home playback request is invalid.'); }
 	}
+	if (params?.breezyfinProfileLink && params.breezyfinHome) throw new Error('Send only one Home request at a time.');
 	if (params?.breezyfinProfileLink) return parseProfileLink(params.breezyfinProfileLink);
 	if (!params?.breezyfinHome) return null;
 	const value = params.breezyfinHome;
 	const itemId = normalizeId(value.itemId);
 	const serverId = normalizeId(value.serverId);
 	const userId = normalizeId(value.userId);
-	if (value.version !== 1 || value.action !== 'play') throw new Error('Update Home and Breezyfin to use compatible playback requests.');
-	if (![itemId, serverId, userId].every((id) => GUID.test(id)) ||
+	if (value.version !== 2 || value.action !== 'play') throw new Error('Update Home and Breezyfin to use compatible playback requests.');
+	if (value.profilePolicy !== 'ask') throw new Error('This playback profile policy is unavailable. Update Home and Breezyfin.');
+	if (!itemId || !serverId || !userId || Object.keys(value).some((key) => !PLAY_FIELDS.has(key)) ||
+		typeof value.serverUrl !== 'string' || value.serverUrl.length > 2048 || !/^https?:\/\/[^/]/i.test(value.serverUrl) || /[?#\\\s]/.test(value.serverUrl) ||
 		typeof value.requestId !== 'string' || !REQUEST_ID.test(value.requestId)) {
 		throw new Error('The Home playback request is invalid.');
 	}
@@ -27,7 +31,7 @@ export const parseHomeLaunch = (params) => {
 	if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
 		throw new Error('The Home server address is invalid.');
 	}
-	return {version: 1, action: 'play', requestId: value.requestId, itemId, serverId, userId, serverUrl: url.href.replace(/\/+$/, '')};
+	return {version: 2, action: 'play', profilePolicy: 'ask', requestId: value.requestId, itemId, serverId, userId, serverUrl: url.href.replace(/\/+$/, '')};
 };
 
 export const createHomeLaunchInbox = ({getStorage = () => null} = {}) => {

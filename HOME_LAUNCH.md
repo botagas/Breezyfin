@@ -1,24 +1,36 @@
-# Home playback launch contract
+# Home playback launch contract v2
 
 > [!NOTE]
 > Breezyfin Home is a separate companion app that is not yet publicly available.
 > The built-in Home view in Breezyfin does not require the companion app.
 
 Breezyfin Home can launch `com.breezyfin.app` through Application Manager.
-Breezyfin advertises `breezyfinLaunchVersion: 1` in its application manifest.
+Breezyfin advertises `breezyfinLaunchVersion: 2` in its application manifest.
 The launcher must check this marker before sending a playback request.
 
 The launch parameters contain a `breezyfinHome` object:
 
 | Field | Required value |
 | --- | --- |
-| `version` | `1` |
+| `version` | Numeric `2` |
+| `profilePolicy` | `ask` |
 | `action` | `play` |
 | `requestId` | Unique activation identifier; 1–100 letters, digits, underscores or hyphens |
 | `itemId` | Jellyfin Movie or Episode GUID |
 | `serverId` | Jellyfin server GUID from `/System/Info/Public`; not a local saved-server key |
-| `serverUrl` | HTTP(S) server base URL without credentials, query or fragment |
+| `serverUrl` | HTTP(S) server base URL, at most 2048 characters, without credentials, whitespace, backslashes, query or fragment |
 | `userId` | Jellyfin user GUID for the displayed Home card |
+
+Home and Breezyfin ship as a matched private trial pair. Reject other playback versions.
+Only the eight fields above are valid in the playback object. Ignore platform metadata
+outside the object. Reject simultaneous playback and profile-link requests. Accept GUIDs
+as 32 hexadecimal characters or canonical UUID strings. Compare normalized IDs.
+The independent Quick Connect contract retains its own version numbers.
+
+`ask` permits playback for the same verified account. On mismatch, require the existing
+account picker. Reject missing or unsupported policies, including the reserved values
+`match-home` and `use-client`. Do not retry with another policy. A later client must
+advertise supported policies separately before Home can offer additional choices.
 
 The launcher must not send access tokens, playback URLs, track selections or cached positions.
 Breezyfin uses its own authenticated session. It verifies the server ID through that session's
@@ -65,6 +77,41 @@ Cancelled or superseded requests must not publish a late failure notice.
 
 Errors do not launch another client or account. The Home launcher owns its separate
 Jellyfin Native option and must preserve that client's existing launch behavior.
+
+## Caller verification investigation
+
+LG documents [Application Manager parameters](https://webostv.developer.lge.com/develop/references/application-manager)
+and [launch events](https://webostv.developer.lge.com/develop/guides/app-lifecycle-management).
+Neither contract guarantees an authenticated caller to the receiving web app. Never
+authorize from launch parameters, event flags, a foreground transition, an app title,
+a matching account or the duplicate receipt cache. The server URL is display-only.
+
+LG distinguishes [service message senders](https://webostv.developer.lge.com/develop/references/webos-service-reference)
+from message payloads. On the trial C2, the installed webos-service library strips a PID
+from applicationID and falls back to senderServiceName when applicationID is empty.
+Both running apps reached the existing helper status method. A retained playback launch
+had no recognized caller field. These observations do not establish caller authenticity.
+The new diagnostic must report distinct application IDs on cold and warm runs.
+The raw LS2 message is firmware-specific. Missing or inconsistent identity fails closed.
+
+### Proposed authorization boundary (not enabled)
+
+1. Verify app identity enforcement and service ownership on the target firmware.
+   Assume a trusted OS, root helper and installed packages. A compromised TV, modified
+   application package or debugger-controlled app is outside that trust boundary.
+2. If the platform checks pass, let only Home register one short-lived playback intent
+   with the existing local helper. Bind a random, single-use request ID to the complete
+   canonical request, including policy, server, user and item. Replace older intents.
+   Keep the intent in memory. Never log the body or persist a bearer credential.
+3. Require Breezyfin to claim the exact intent directly over LS2 as the verified client.
+   Consume it atomically. Reject mismatches, replay, expiry, restart or missing proof.
+   A sender check on the client's status call alone says nothing about who launched it.
+4. Require separate, explicit consent in Breezyfin for each saved server/user session.
+   A linked profile starts without consent. Revoke on removal, replacement, sign-out or
+   expiry. Preserve account restrictions and reauthentication. Only switch after fresh
+   same-server validation and a final foreground, session and request check.
+5. If identity enforcement cannot be established, keep automatic switching disabled.
+   Explicit confirmation remains the only supported mismatch path in this build.
 
 ## Independent profile authorization
 

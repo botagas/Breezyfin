@@ -54,7 +54,7 @@ SyncPlay without any of these integrations.
 
 | Integration | Additional functionality | Availability |
 | --- | --- | --- |
-| Breezyfin Home | Launch playback from a separate companion app | Not yet public |
+| Breezyfin Home | Launch playback from the matching [Home v2 companion](HOME_LAUNCH.md) with account confirmation on mismatch | Not yet public |
 | Breezyfin Jellyfin Plugin | Additional Home sections, Watchlist insights, Discovery, and Calendar | Not yet public |
 | JellyWatchParty | Watch-party rooms | Requires a compatible server integration |
 

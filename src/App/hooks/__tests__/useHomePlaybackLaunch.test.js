@@ -8,7 +8,7 @@ jest.mock('../../../services/jellyfinService', () => ({__esModule: true, default
 }}));
 const itemId = 'a'.repeat(32), serverId = 'b'.repeat(32), userId = 'c'.repeat(32);
 const request = (id = 'first', requestedItemId = itemId) => ({breezyfinHome: {
-	version: 1, action: 'play', requestId: id, itemId: requestedItemId, serverId, userId, serverUrl: 'https://jellyfin.example.test'
+	version: 2, action: 'play', profilePolicy: 'ask', requestId: id, itemId: requestedItemId, serverId, userId, serverUrl: 'https://jellyfin.example.test'
 }});
 const item = {Id: itemId, Type: 'Episode', UserData: {PlaybackPositionTicks: 123000000}};
 const deferred = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j; }); return {promise, resolve, reject}; };

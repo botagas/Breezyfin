@@ -119,7 +119,7 @@ describe('session restoration crash-recovery ownership', () => {
 		});
 		await waitFor(() => expect(options.crashRecoveryPendingRef.current).toBe(false));
 		act(() => inbox.receive({breezyfinHome: {
-			version: 1, action: 'play', requestId: 'after-failed-recovery', itemId, serverId, userId, serverUrl: jellyfinService.serverUrl
+			version: 2, action: 'play', profilePolicy: 'ask', requestId: 'after-failed-recovery', itemId, serverId, userId, serverUrl: jellyfinService.serverUrl
 		}}));
 		await waitFor(() => expect(view.result.current.home.notice?.account).toBe(true));
 		act(() => {

@@ -5,7 +5,7 @@
     "type": "web",
     "main": "index.html",
     "title": "Breezyfin",
-    "breezyfinLaunchVersion": 1,
+    "breezyfinLaunchVersion": 2,
     "breezyfinProfileLinkVersion": 1,
     "breezyfinProfileLinkVersions": [1, 2],
     "icon": "icon.png",

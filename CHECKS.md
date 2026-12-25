@@ -423,3 +423,11 @@ Then wait for idle. Press one arrow to wake. Check that focus and selection
 stay on the same control and that the next arrow moves focus. Repeat with
 Back, OK and a pointer click. The wake event must not dismiss the view or
 approve a link. Verify the Active and Selected badges independently.
+
+### Private Home playback v2
+
+Install the matching trial pair. Follow the caller checks in Home CHECKS.md.
+Exercise a cold launch and a warm relaunch with the same account, then a different
+account. Verify the account prompt and Cancel. A v1 message, an extra nested caller
+claim or a reserved policy must fail before item lookup. Verify ordinary tile
+launches and Quick Connect independently. Do not log request bodies or tokens.
