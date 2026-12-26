@@ -103,7 +103,12 @@
 	span { margin-right: 1.4rem; }
 }
 
-.permissionBadge { .status-badge-pill(); }
+.permissionBadge {
+	.status-badge-pill();
+	// Repeated backdrop sampling stalls focus movement on webOS.
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
 .permissionSaved { .status-badge-success(); }
 
 .permissionRow {

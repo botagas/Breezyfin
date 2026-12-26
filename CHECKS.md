@@ -436,6 +436,12 @@ reauthentication. Do not copy tokens or raw saved records into test reports.
 
 ### Home permission controls on TV
 
+Compare focus traversal on Info and Integrations with the same accounts,
+theme and animation settings. On Integrations, focus the three account actions
+and Revoke all, then return in reverse order without activating them. Check
+that permission badges have no backdrop filter. Record frame intervals and
+compare with the previous build on the same TV.
+
 1. Test Classic and Elegant with pointer and directional input. In Settings →
    Integrations, check helper status and the automatic switching Off badge.
    Confirm that the tabs and account controls remain reachable with long names.
