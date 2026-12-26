@@ -13,12 +13,24 @@ const findUser = (servers, entry) => {
 };
 
 // A stored choice is not a playback decision. Callers must still validate the live session.
-export const hasHomeAuthorization = (entry, jellyfinServerId) => {
-	const grant = findUser(readServers(), entry)?.homeAuthorization;
+const matchesGrant = (entry, grant, jellyfinServerId) => {
 	return Boolean(grant && grant.version === 1 && grant.permission === permission &&
 		validJellyfinServerId(jellyfinServerId) && grant.jellyfinServerId === jellyfinServerId &&
 		grant.serverId === entry.serverId && grant.userId === entry.userId && grant.sessionId === entry.sessionId &&
 		Number.isSafeInteger(grant.grantedAt) && grant.grantedAt > 0);
+};
+
+export const hasHomeAuthorization = (entry, jellyfinServerId) =>
+	matchesGrant(entry, findUser(readServers(), entry)?.homeAuthorization, jellyfinServerId);
+
+// Settings can revoke saved permissions on other servers without connecting to them.
+export const readHomePermissions = (entries) => {
+	const servers = readServers();
+	if (!servers) return null;
+	return entries.map((entry) => {
+		const grant = findUser(servers, entry)?.homeAuthorization;
+		return matchesGrant(entry, grant, grant?.jellyfinServerId);
+	});
 };
 
 export const revokeHomeAuthorization = (entry) => {

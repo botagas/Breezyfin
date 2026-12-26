@@ -4,6 +4,7 @@ export const SETTINGS_TABS = [
 	{key: 'playback', label: 'Playback'},
 	{key: 'subtitles', label: 'Subtitles'},
 	{key: 'display', label: 'Display'},
+	{key: 'integrations', label: 'Integrations'},
 	{key: 'about', label: 'About'},
 	{key: 'diagnostics', label: 'Diagnostics'}
 ];
@@ -14,6 +15,7 @@ export const TAB_SECTION_KEYS = {
 	playback: ['playback', 'transcoding'],
 	subtitles: ['subtitles', 'subtitleAppearance'],
 	display: ['display'],
+	integrations: ['integrations'],
 	about: ['about'],
 	diagnostics: ['diagnostics', 'capabilities']
 };

@@ -434,6 +434,24 @@ still asks on mismatch and that Cancel and Back leave the account unchanged.
 Check Quick Connect separately. Use a disposable account for sign-out and
 reauthentication. Do not copy tokens or raw saved records into test reports.
 
+### Home permission controls on TV
+
+1. Test Classic and Elegant with pointer and directional input. In Settings →
+   Integrations, check helper status and the automatic switching Off badge.
+   Confirm that the tabs and account controls remain reachable with long names.
+2. Select Allow on the active profile. Check initial Cancel focus, Back and
+   return focus. Confirm Allow. Restart the client and verify the saved badge.
+   Switch to another account. Verify that revocation needs no account change.
+3. Launch a mismatched Home card. Check initial Switch account focus. Use Up,
+   OK and Down to select consent. Cancel or Back must discard the draft.
+   Retry and confirm. Check the target account and playback. Return to the
+   original profile and repeat. A saved badge must still require confirmation.
+4. Verify single and bulk revocation, failed persistence and unavailable helper
+   states. Hide the app during verification. Check that stale work cannot grant.
+   Check receiver audio, Player Back, screensaver wake and SyncPlay guards.
+5. Use disposable profiles to check expiry, replacement, sign-out and removal.
+   Preserve the validated Home 0.5.19 installation for this client-only trial.
+
 ### Private Home playback v2
 
 Use a real Home registration for positive checks. Direct launch fixtures without

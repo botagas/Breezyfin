@@ -958,6 +958,7 @@ const App = (props) => {
 			itemSelect: handleItemSelect,
 			navigate: handleNavigate,
 			switchUser: handleSwitchUser,
+			reauthenticate: chooseHomeAccount,
 			logout: handleLogout,
 			signOut: handleSignOut,
 			exit: handleExit,

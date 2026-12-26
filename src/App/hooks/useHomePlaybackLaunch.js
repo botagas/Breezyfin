@@ -23,6 +23,7 @@ export const useHomePlaybackLaunch = ({
 	const waitingForForeground = useRef(false);
 	const generation = useRef(0);
 	const choosingAccount = useRef(null);
+	const pendingConsent = useRef(null);
 	const admittedSession = useRef(null);
 	const latest = useRef(null);
 	const sessionKey = runtimeKey();
@@ -36,6 +37,7 @@ export const useHomePlaybackLaunch = ({
 		generation.current += 1;
 		setPrepared(null);
 		setNotice(null);
+		pendingConsent.current = null;
 		choosingAccount.current = null;
 		waitingForForeground.current = false;
 		inbox.clear();
@@ -68,6 +70,7 @@ export const useHomePlaybackLaunch = ({
 			return undefined;
 		}
 		admittedSession.current = {request, key: sessionKey};
+		if (pendingConsent.current?.request !== request) pendingConsent.current = null;
 		const token = ++generation.current;
 		if (verified !== request) {
 			let disposed = false;
@@ -103,7 +106,8 @@ export const useHomePlaybackLaunch = ({
 			service: jellyfinService, identity, request, signal: controller.signal, current: admitCompletion,
 			getView: () => latest.current.currentView, show: setNotice, retry: () => setAdmissionRevision((value) => value + 1),
 			reject: inbox.reject, onRestoreFailed: () => latest.current.onChooseAccount(),
-			onSwitched: () => {
+			onSwitched: (grant) => {
+				pendingConsent.current = grant ? {request, grant} : null;
 				admittedSession.current = {request, key: runtimeKey()};
 				setNotice({message: 'Opening the Home item…', loading: true});
 				latest.current.onSwitched();
@@ -130,6 +134,19 @@ export const useHomePlaybackLaunch = ({
 				if (blocked()) return;
 				await prompt();
 				return;
+			}
+			if (pendingConsent.current?.request === request) {
+				const {grant} = pendingConsent.current;
+				pendingConsent.current = null;
+				if (blocked()) return;
+				setNotice({message: 'Saving Home permission…', loading: true});
+				const saved = await grant(jellyfinService, request.serverId, controller.signal, current);
+				if (!admitCompletion()) return;
+				if (!saved) {
+					setNotice({message: 'Account switched. Permission could not be saved. You can try again in Settings → Integrations.',
+						action: retry, label: 'Continue playback'});
+					return;
+				}
 			}
 			if (latest.current.currentView === 'player' && latest.current.selectedItem?.Id === request.itemId) {
 				latest.current.onRevealPlayer();

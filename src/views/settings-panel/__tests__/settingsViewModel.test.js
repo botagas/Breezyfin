@@ -30,6 +30,7 @@ describe('settings view model', () => {
 			'playback',
 			'subtitles',
 			'display',
+			'integrations',
 			'about',
 			'diagnostics'
 		]);

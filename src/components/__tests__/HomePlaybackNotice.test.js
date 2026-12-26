@@ -104,3 +104,28 @@ it('presents two local profiles and switches directly without opening the accoun
 	expect(action).toHaveBeenCalledTimes(1);
 	expect(choose).not.toHaveBeenCalled();
 });
+
+it('keeps consent optional and moves between the checkbox and switch controls', () => {
+	const action = jest.fn();
+	const notice = {profiles: {from: {name: 'Sam'}, to: {name: 'Alex'}}, label: 'Switch account', action};
+	const props = {onCancel: jest.fn(), onShown: jest.fn(), onHidden: jest.fn()};
+	const view = render(<HomePlaybackNotice notice={notice} {...props} />);
+	const checkbox = screen.getByRole('checkbox', {checked: false});
+	const [confirm, cancel] = screen.getAllByRole('button');
+	[checkbox, confirm, cancel].forEach((node, i) => {
+		node.getClientRects = () => [{}];
+		node.getBoundingClientRect = () => ({left: i === 2 ? 150 : 0, top: i ? 100 : 0, width: 100, height: 50});
+	});
+	confirm.focus();
+	fireEvent.keyDown(confirm, {key: 'ArrowUp'});
+	expect(document.activeElement).toBe(checkbox);
+	fireEvent.click(checkbox);
+	expect(action).not.toHaveBeenCalled();
+	fireEvent.keyDown(checkbox, {key: 'ArrowDown'});
+	expect(document.activeElement).toBe(confirm);
+	fireEvent.click(confirm);
+	expect(action).toHaveBeenCalledWith(true);
+	view.rerender(<HomePlaybackNotice notice={{...notice, authorizationSaved: true}} {...props} />);
+	expect(screen.queryByRole('checkbox')).toBeNull();
+	expect(screen.getByText('Permission saved')).toBeTruthy();
+});

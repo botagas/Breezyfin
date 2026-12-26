@@ -1436,6 +1436,14 @@ Keep the same parsed object through login and retry. The WeakMap shares one resu
 - `src/utils/jellyfinGuid.js` normalizes compact or canonical Jellyfin GUIDs for
   launch parsing and server verification. Invalid input returns an empty string.
 
+Use `src/views/settings-panel/hooks/useHomePermissions.js` for the Integrations
+disclosure, helper status and permission operations. `checkHomeHelper` calls
+status without consuming an intent. It cannot authorize a switch.
+`readHomePermissions` reads local choices for all saved accounts in one pass.
+It supports offline revocation across servers. Use the verified server identity
+for grants. The optional ownership callback on `grantHomeAuthorization` must
+remain true through the final asynchronous check for Home launches.
+
 For confirmed Home switches, `src/App/utils/homeAccountPrompt.js` manages
 confirmation, validation and retry. Call `jellyfinService.resolvePlaybackAccount`
 to resolve the exact target. `src/services/jellyfin/homePlaybackAccount.js`

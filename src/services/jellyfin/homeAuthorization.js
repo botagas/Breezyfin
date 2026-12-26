@@ -8,12 +8,12 @@ import {inspectSavedProfile, profileAddress} from './savedProfile';
 export {hasHomeAuthorization, revokeHomeAuthorization, revokeAllHomeAuthorizations} from '../homeAuthorizationStore';
 
 // Only after explicit consent and activation. Never use a launch-supplied server address.
-export const grantHomeAuthorization = async (service, entry, jellyfinServerId, signal) => {
+export const grantHomeAuthorization = async (service, entry, jellyfinServerId, signal, ownsRequest = () => true) => {
 	if (!validJellyfinServerId(jellyfinServerId) || !entry?.sessionId || !signal || signal.aborted) return false;
 	const revision = authorizationRevision();
 	const identity = captureRuntimeSessionIdentity(service);
 	if (!identity || identity.userId !== entry.userId) return false;
-	const current = () => !signal.aborted && revision === authorizationRevision() &&
+	const current = () => !signal.aborted && ownsRequest() && revision === authorizationRevision() &&
 		isRuntimeSessionIdentityCurrent(identity, service);
 	try {
 		const saved = serverManager.listServers().find((item) => item.isActive && item.serverId === entry.serverId &&

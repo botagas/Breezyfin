@@ -172,6 +172,8 @@ HomePlaybackNotice distinguishes sign-in, user mismatch and server mismatch.
 Switch account confirms the verified target directly. Sign in, Sign in again
 and Choose server use the existing account screen. HomeProfilePortrait shares
 the initials and image fallback between the confirmation and linking cards.
-Only the action buttons receive focus in the confirmation view.
+Switch account receives initial focus. Up reaches the optional consent
+checkbox. A saved permission replaces the checkbox with a status badge.
+HomeProfilePortrait also supplies the avatars in Settings → Integrations.
 ProfileLinkPanel uses separate status badges for the current client session
 and the profiles selected for linking.

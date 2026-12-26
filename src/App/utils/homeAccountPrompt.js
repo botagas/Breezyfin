@@ -30,7 +30,7 @@ const promptHomeAccount = async ({service, identity, request, signal, current, b
 	const target = await check();
 	if (!target || blocked()) return;
 	let confirmed = false;
-	const confirm = async () => {
+	const confirm = async (consent) => {
 		if (confirmed || !current() || blocked()) return;
 		confirmed = true;
 		show({message: 'Checking the saved sign-in…', loading: true});
@@ -41,12 +41,13 @@ const promptHomeAccount = async ({service, identity, request, signal, current, b
 			const verified = await check();
 			if (!verified || !current() || blocked()) return;
 			if (verified.name !== target.name) { retry(); return; }
-			commit(account);
+			commit(account, consent === true);
 		} catch { if (current()) failed(); }
 	};
 	show({
 		title: 'Switch accounts to play?',
 		message: 'Switch to ' + target.name + ' to continue with their watch history and resume position.',
+		authorizationSaved: account.authorizationSaved(request.serverId),
 		profiles: {from: account.current, to: target}, label: 'Switch account', action: confirm
 	});
 };
@@ -60,7 +61,7 @@ export const createHomeAccountPrompt = ({
 		return Boolean(message);
 	};
 	const retryCurrent = () => { if (current()) retry(); };
-	const commit = (account) => {
+	const commit = (account, consent) => {
 		if (!current() || blocked()) return;
 		let activated;
 		try {
@@ -70,7 +71,7 @@ export const createHomeAccountPrompt = ({
 			onRestoreFailed();
 			return;
 		}
-		if (activated) onSwitched();
+		if (activated) onSwitched(consent ? account.grant : null);
 		else reject('Could not switch accounts. Try the Home card again.');
 	};
 	const prompt = () => promptHomeAccount({service, identity, request, signal, current, blocked, show, retry: retryCurrent, commit});

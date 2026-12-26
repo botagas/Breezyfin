@@ -217,6 +217,12 @@ I have experience with Python and basic HTML/CSS, but I do not claim expert know
 Install the matching Home app and helper. Each card needs a one-use playback request.
 If verification fails, return to Home and select the card again.
 
+Open **Settings → Integrations** to manage Breezyfin Home playback permissions
+on this TV. Select **Allow** for the active account or opt in when confirming
+a switch. **Revoke** removes one permission. **Revoke all permissions** covers
+all saved servers. Automatic switching is off in this build. A saved permission
+does not skip confirmation. Linking a profile does not grant permission.
+
 If Home requests another saved profile on the same server, check the two
 portraits and select **Switch account**. Breezyfin opens the item with that
 profile's watch history and keeps the profile active. **Cancel** or Back

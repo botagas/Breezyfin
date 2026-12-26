@@ -96,6 +96,17 @@ of the moved dialogue cue.
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`CHECKS.md`](./CHECKS.md)
 
+## Settings integrations
+
+`SettingsIntegrations` displays the local helper status and saved permissions.
+Use the active account to grant consent. Inactive accounts can switch through
+the existing Settings handler after saved-session validation. An expired
+session offers Sign in again through the login panel. Users can revoke an
+inactive grant without activation.
+The shared Settings disclosure map owns Back. The permission dialog uses
+`SettingsPopupFrame` with immediate focus on Cancel and restores the trigger
+after closing. Automatic switching remains off.
+
 ## Technical Settings Help
 
 Settings technical controls use sibling help actions rather than nested buttons.

@@ -9,9 +9,9 @@ const directions = {
 const selector = '[data-home-action]:not([disabled]):not([aria-disabled="true"])';
 
 // A cold launch or pointer exit can leave the underlying panel holding focus.
-export const useHomeLaunchFocus = () => {
+export const useHomeLaunchFocus = (primary = false) => {
 	const ref = useRef(null);
-	usePopupInitialFocus(true, ref, {selector, focusOnMount: true});
+	usePopupInitialFocus(true, ref, {selector: primary ? '[data-home-primary]' : selector, focusOnMount: true});
 	useEffect(() => {
 		const navigate = (event) => {
 			const direction = directions[event.keyCode || event.which] || /^Arrow(Left|Right|Up|Down)$/.exec(event.key)?.[1]?.toLowerCase();
@@ -19,7 +19,7 @@ export const useHomeLaunchFocus = () => {
 			const cards = Array.from(ref.current.querySelectorAll(selector)).filter((node) => node.getClientRects().length);
 			const currentCard = cards.find((node) => node.contains(document.activeElement));
 			if (!currentCard) {
-				cards[0]?.focus();
+				(cards.find((card) => card.hasAttribute('data-home-primary')) || cards[0])?.focus();
 			} else {
 				focusDirectionalGridTarget({cards, currentCard, direction});
 			}

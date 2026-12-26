@@ -1,3 +1,5 @@
+import {grantHomeAuthorization} from './jellyfin/homeAuthorization';
+import {inspectSavedProfile, profileAvatar} from './jellyfin/savedProfile';
 import {expireActiveHomeAuthorization} from './homeAuthorizationStore';
 import {resolvePlaybackAccount} from './jellyfin/homePlaybackAccount';
 import {prepareProfileAccounts} from './jellyfin/homeProfileLinkApi';
@@ -272,6 +274,18 @@ class JellyfinService {
 		const user = await authenticateWithServer(this, username, password);
 		if (this.accessToken) startJellyfinWebSocket(this);
 		return user;
+	}
+
+	grantHomeAuthorization(entry, serverId, signal) {
+		return grantHomeAuthorization(this, entry, serverId, signal, () => !document.hidden);
+	}
+
+	inspectSavedProfile(entry, signal) {
+		return inspectSavedProfile(entry, signal);
+	}
+
+	getSavedProfileAvatar(entry) {
+		return profileAvatar(entry, entry.avatarTag);
 	}
 
 	resolvePlaybackAccount(identity, userId) {

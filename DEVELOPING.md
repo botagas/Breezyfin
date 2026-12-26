@@ -42,7 +42,10 @@ with the active session and guards asynchronous work. A new authentication
 must replace the saved session ID even if Jellyfin returns the same token.
 The versioned grant lives inside the saved user record in `breezyfin_servers`.
 Do not copy it to account settings sync, launch parameters or Quick Connect.
-Stage 2C.1 has no consent UI. Playback must still ask before switching.
+Settings and the Home switch prompt can save explicit consent. The switch
+prompt must wait until the target session is active. Bind the pending grant
+to the exact verified request and cancel on hide, replacement or session
+change. Playback must still ask before switching, including for saved grants.
 
 App-local session restoration owns the recovery attempt lifetime. Once the active attempt
 finishes, a failed restore must not leave Home launches disabled. Explicit login discards

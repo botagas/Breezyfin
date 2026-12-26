@@ -282,6 +282,46 @@ describe('Home playback admission', () => {
 			await waitFor(() => expect(view.result.current.notice?.label).toBe('Switch account'));
 			return view;
 		};
+		it('persists consent only after the confirmed switch and still asks next time', async () => {
+			const view = await prompt();
+			const saved = () => serverManager.getActiveServer(target.serverId, userId).activeUser.homeAuthorization;
+			expect(saved()).toBeUndefined();
+			await act(async () => { await view.result.current.notice.action(true); });
+			await waitFor(() => expect(options.onPrepare).toHaveBeenCalledWith(item));
+			expect(saved()).toMatchObject({userId, jellyfinServerId: serverId});
+			act(() => {
+				view.result.current.cancel();
+				jellyfinService.setActiveServer(from.serverId, fromId);
+				inbox.receive(request('another'));
+			});
+			await waitFor(() => expect(view.result.current.notice?.authorizationSaved).toBe(true));
+			expect(jellyfinService.userId).toBe(fromId);
+			expect(view.result.current.notice.label).toBe('Switch account');
+		});
+
+		it('offers playback without a grant if post-switch verification fails', async () => {
+			const view = await prompt();
+			global.fetch.mockResolvedValueOnce(response()).mockRejectedValueOnce(new Error('offline'));
+			await act(async () => { await view.result.current.notice.action(true); });
+			await waitFor(() => expect(view.result.current.notice?.label).toBe('Continue playback'));
+			expect(serverManager.getActiveServer().activeUser.homeAuthorization).toBeUndefined();
+			act(() => view.result.current.notice.action());
+			await waitFor(() => expect(options.onPrepare).toHaveBeenCalledWith(item));
+		});
+
+		it('does not save a grant after a newer request replaces a post-switch check', async () => {
+			const view = await prompt();
+			const pending = deferred();
+			global.fetch.mockResolvedValueOnce(response()).mockReturnValueOnce(pending.promise);
+			await act(async () => { await view.result.current.notice.action(true); });
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+			await act(async () => {
+				inbox.receive(request('superseding'));
+				pending.resolve(response());
+			});
+			expect(serverManager.getActiveServer().activeUser.homeAuthorization).toBeUndefined();
+		});
+
 		it('switches once and prepares the requested item under the target session', async () => {
 			const view = await prompt();
 			const notice = view.result.current.notice;

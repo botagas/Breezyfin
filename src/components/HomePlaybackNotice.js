@@ -1,6 +1,6 @@
 import HomeProfilePortrait from './HomeProfilePortrait';
 import ProfileLinkPanel from '../views/ProfileLinkPanel';
-import {useCallback, useEffect, useRef} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import Popup from '@enact/sandstone/Popup';
 import PanelActionButton from './PanelActionButton';
 import {useHomeLaunchFocus} from '../hooks/useHomeLaunchFocus';
@@ -39,7 +39,10 @@ const Summary = ({profile, requested}) => (
 );
 
 const LaunchMessage = ({notice, chooseAccount, cancel}) => {
-	const content = useHomeLaunchFocus();
+	const content = useHomeLaunchFocus(Boolean(notice.profiles));
+	const [consent, setConsent] = useState(false);
+	const toggleConsent = useCallback(() => setConsent((value) => !value), []);
+	const confirm = useCallback(() => notice.action(!notice.authorizationSaved && consent), [notice, consent]);
 	return <section className={css.screen} ref={content}>
 		<div className={css.brand}>BREEZYFIN HOME</div>
 		{notice.title ? <h1>{notice.title}</h1> : null}
@@ -51,8 +54,15 @@ const LaunchMessage = ({notice, chooseAccount, cancel}) => {
 			</svg>
 			<Summary profile={notice.profiles.to} requested />
 		</div>}
+		{notice.profiles && <div className={css.consent}>
+			{notice.authorizationSaved ? <span className={css.selected}>Permission saved</span> :
+				<PanelActionButton role="checkbox" aria-checked={consent} data-home-action="" onClick={toggleConsent}>
+					{consent ? '☑' : '☐'} Allow future automatic switches to {notice.profiles.to.name}
+				</PanelActionButton>}
+			<p>Automatic switching is off in this build. When enabled, anyone using Home on this TV could play as this profile. Manage permission in Settings → Integrations.</p>
+		</div>}
 		<div className={css.row}>
-			{notice.account || notice.action ? <PanelActionButton data-home-action="" onClick={notice.action || chooseAccount}>{notice.label || 'Choose account'}</PanelActionButton> : null}
+			{notice.account || notice.action ? <PanelActionButton data-home-action="" data-home-primary="" onClick={notice.profiles ? confirm : notice.action || chooseAccount}>{notice.label || 'Choose account'}</PanelActionButton> : null}
 			<PanelActionButton data-home-action="" onClick={cancel}>{notice.account || notice.action || notice.loading || notice.approve ? 'Cancel' : 'Close'}</PanelActionButton>
 			{notice.approve ? <PanelActionButton data-home-action="" onClick={notice.approve}>Approve link</PanelActionButton> : null}
 		</div>

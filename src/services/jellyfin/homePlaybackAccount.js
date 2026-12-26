@@ -1,3 +1,4 @@
+import {grantHomeAuthorization, hasHomeAuthorization} from './homeAuthorization';
 import serverManager from '../serverManager';
 import {getSavedSessionKey} from '../../utils/savedSessionIdentity';
 import {inspectSavedProfile, profileAddress, profileAvatar, profileId, savedProfileCurrent} from './savedProfile';
@@ -18,6 +19,8 @@ export const resolvePlaybackAccount = (identity, userId) => {
 			savedProfileCurrent(target, signal);
 	};
 	return {
+		authorizationSaved: (serverId) => hasHomeAuthorization(target, serverId),
+		grant: (service, serverId, signal, ownsRequest) => grantHomeAuthorization(service, target, serverId, signal, ownsRequest),
 		current: {name: current.username, avatar: profileAvatar(current, current.avatarTag)},
 		reauthenticationKey: getSavedSessionKey(target),
 		inspect: async (signal) => {
