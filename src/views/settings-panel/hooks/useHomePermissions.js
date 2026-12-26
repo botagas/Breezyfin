@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import Spotlight from '@enact/spotlight';
 import {accountSwitchBlock} from '../../../App/utils/homeAccountPrompt';
-import {checkHomeHelper} from '../../../App/utils/homePlaybackIntent';
+import {homeFingerprint, pairedHome, setPairedHome} from '../../../services/homeSwitchPolicy';
+import {checkHomeHelper, getHomePairingKey} from '../../../App/utils/homePlaybackIntent';
 import jellyfinService from '../../../services/jellyfinService';
 import {readHomePermissions, revokeAllHomeAuthorizations, revokeHomeAuthorization} from '../../../services/homeAuthorizationStore';
 import {normalizeJellyfinGuid} from '../../../utils/jellyfinGuid';
@@ -13,6 +14,7 @@ export const useHomePermissions = ({
 	isActive, disclosures, openDisclosure, closeDisclosure, savedServers, serverInfo, refreshSavedServers, onSwitch, onReauthenticate
 }) => {
 	const [helper, setHelper] = useState('Checking…');
+	const [automatic, setAutomatic] = useState(() => Boolean(pairedHome()));
 	const [choice, setChoice] = useState(null);
 	const [expired, setExpired] = useState(null);
 	const [busy, setBusy] = useState(false);
@@ -40,6 +42,7 @@ export const useHomePermissions = ({
 		let revision = 0;
 		const check = () => {
 			const checkId = ++revision;
+			setAutomatic(Boolean(pairedHome()));
 			if (document.hidden) { close(); setMessage(''); return; }
 			refreshSavedServers();
 			checkHomeHelper().then((ok) => { if (revision === checkId) setHelper(ok ? 'Connected' : 'Unavailable'); });
@@ -80,13 +83,27 @@ export const useHomePermissions = ({
 		setMessage('');
 		onSwitch(entry);
 	}, [expired, isActive, onReauthenticate, onSwitch, savedServers]);
-	const ask = useCallback((event) => {
+	const ask = useCallback(async (event) => {
 		stop();
 		const {index, operation} = event.currentTarget.dataset;
 		const entry = savedServers[index];
-		if (!entry && operation !== 'all') return;
+		if (!entry && !['all', 'enable', 'disable'].includes(operation)) return;
 		trigger.current = event.currentTarget;
-		setChoice({operation, entry, serverId});
+		let publicKey, code;
+		if (operation === 'enable') {
+			const controller = new AbortController();
+			pending.current = controller;
+			setMessage('Checking Home pairing code…');
+			publicKey = await getHomePairingKey();
+			code = await homeFingerprint(publicKey).catch(() => '');
+			if (controller.signal.aborted || document.hidden) return;
+			pending.current = null;
+			if (!code) {
+				setMessage('Open Home → Settings → Media with Breezyfin selected. Check the pairing code and try again.');
+				return;
+			}
+		}
+		setChoice({operation, entry, serverId, publicKey, code});
 		setMessage('');
 		openDisclosure(key);
 	}, [savedServers, serverId, openDisclosure, stop]);
@@ -99,6 +116,13 @@ export const useHomePermissions = ({
 		const controller = new AbortController();
 		pending.current = controller;
 		const {operation, entry} = choice;
+		if (operation === 'enable' || operation === 'disable') {
+			const stored = setPairedHome(operation === 'enable' ? choice.publicKey : null);
+			if (stored) setAutomatic(operation === 'enable');
+			setMessage(stored ? '' : 'Could not save this change. Check TV storage and retry before restarting.');
+			close();
+			return;
+		}
 		const granting = operation === 'allow';
 		setBusy(true);
 		const ok = granting ?
@@ -106,7 +130,7 @@ export const useHomePermissions = ({
 			operation === 'all' ? revokeAllHomeAuthorizations() : revokeHomeAuthorization(entry);
 		if (controller.signal.aborted) return;
 		if (ok) {
-			setMessage(granting ? 'Permission saved. Automatic switching is still off.' : 'Permission revoked.');
+			setMessage(granting ? 'Home permission saved.' : 'Permission revoked.');
 		} else {
 			setMessage(granting ? 'Permission was not saved. Check your connection and sign in again if needed.' :
 				'Could not save revocation. Retry Revoke all before restarting Breezyfin.');
@@ -115,5 +139,5 @@ export const useHomePermissions = ({
 		refreshSavedServers();
 	}, [choice, close, open, refreshSavedServers]);
 
-	return {expired, helper, grants, serverId, switchProfile, ask, open, close, confirm, busy, choice, message, restore};
+	return {automatic, expired, helper, grants, serverId, switchProfile, ask, open, close, confirm, busy, choice, message, restore};
 };

@@ -59,7 +59,7 @@ const LaunchMessage = ({notice, chooseAccount, cancel}) => {
 				<PanelActionButton role="checkbox" aria-checked={consent} data-home-action="" onClick={toggleConsent}>
 					{consent ? '☑' : '☐'} Allow future automatic switches to {notice.profiles.to.name}
 				</PanelActionButton>}
-			<p>Automatic switching is off in this build. When enabled, anyone using Home on this TV could play as this profile. Manage permission in Settings → Integrations.</p>
+			<p>With automatic switching enabled, anyone using paired Home on this TV can play as this profile. Manage permission in Settings → Integrations.</p>
 		</div>}
 		<div className={css.row}>
 			{notice.account || notice.action ? <PanelActionButton data-home-action="" data-home-primary="" onClick={notice.profiles ? confirm : notice.action || chooseAccount}>{notice.label || 'Choose account'}</PanelActionButton> : null}

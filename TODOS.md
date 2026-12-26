@@ -21,8 +21,7 @@ regression risk.
 
 Expected scope: bounded work spanning a small number of services, scripts, tests, or UI surfaces.
 
-- Stage 2C.3. Review platform trust and playback authorization before enabling
-  unattended switching. Keep the ask policy interactive.
+- Validate signed Home switching and key persistence on retail webOS before release.
 - Move CI and both release workflows to a supported Node.js LTS version. Pin the
   webOS packaging CLI to a tested version. Keep the Enact runtime generation unchanged.
 - Update vulnerable development dependencies independently of the Enact migration.

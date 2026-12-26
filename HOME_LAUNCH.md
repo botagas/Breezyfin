@@ -13,7 +13,7 @@ The launch parameters contain a `breezyfinHome` object:
 | Field | Required value |
 | --- | --- |
 | `version` | Numeric `2` |
-| `profilePolicy` | `ask` |
+| `profilePolicy` | `ask` or `match-home` |
 | `action` | `play` |
 | `requestId` | 16 cryptographically random bytes encoded as 32 lowercase hexadecimal characters |
 | `itemId` | Jellyfin Movie or Episode GUID |
@@ -28,9 +28,9 @@ as 32 hexadecimal characters or canonical UUID strings. Compare normalized IDs.
 The independent Quick Connect contract retains its own version numbers.
 
 `ask` permits playback for the same verified account. On mismatch, require explicit local
-confirmation or sign-in. Reject missing or unsupported policies, including the reserved values
-`match-home` and `use-client`. Do not retry with another policy. A later client must
-advertise supported policies separately before Home can offer additional choices.
+confirmation or sign-in. Home can request `match-home` only when installed metadata
+advertises the policy in `breezyfinPlaybackPolicies`. Reject unknown policies.
+The client must ask on mismatch unless every pairing and permission check succeeds.
 
 The launcher must not send access tokens, playback URLs, track selections or cached positions.
 Breezyfin uses its own authenticated session. It verifies the server ID through that session's
@@ -70,7 +70,7 @@ Back or Cancel before activation abandons the request and preserves the active u
 The user must stop active playback and leave any SyncPlay group or JellyWatchParty
 room before switching. A connection failure offers Retry. Missing or expired accounts
 and other servers use the login flow after the notice closes. A matching login
-continues the pending request. This confirmation never grants future permission.
+continues the pending request. The optional consent checkbox can save a grant only after activation.
 
 Breezyfin fetches fresh item metadata and progress. It stages the item's Details view and
 then calls the existing playback entry point without explicit track overrides.
@@ -129,10 +129,38 @@ cannot establish OS enforcement. Missing or inconsistent identity fails closed.
    consuming twice. Never log the body or persist the intent.
 
 This check binds playback to a recent registration. It cannot prove who sent a launch
-event or protect against a modified package, debugger or compromised helper. Keep
-unattended switching disabled. Future policies require independent evidence of
-platform enforcement and revocable consent for each saved session. Linking a profile
-does not grant that consent.
+event or protect against a modified package, debugger or compromised helper.
+
+## Paired Home switching
+
+The private trial uses a user-confirmed signing key independently of webOS
+caller attribution. OS enforcement remains unverified. Only pair a trusted
+installation. Do not rely on foreground state, app labels or the public key
+returned by the helper without comparing the codes on both screens.
+
+1. Home stores an ECDSA P-256 key pair in IndexedDB. The private key is
+   non-exportable. Home publishes the uncompressed public key as lowercase hex
+   through `publishHomeKey`. The helper retains the key in memory. Breezyfin
+   reads it through `homePairingKey`. Both calls require the expected caller.
+2. Compare the first eight SHA-256 digest bytes of the raw public key as
+   hexadecimal groups on both screens. Enable pins the key to this installation.
+   Disable removes the pin and preserves individual grants. Neither action
+   changes the active account. Reopen Home Media settings after helper restart
+   to publish the key again. A new Home key requires a new comparison.
+3. For `match-home`, registration can add a helper-only `proof` with integer
+   `time` in Unix milliseconds and lowercase hex `signature`. Sign the UTF-8
+   JSON array `[version,action,profilePolicy,requestId,serverId,userId,itemId,serverUrl,time]`
+   with Web Crypto ECDSA SHA-256. Use the 64-byte raw signature. The helper
+   returns the proof on exact consumption. Launch parameters and the consume
+   request still contain only the eight playback fields.
+4. Breezyfin verifies the signature against the pinned key. Before activation,
+   it requires a signature age of 0 to less than 30000 ms, the same pin,
+   a live verified target session, a current grant for that session and server,
+   and an unused request ID. Keep the last 128 automatic receipts in local
+   storage. A receipt write failure requires confirmation. Retry and login
+   also require confirmation on mismatch. The same Player and group guards apply.
+5. A missing or invalid proof cannot skip confirmation. Failed intent verification
+   stops playback. A profile link never grants switching permission.
 
 ## Independent profile authorization
 

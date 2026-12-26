@@ -105,7 +105,8 @@ session offers Sign in again through the login panel. Users can revoke an
 inactive grant without activation.
 The shared Settings disclosure map owns Back. The permission dialog uses
 `SettingsPopupFrame` with immediate focus on Cancel and restores the trigger
-after closing. Automatic switching remains off.
+after closing. Automatic switching defaults to Off. The same popup confirms pairing
+and unpairing independently of the profile grants.
 
 ## Technical Settings Help
 

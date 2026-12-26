@@ -7,6 +7,7 @@
     "title": "Breezyfin",
     "breezyfinLaunchVersion": 2,
     "breezyfinPlaybackIntentVersion": 1,
+    "breezyfinPlaybackPolicies": ["ask", "match-home"],
     "breezyfinProfileLinkVersion": 1,
     "breezyfinProfileLinkVersions": [1, 2],
     "icon": "icon.png",

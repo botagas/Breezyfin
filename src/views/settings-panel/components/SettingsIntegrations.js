@@ -9,18 +9,22 @@ import css from '../../SettingsPanel.module.less';
 
 const PermissionDialog = ({open, choice, busy, close, confirm, restore}) => {
 	const name = choice?.entry?.username;
-	const grant = choice?.operation === 'allow';
-	const all = choice?.operation === 'all';
-	const title = grant ? 'Allow future account switching?' : all ? 'Revoke all permissions?' : 'Revoke permission?';
-	const message = grant ?
-		'When automatic switching is enabled, anyone using Breezyfin Home on this TV could play as ' + name + ' and change their watch history.' :
-		all ? 'Remove Home playback permissions for all saved accounts on this TV?' :
-			'Remove the saved Home permission for ' + name + ' on this TV?';
+	const dialogs = {
+		enable: ['Enable automatic switching?', 'Enable',
+			'Check the code in Home → Settings → Media. Only enable if it matches ' + choice?.code + '. Anyone using Home can play as an allowed profile and change its watch history.'],
+		disable: ['Disable automatic switching?', 'Disable',
+			'Breezyfin will ask before switching. Saved profile permissions will remain on this TV.'],
+		allow: ['Allow future account switching?', 'Allow',
+			'When automatic switching is enabled, anyone using Breezyfin Home on this TV can play as ' + name + ' and change their watch history.'],
+		all: ['Revoke all permissions?', 'Revoke all', 'Remove Home playback permissions for all saved accounts on this TV?'],
+		revoke: ['Revoke permission?', 'Revoke', 'Remove the saved Home permission for ' + name + ' on this TV?']
+	};
+	const [title, label, message] = dialogs[choice?.operation] || [];
 	return <SettingsPopupFrame noAnimation open={open} title={title} onClose={close} onHide={restore}>
 		<BodyText className={css.popupMessage}>{busy ? 'Checking your account…' : message}</BodyText>
 		<div className={css.popupActions}>
 			<Button className={css.popupOption} onClick={close}>Cancel</Button>
-			<Button className={css.popupOption} disabled={busy} onClick={confirm}>{grant ? 'Allow' : all ? 'Revoke all' : 'Revoke'}</Button>
+			<Button className={css.popupOption} disabled={busy} onClick={confirm}>{label}</Button>
 		</div>
 	</SettingsPopupFrame>;
 };
@@ -28,16 +32,19 @@ const PermissionDialog = ({open, choice, busy, close, confirm, restore}) => {
 const SettingsIntegrations = (props) => {
 	const {savedServers, loading, switching} = props;
 	const permissions = useHomePermissions(props);
-	const {helper, ask, message, serverId, grants, switchProfile} = permissions;
+	const {automatic, helper, ask, message, serverId, grants, switchProfile} = permissions;
 	return <>
 		<section className={css.section}>
 			<BodyText className={css.sectionTitle}>Breezyfin Home</BodyText>
 			<div className={css.integrationStatus}>
 				Home helper <span className={helper === 'Connected' ? css.permissionSaved : css.permissionBadge}>{helper}</span>
 				Playback verification <span className={css.permissionBadge}>Required</span>
-				Automatic switching <span className={css.permissionBadge}>Off</span>
+				<Button size="small" data-operation={automatic ? 'disable' : 'enable'} onClick={ask}>
+					{automatic ? 'Automatic switching On' : 'Automatic switching Off'}
+				</Button>
 			</div>
-			<BodyText className={css.integrationHint}>Home still asks before switching accounts. Permissions apply only to this TV.</BodyText>
+			<BodyText className={css.integrationHint}>{automatic ? 'Paired Home can switch to allowed accounts on this TV. Other switches require confirmation.' :
+				'Home asks before switching. To enable automatic switching, first check the code in Home → Settings → Media.'}</BodyText>
 		</section>
 		<section className={css.section}>
 			<BodyText className={css.sectionTitle}>Playback permissions</BodyText>

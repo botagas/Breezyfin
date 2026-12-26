@@ -443,7 +443,7 @@ that permission badges have no backdrop filter. Record frame intervals and
 compare with the previous build on the same TV.
 
 1. Test Classic and Elegant with pointer and directional input. In Settings →
-   Integrations, check helper status and the automatic switching Off badge.
+   Integrations, check helper status and the Automatic switching Off button.
    Confirm that the tabs and account controls remain reachable with long names.
 2. Select Allow on the active profile. Check initial Cancel focus, Back and
    return focus. Confirm Allow. Restart the client and verify the saved badge.
@@ -457,6 +457,23 @@ compare with the previous build on the same TV.
    Check receiver audio, Player Back, screensaver wake and SyncPlay guards.
 5. Use disposable profiles to check expiry, replacement, sign-out and removal.
    Preserve the validated Home 0.5.19 installation for this client-only trial.
+
+### Signed Home switching
+
+1. Install the matching helper, Home 0.5.21 and client. Use two disposable
+   accounts. Check the full Switch account label in both themes with pointer
+   and 5-way input. Verify Cancel focus, Back and return focus on pairing.
+2. Compare the Home Media and Breezyfin Integrations codes. Enable only on
+   a match. Restart each app. Verify an allowed target switches directly,
+   resumes its own item and returns to Details. Check audio and subtitles.
+3. Disable pairing or revoke the target permission. Expect confirmation.
+   Repeat with a changed key, expired proof, missing Web Crypto and an
+   interrupted write. A rejected helper intent must stop playback.
+4. Hide the client during lookup. Repeat with a replacement request, session
+   expiry, active Player and a group on a second client. Check SyncPlay and
+   JellyWatchParty separately. Group membership and playback must not change.
+5. Verify the ask policy always prompts on mismatch. Check unpairing, key
+   replacement and pairing again after clearing disposable Home storage.
 
 ### Private Home playback v2
 
@@ -491,5 +508,5 @@ launches and Quick Connect independently. Do not log request bodies or tokens.
 5. Check active Player, SyncPlay and JellyWatchParty individually. A mismatch
    must leave the session intact. Stop playback or leave the group manually
    and retry. Confirm a denied item after switching keeps B active.
-6. Recheck batch linking and ordinary app launches. No automatic permission
-   can be saved through this prompt.
+6. Recheck batch linking and ordinary app launches. Only explicit consent
+   after a successful switch can save a permission.

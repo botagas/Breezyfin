@@ -19,7 +19,7 @@ export const parseHomeLaunch = (params) => {
 	const serverId = normalizeId(value.serverId);
 	const userId = normalizeId(value.userId);
 	if (value.version !== 2 || value.action !== 'play') throw new Error('Update Home and Breezyfin to use compatible playback requests.');
-	if (value.profilePolicy !== 'ask') throw new Error('This playback profile policy is unavailable. Update Home and Breezyfin.');
+	if (value.profilePolicy !== 'ask' && value.profilePolicy !== 'match-home') throw new Error('This playback profile policy is unavailable. Update Home and Breezyfin.');
 	if (!itemId || !serverId || !userId || Object.keys(value).some((key) => !PLAY_FIELDS.has(key)) ||
 		typeof value.serverUrl !== 'string' || value.serverUrl.length > 2048 || !/^https?:\/\/[^/]/i.test(value.serverUrl) || /[?#\\\s]/.test(value.serverUrl) ||
 		typeof value.requestId !== 'string' || !REQUEST_ID.test(value.requestId)) {
@@ -30,7 +30,7 @@ export const parseHomeLaunch = (params) => {
 	if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
 		throw new Error('The Home server address is invalid.');
 	}
-	return {version: 2, action: 'play', profilePolicy: 'ask', requestId: value.requestId, itemId, serverId, userId, serverUrl: url.href.replace(/\/+$/, '')};
+	return {version: 2, action: 'play', profilePolicy: value.profilePolicy, requestId: value.requestId, itemId, serverId, userId, serverUrl: url.href.replace(/\/+$/, '')};
 };
 
 export const createHomeLaunchInbox = ({getStorage = () => null} = {}) => {

@@ -16,17 +16,17 @@ describe('Home launch contract', () => {
 	});
 	it.each([
 		{version: 1}, {version: 3}, {token: 'unexpected'}, {callerId: 'tld.my.minimalhome'},
-		{profilePolicy: undefined}, {profilePolicy: 'match-home'}, {profilePolicy: 'use-client'}, {profilePolicy: 'unknown'},
+		{profilePolicy: undefined}, {profilePolicy: 'use-client'}, {profilePolicy: 'unknown'},
 		{serverUrl: ['https://example.test']}, {userId: '-' + 'a'.repeat(32)}, {action: 'details'}, {itemId: '../file'}, {serverId: ''}, {userId: ''},
 		{requestId: ''}, {serverUrl: 'file:///tmp/item'}, {serverUrl: 'https://user:pass@example.test'},
 		{serverUrl: 'https://example.test?token=value'}
 	])('rejects an invalid request: %j', (override) => {
 		expect(() => parseHomeLaunch({breezyfinHome: {...payload().breezyfinHome, ...override}})).toThrow();
 	});
-	it.each(['webOSLaunch', 'webOSRelaunch'])('rejects sender claims and unattended policies on %s', (type) => {
+	it.each(['webOSLaunch', 'webOSRelaunch'])('rejects unsupported policies despite sender claims on %s', (type) => {
 		const inbox = createHomeLaunchInbox();
 		const unsafe = {...payload(), callerId: 'tld.my.minimalhome'};
-		unsafe.breezyfinHome.profilePolicy = 'match-home';
+		unsafe.breezyfinHome.profilePolicy = 'use-client';
 		const uninstall = installHomeLaunchListener({webOSSystem: {launchParams: JSON.stringify(unsafe)}}, document, inbox);
 		expect(inbox.getSnapshot().request).toBeNull();
 		inbox.receive(payload('valid'));

@@ -1,3 +1,4 @@
+import {requireHomeConfirmation} from '../../services/homeSwitchPolicy';
 import {consumePlaybackIntent} from '../utils/homePlaybackIntent';
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import jellyfinService from '../../services/jellyfinService';
@@ -53,6 +54,7 @@ export const useHomePlaybackLaunch = ({
 			const message = accountSwitchBlock(jellyfinService, latest.current.currentView);
 			if (message) { setNotice({message}); return; }
 		}
+		requireHomeConfirmation(request);
 		if (options.hideOnly) choosingAccount.current = request;
 		if (choosingAccount.current !== request) return;
 		setNotice(null);
@@ -87,6 +89,7 @@ export const useHomePlaybackLaunch = ({
 			return () => { disposed = true; };
 		}
 		if (!authenticated) {
+			requireHomeConfirmation(request);
 			if (choosingAccount.current !== request) setNotice({title: 'Sign in to play', message: `Sign in with the account you used in Home on ${request.serverUrl} to continue playback.`, account: true, label: 'Sign in'});
 			return undefined;
 		}
@@ -104,7 +107,7 @@ export const useHomePlaybackLaunch = ({
 		const controller = new AbortController();
 		const {blocked, retry, prompt} = createHomeAccountPrompt({
 			service: jellyfinService, identity, request, signal: controller.signal, current: admitCompletion,
-			getView: () => latest.current.currentView, show: setNotice, retry: () => setAdmissionRevision((value) => value + 1),
+			getView: () => latest.current.currentView, show: setNotice, retry: () => { requireHomeConfirmation(request); setAdmissionRevision((value) => value + 1); },
 			reject: inbox.reject, onRestoreFailed: () => latest.current.onChooseAccount(),
 			onSwitched: (grant) => {
 				pendingConsent.current = grant ? {request, grant} : null;

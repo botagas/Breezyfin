@@ -1,3 +1,5 @@
+import {verifyHomeSignature} from '../../services/homeSwitchPolicy';
+
 const claims = new WeakMap();
 
 const helperCall = (method, request, accept) => new Promise((resolve) => {
@@ -26,8 +28,24 @@ const helperCall = (method, request, accept) => new Promise((resolve) => {
 export const checkHomeHelper = () => helperCall('status', {}, (reply) =>
 	reply.running === true && reply.caller === 'breezyfin');
 
-const claim = (request) => helperCall('consumePlaybackIntent', request, (reply) =>
-	reply.consumed === true && reply.requestId === request.requestId);
+export const getHomePairingKey = async () => {
+	let key;
+	const ok = await helperCall('homePairingKey', {}, (reply) => {
+		key = reply.publicKey;
+		return true;
+	});
+	return ok ? key : null;
+};
+
+const claim = async (request) => {
+	let proof;
+	const ok = await helperCall('consumePlaybackIntent', request, (reply) => {
+		proof = reply.proof;
+		return reply.consumed === true && reply.requestId === request.requestId;
+	});
+	if (ok && proof) await verifyHomeSignature(request, proof);
+	return ok;
+};
 
 // One helper call per parsed request, including effect retries and login continuation.
 export const consumePlaybackIntent = (request) => {

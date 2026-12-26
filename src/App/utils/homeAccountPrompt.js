@@ -1,3 +1,4 @@
+import {consumePairedSwitch} from '../../services/homeSwitchPolicy';
 import {linkId} from './homeProfileLink';
 
 export const accountSwitchBlock = (service, view) => {
@@ -28,7 +29,11 @@ const promptHomeAccount = async ({service, identity, request, signal, current, b
 		return null;
 	};
 	const target = await check();
-	if (!target || blocked()) return;
+	if (!target || !current() || blocked()) return;
+	if (account.authorizationSaved(request.serverId) && consumePairedSwitch(request)) {
+		commit(account, false);
+		return;
+	}
 	let confirmed = false;
 	const confirm = async (consent) => {
 		if (confirmed || !current() || blocked()) return;

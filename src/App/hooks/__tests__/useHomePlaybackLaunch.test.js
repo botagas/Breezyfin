@@ -1,3 +1,8 @@
+import {Buffer} from 'buffer';
+import {webcrypto} from 'crypto';
+import {TextEncoder as Encoder} from 'util';
+import {setPairedHome} from '../../../services/homeSwitchPolicy';
+import {saveVerifiedGrant, revokeAllHomeAuthorizations} from '../../../services/homeAuthorizationStore';
 import serverManager from '../../../services/serverManager';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import jellyfinService from '../../../services/jellyfinService';
@@ -282,6 +287,59 @@ describe('Home playback admission', () => {
 			await waitFor(() => expect(view.result.current.notice?.label).toBe('Switch account'));
 			return view;
 		};
+		describe('paired Home', () => {
+			const original = window.crypto.subtle;
+			const encoder = global.TextEncoder;
+			afterEach(() => {
+				Object.defineProperty(window.crypto, 'subtle', {value: original});
+				global.TextEncoder = encoder;
+			});
+			const signed = async (mode) => {
+				Object.defineProperty(window.crypto, 'subtle', {configurable: true, value: webcrypto.subtle});
+				global.TextEncoder = Encoder;
+				const keys = await webcrypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign', 'verify']);
+				const publicKey = Buffer.from(await webcrypto.subtle.exportKey('raw', keys.publicKey)).toString('hex');
+				if (mode === 'replay') localStorage.setItem('breezyfin_home_switch_receipts_v1', JSON.stringify(['1'.repeat(32)]));
+				if (mode !== 'off') expect(setPairedHome(publicKey)).toBe(true);
+				const entry = serverManager.listServers().find((u) => u.userId === userId);
+				if (mode !== 'ungranted') expect(saveVerifiedGrant(entry, serverId, entry)).toBe(true);
+				const payload = request('1'.repeat(32));
+				const r = payload.breezyfinHome;
+				r.profilePolicy = mode === 'ask' ? 'ask' : 'match-home';
+				const time = Date.now() - (mode === 'expired' ? 31000 : 0);
+				const data = JSON.stringify([2, 'play', r.profilePolicy, r.requestId, serverId, userId, itemId, r.serverUrl, time]);
+				const signature = Buffer.from(await webcrypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, keys.privateKey, Buffer.from(data))).toString('hex');
+				if (mode === 'altered') r.itemId = '9'.repeat(32);
+				window.PalmServiceBridge = class {
+					call() {
+						this.onservicecallback(JSON.stringify({returnValue: true, consumed: true, requestId: r.requestId,
+							proof: mode === 'missing' ? undefined : {signature, time}}));
+					}
+				};
+				inbox.receive(payload);
+			};
+			it('activates the granted session and continues through normal Details playback', async () => {
+				await signed();
+				const view = renderHook((props) => useHomePlaybackLaunch(props), {initialProps: options});
+				await waitFor(() => expect(options.onPrepare).toHaveBeenCalledWith(item));
+				expect(jellyfinService.setActiveServer).toHaveBeenCalledTimes(1);
+				expect(jellyfinService.userId).toBe(userId);
+				view.rerender({...options, currentView: 'details', selectedItem: item});
+				await waitFor(() => expect(options.onPlay).toHaveBeenCalledTimes(1));
+			});
+			it.each(['off', 'ungranted', 'ask', 'expired', 'altered', 'missing', 'disabled', 'revoked', 'replay'])('requires confirmation when %s', async (mode) => {
+				await signed(mode);
+				global.fetch.mockImplementationOnce(async () => {
+					if (mode === 'disabled') setPairedHome(null);
+					if (mode === 'revoked') revokeAllHomeAuthorizations();
+					return response();
+				});
+				await prompt();
+				expect(jellyfinService.setActiveServer).not.toHaveBeenCalled();
+				expect(jellyfinService.getItem).not.toHaveBeenCalled();
+			});
+		});
+
 		it('persists consent only after the confirmed switch and still asks next time', async () => {
 			const view = await prompt();
 			const saved = () => serverManager.getActiveServer(target.serverId, userId).activeUser.homeAuthorization;

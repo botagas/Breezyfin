@@ -220,10 +220,16 @@ If verification fails, return to Home and select the card again.
 Open **Settings → Integrations** to manage Breezyfin Home playback permissions
 on this TV. Select **Allow** for the active account or opt in when confirming
 a switch. **Revoke** removes one permission. **Revoke all permissions** covers
-all saved servers. Automatic switching is off in this build. A saved permission
-does not skip confirmation. Linking a profile does not grant permission.
+all saved servers. Automatic switching defaults to Off. Linking a profile does not grant permission.
 
-If Home requests another saved profile on the same server, check the two
+To enable automatic switches, select Breezyfin in Home → Settings → Media.
+Note the pairing code. In Breezyfin → Settings → Integrations, select
+**Automatic switching Off**. Choose **Enable** only if the codes match.
+Anyone using paired Home can play as an allowed profile and change its watch
+history. Disable automatic switching to ask again without deleting permissions.
+If Home storage changes, disable the old pairing and compare the new code.
+
+When Breezyfin asks to switch saved profiles on the same server, check the two
 portraits and select **Switch account**. Breezyfin opens the item with that
 profile's watch history and keeps the profile active. **Cancel** or Back
 keeps your original account. Stop playback and leave group sessions before

@@ -45,7 +45,9 @@ Do not copy it to account settings sync, launch parameters or Quick Connect.
 Settings and the Home switch prompt can save explicit consent. The switch
 prompt must wait until the target session is active. Bind the pending grant
 to the exact verified request and cancel on hide, replacement or session
-change. Playback must still ask before switching, including for saved grants.
+change. Only a signed `match-home` request from the pinned Home installation
+can use a grant without confirmation. Keep pairing local to the TV.
+The `ask` policy must always require confirmation on mismatch.
 
 App-local session restoration owns the recovery attempt lifetime. Once the active attempt
 finishes, a failed restore must not leave Home launches disabled. Explicit login discards

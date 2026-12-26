@@ -118,3 +118,32 @@ it('routes an expired saved account to reauthentication without switching', asyn
 	expect(onReauthenticate).toHaveBeenCalledWith(expect.stringContaining('b'.repeat(32)));
 	expect(onSwitch).not.toHaveBeenCalled();
 });
+
+it('requires confirmation of the pairing code and keeps profile grants separate', async () => {
+	const publicKey = '04' + 'a'.repeat(128);
+	const original = window.crypto.subtle;
+	Object.defineProperty(window.crypto, 'subtle', {configurable: true, value: {digest: async () => new Uint8Array(32).buffer}});
+	window.PalmServiceBridge = class {
+		call() { this.onservicecallback(JSON.stringify({returnValue: true, running: true, caller: 'breezyfin', publicKey})); }
+	};
+	try {
+		const entry = setup();
+		await screen.findByText('Connected');
+		click('Automatic switching Off');
+		await screen.findByText(/0000 0000 0000 0000/);
+		click('Back');
+		click('Automatic switching Off');
+		await screen.findByText(/0000 0000 0000 0000/);
+		confirm('Enable');
+		expect(hasHomeAuthorization(entry, serverId)).toBe(false);
+		click('Allow');
+		confirm('Allow');
+		await screen.findByText('Permission saved');
+		click('Automatic switching On');
+		confirm('Disable');
+		expect(hasHomeAuthorization(entry, serverId)).toBe(true);
+		expect(screen.getByText('Automatic switching Off')).toBeTruthy();
+	} finally {
+		Object.defineProperty(window.crypto, 'subtle', {value: original});
+	}
+});
