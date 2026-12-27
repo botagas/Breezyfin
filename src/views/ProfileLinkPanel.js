@@ -78,14 +78,13 @@ const ProfileLinkPanel = ({batch, onCancel}) => {
 			</>}
 			{step === 'review' && <>
 				<h1>Approve linking?</h1>
-				<p>Check each numbered code against Home. Anyone with the remote can use these profiles.</p>
+				<p>Check each numbered code against Home.{!automatic && ' Anyone with the remote can use these profiles.'}</p>
 				{keys.map((key, index) => <div className={css.code} key={key}>
 					<span>{index + 1}. {accounts.find((a) => a.key === key).name}</span><b>{slots[index].code}</b>
 				</div>)}
 				{automatic && <div className={css.consent}>
 					{!batch.pairing.paired && <strong>Compare the Home pairing code <span className={css.badge}>{batch.pairing.code}</span></strong>}
-					<p>Anyone using Home can play as these profiles and change their watch history.
-						Permissions apply after you save in Home.{!batch.pairing.paired && ' Pairing also enables previously saved permissions.'}</p>
+					<p>Anyone using Home can play as these profiles and thus alter their watch history.</p>
 				</div>}
 				<PanelActionButton data-home-action="" onClick={back}>Back</PanelActionButton>
 				<PanelActionButton data-home-action="" onClick={approve}>{automatic ? 'Approve and allow' : 'Approve'} ({keys.length})</PanelActionButton>
