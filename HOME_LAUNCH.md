@@ -160,7 +160,7 @@ returned by the helper without comparing the codes on both screens.
    storage. A receipt write failure requires confirmation. Retry and login
    also require confirmation on mismatch. The same Player and group guards apply.
 5. A missing or invalid proof cannot skip confirmation. Failed intent verification
-   stops playback. A profile link never grants switching permission.
+   stops playback. Linking alone never grants switching permission. See [explicit batch consent](PROFILE_LINK.md#batch-link-and-permission-confirmation-v3).
 
 ## Independent profile authorization
 

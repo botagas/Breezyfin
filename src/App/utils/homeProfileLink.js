@@ -14,11 +14,19 @@ export const parseProfileLink = (value) => {
 		return {action: 'authorizeProfile', requestId, serverId, expiresAt, code};
 	}
 	const {slots} = value;
-	if (value.version === 2 && value.action === 'authorizeProfiles' && Array.isArray(slots) &&
+	if (value.version === 3 && value.action === 'profilesSaved' &&
+		typeof value.linkId === 'string' && idPattern.test(value.linkId) &&
+		typeof value.signature === 'string' && /^[a-f0-9]{128}$/.test(value.signature) &&
+		Array.isArray(slots) && slots.length && slots.length <= 3 && new Set(slots).size === slots.length &&
+		slots.every((slot) => typeof slot === 'string' && /^[123]$/.test(slot))) {
+		return {version: 3, action: 'profilesSaved', requestId, serverId, expiresAt,
+			linkId: value.linkId, slots: [...slots], signature: value.signature};
+	}
+	if ([2, 3].includes(value.version) && value.action === 'authorizeProfiles' && Array.isArray(slots) &&
 		slots.length > 0 && slots.length <= 3 &&
 		slots.every((slot, index) => slot?.slotId === String(index + 1) && validCode(slot.code)) &&
 		new Set(slots.map((slot) => slot.code)).size === slots.length) {
-		return {action: 'authorizeProfiles', requestId, serverId, expiresAt,
+		return {version: value.version, action: 'authorizeProfiles', requestId, serverId, expiresAt,
 			slots: slots.map((slot) => ({slotId: slot.slotId, code: slot.code}))};
 	}
 	throw new Error('Invalid profile request. Start again in Home.');
@@ -27,9 +35,12 @@ export const parseProfileLink = (value) => {
 export const returnToHome = (request, payload) => new Promise((resolve, reject) => {
 	const bridge = new window.PalmServiceBridge();
 	const batch = Boolean(request.slots);
-	const result = {version: batch ? 2 : 1, requestId: request.requestId, serverId: request.serverId,
+	const result = {version: request.version || (batch ? 2 : 1), requestId: request.requestId, serverId: request.serverId,
 		action: 'cancelProfileLink'};
-	if (batch && payload) {
+	if (request.action === 'profilesSaved') {
+		result.action = 'switchingResults';
+		result.slots = payload || [];
+	} else if (batch && payload) {
 		result.action = 'profilesAuthorized';
 		result.results = payload;
 	} else if (payload) {

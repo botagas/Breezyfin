@@ -21,7 +21,7 @@ regression risk.
 
 Expected scope: bounded work spanning a small number of services, scripts, tests, or UI surfaces.
 
-- Validate signed Home switching and key persistence on retail webOS before release.
+- Validate integrated batch consent and signed save receipts on retail webOS before release.
 - Move CI and both release workflows to a supported Node.js LTS version. Pin the
   webOS packaging CLI to a tested version. Keep the Enact runtime generation unchanged.
 - Update vulnerable development dependencies independently of the Enact migration.

@@ -59,7 +59,7 @@ it('preselects only the active user and requires review and explicit approval', 
 	expect(batch.submit).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByText('Review (3)'));
 	fireEvent.click(screen.getByText('Approve (3)'));
-	expect(batch.submit).toHaveBeenCalledWith(accounts.map((a) => a.key), expect.any(Function));
+	expect(batch.submit).toHaveBeenCalledWith(accounts.map((a) => a.key), expect.any(Function), false);
 	fireEvent.click(screen.getByText('Remote Back'));
 	expect(screen.getByText('Stop remaining')).toBeTruthy();
 	expect(cancel).not.toHaveBeenCalled();
@@ -107,4 +107,19 @@ it('focuses Back as soon as review replaces the selection controls', () => {
 		expect(document.activeElement).toBe(screen.getByText('Back'));
 		expect(batch.submit).not.toHaveBeenCalled();
 	} finally { rects.mockRestore(); }
+});
+
+it.each([true, false])('keeps playback consent optional and reviews the pairing code when paired=%s', (paired) => {
+	const batch = {accounts, slots, host: 'local.test', dismiss: jest.fn(), submit: jest.fn(),
+		pairing: {paired, code: 'AAAA BBBB CCCC DDDD'}};
+	render(<HomePlaybackNotice notice={{batch}} onCancel={jest.fn()} onShown={jest.fn()} onHidden={jest.fn()} />);
+	const checkbox = screen.getByRole('checkbox', {name: /Allow automatic/});
+	expect(checkbox.getAttribute('aria-checked')).toBe('false');
+	fireEvent.click(screen.getByText('Select all'));
+	fireEvent.click(checkbox);
+	fireEvent.click(screen.getByText('Review (3)'));
+	expect(Boolean(screen.queryByText(batch.pairing.code))).toBe(!paired);
+	expect(batch.submit).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByText('Approve and allow (3)'));
+	expect(batch.submit).toHaveBeenCalledWith(accounts.map((a) => a.key), expect.any(Function), true);
 });

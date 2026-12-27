@@ -2,17 +2,30 @@ const SERVERS_KEY = 'breezyfin_servers';
 const blocked = new Set();
 let blockAll = false;
 let revision = 0;
+let globalRevision = 0;
+const sessionRevisions = new Map();
+export const sessionAuthorizationRevision = (id) => Math.max(globalRevision, sessionRevisions.get(id) || 0);
 let sequence = 0;
 
 export const authorizationRevision = () => revision;
 export const invalidateAuthorization = (sessionId) => {
 	revision += 1;
-	if (sessionId) blocked.add(sessionId);
+	if (sessionId) {
+		blocked.add(sessionId);
+		sessionRevisions.set(sessionId, revision);
+		if (sessionRevisions.size > 128) {
+			globalRevision = revision;
+			sessionRevisions.clear();
+		}
+	} else {
+		globalRevision = revision;
+		sessionRevisions.clear();
+	}
 };
 
 export const blockAllAuthorizations = () => {
 	blockAll = true;
-	revision += 1;
+	invalidateAuthorization();
 };
 
 export const newSessionId = () => {

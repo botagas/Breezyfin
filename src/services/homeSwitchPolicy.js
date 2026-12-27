@@ -38,18 +38,21 @@ const fresh = (time) => {
 	return age >= 0 && age < 30000;
 };
 
-export const verifyHomeSignature = async (request, proof) => {
-	const publicKey = pairedHome();
-	if (!publicKey || request.profilePolicy !== 'match-home' || !fresh(proof?.time) ||
-		typeof proof.signature !== 'string' || !/^[a-f0-9]{128}$/.test(proof.signature)) return;
+export const verifyHomeData = async (publicKey, signature, fields) => {
+	if (!validKey(publicKey) || typeof signature !== 'string' || !/^[a-f0-9]{128}$/.test(signature)) return false;
 	try {
 		const signer = await crypto.subtle.importKey('raw', bytes(publicKey), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
-		const {version, action, profilePolicy, requestId, serverId, userId, itemId, serverUrl} = request;
-		const data = JSON.stringify([version, action, profilePolicy, requestId, serverId, userId, itemId, serverUrl, proof.time]);
-		if (await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, signer, bytes(proof.signature), new TextEncoder().encode(data))) {
-			verified.set(request, {publicKey, time: proof.time});
-		}
-	} catch { /* Without a verified signature the user must confirm. */ }
+		return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, signer, bytes(signature),
+			new TextEncoder().encode(JSON.stringify(fields)));
+	} catch { return false; }
+};
+
+export const verifyHomeSignature = async (request, proof) => {
+	const publicKey = pairedHome();
+	if (!publicKey || request.profilePolicy !== 'match-home' || !fresh(proof?.time)) return;
+	const {version, action, profilePolicy, requestId, serverId, userId, itemId, serverUrl} = request;
+	const data = [version, action, profilePolicy, requestId, serverId, userId, itemId, serverUrl, proof.time];
+	if (await verifyHomeData(publicKey, proof.signature, data)) verified.set(request, {publicKey, time: proof.time});
 };
 
 // A restart clears the in-memory inbox. Keep automatic activations one-use across reloads.

@@ -1,12 +1,16 @@
+import {Buffer} from 'buffer';
+import {webcrypto} from 'crypto';
+import {TextEncoder as Encoder} from 'util';
+import {setPairedHome} from '../../../services/homeSwitchPolicy';
+import {hasHomeAuthorization, revokeAllHomeAuthorizations} from '../../../services/homeAuthorizationStore';
+import serverManager from '../../../services/serverManager';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import jellyfinService from '../../../services/jellyfinService';
 import {createHomeLaunchInbox} from '../../utils/homeLaunch';
 import {useHomePlaybackLaunch} from '../useHomePlaybackLaunch';
 
-jest.mock('../../../services/jellyfinService', () => ({__esModule: true, default: {
-	approveHomeCode: jest.requireActual('../../../services/jellyfin/quickConnectApi').approveHomeCode,
-	getPublicServerInfo: jest.fn(), getHomeLinkUser: jest.fn(), getItem: jest.fn()
-}}));
+jest.mock('@jellyfin/sdk/lib/utils/api/playstate-api', () => ({getPlaystateApi: jest.fn()}));
+jest.mock('@jellyfin/sdk', () => ({Jellyfin: jest.fn().mockImplementation(() => ({}))}));
 
 const serverId = 'a'.repeat(32);
 const userId = 'b'.repeat(32);
@@ -20,6 +24,7 @@ let inbox, launch, options;
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	for (const method of ['getPublicServerInfo', 'getHomeLinkUser', 'getItem']) jest.spyOn(jellyfinService, method);
 	Object.defineProperty(document, 'hidden', {configurable: true, value: false});
 	Object.assign(jellyfinService, {serverUrl: 'https://local.test', accessToken: 'test-local', userId, sessionGeneration: 1});
 	jellyfinService.getPublicServerInfo.mockResolvedValue({Id: serverId});
@@ -36,6 +41,7 @@ beforeEach(() => {
 	options = {inbox, authenticated: true, currentView: 'home', onPlay: jest.fn()};
 });
 afterEach(() => {
+	jest.restoreAllMocks();
 	global.fetch = originalFetch;
 	delete window.PalmServiceBridge;
 });
@@ -113,7 +119,7 @@ it('drops an in-flight approval when hidden', async () => {
 });
 
 it('routes v2 Back through the open panel, then dismisses to Home without recursion', async () => {
-	jellyfinService.prepareProfileAccounts = jest.fn().mockResolvedValue({accounts: []});
+	jest.spyOn(jellyfinService, 'prepareProfileAccounts').mockResolvedValue({accounts: []});
 	inbox.receive(payload({version: 2, action: 'authorizeProfiles', slots: [{slotId: '1', code: '123456'}]}));
 	const view = renderHook(() => useHomePlaybackLaunch(options));
 	await waitFor(() => expect(view.result.current.notice?.batch).toBeDefined());
@@ -125,4 +131,79 @@ it('routes v2 Back through the open panel, then dismisses to Home without recurs
 	expect(launch).not.toHaveBeenCalled();
 	await act(async () => { batch.dismiss(); });
 	expect(launch.mock.calls[0][1].params.breezyfinProfileLink).toMatchObject({version: 2, action: 'cancelProfileLink'});
+});
+
+describe('integrated linking', () => {
+	const original = window.crypto.subtle;
+	const encoder = global.TextEncoder;
+	const second = 'd'.repeat(32);
+	const slots = [{slotId: '1', code: '123456'}, {slotId: '2', code: '234567'}];
+	afterEach(() => {
+		Object.defineProperty(window.crypto, 'subtle', {value: original});
+		global.TextEncoder = encoder;
+		localStorage.clear();
+	});
+	it.each(['success', 'partial', 'unchecked', 'revoked', 'changed', 'altered', 'expired', 'subset', 'mismatch', 'paired'])('applies only signed saved approvals, %s', async (mode) => {
+		Object.defineProperty(window.crypto, 'subtle', {configurable: true, value: webcrypto.subtle});
+		global.TextEncoder = Encoder;
+		const keys = await webcrypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign', 'verify']);
+		const publicKey = Buffer.from(await webcrypto.subtle.exportKey('raw', keys.publicKey)).toString('hex');
+		if (mode === 'paired') setPairedHome(publicKey);
+		if (mode === 'mismatch') setPairedHome('04' + '1'.repeat(128));
+		const serverUrl = jellyfinService.serverUrl;
+		const active = serverManager.addServer({serverUrl, userId, username: 'Alex', accessToken: 'test-local'});
+		serverManager.addServer({serverUrl, userId: second, username: 'Sam', accessToken: 'test-second'});
+		serverManager.setActiveServer(active.serverId, userId);
+		window.PalmServiceBridge = class {
+			call(uri, body) {
+				if (!uri.endsWith('homePairingKey')) launch(uri, JSON.parse(body));
+				this.onservicecallback(JSON.stringify({returnValue: true, publicKey}));
+			}
+		};
+		let finalizing = false;
+		global.fetch = jest.fn(async (url, opts) => {
+			const other = opts.headers.Authorization.includes('test-second');
+			if (finalizing && other && mode === 'partial') return {status: 401};
+			return {ok: true, json: async () => url.endsWith('/Users/Me') ?
+				{Id: other ? second : userId, Name: other ? 'Sam' : 'Alex'} : true};
+		});
+		const expiresAt = Date.now() + 120000;
+		inbox.receive(payload({version: 3, action: 'authorizeProfiles', slots, expiresAt}));
+		const view = renderHook(() => useHomePlaybackLaunch(options));
+		await waitFor(() => expect(view.result.current.notice?.batch).toBeDefined());
+		const batch = view.result.current.notice.batch;
+		expect(Boolean(batch.pairing)).toBe(mode !== 'mismatch');
+		await act(async () => { await batch.submit([userId, second], jest.fn(), mode !== 'unchecked'); });
+		const results = launch.mock.calls[0][1].params.breezyfinProfileLink.results;
+		expect(results.map((r) => r.switching)).toEqual(Array(2).fill(['unchecked', 'mismatch'].includes(mode) ? 'ask' : 'pending'));
+		const grants = () => serverManager.listServers().filter((entry) => hasHomeAuthorization(entry, serverId)).map((e) => e.userId);
+		expect(grants()).toEqual([]);
+		finalizing = true;
+		if (mode === 'changed') jellyfinService.sessionGeneration++;
+		if (mode === 'revoked') revokeAllHomeAuthorizations();
+		const id = 'e'.repeat(32);
+		const pairs = mode === 'subset' ? [['2', second]] : [['1', userId], ['2', second]];
+		const data = JSON.stringify([3, 'profilesSaved', id, requestId, serverId, expiresAt, pairs]);
+		const signature = Buffer.from(await webcrypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, keys.privateKey, Buffer.from(data))).toString('hex');
+		const receipt = {version: 3, action: 'profilesSaved', requestId: id, linkId: requestId, serverId,
+			expiresAt: mode === 'expired' ? Date.now() - 1 : expiresAt,
+			slots: mode === 'altered' ? ['1'] : pairs.map(([slot]) => slot), signature};
+		const visibility = (hidden) => act(() => {
+			Object.defineProperty(document, 'hidden', {configurable: true, value: hidden});
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		visibility(true);
+		act(() => inbox.receive({breezyfinProfileLink: receipt}));
+		expect(launch).toHaveBeenCalledTimes(1);
+		visibility(false);
+		await waitFor(() => expect(launch).toHaveBeenCalledTimes(mode === 'expired' ? 1 : 2));
+		const expected = ['success', 'paired'].includes(mode) ? [userId, second] :
+			mode === 'partial' ? [userId] : mode === 'subset' ? [second] : [];
+		expect(grants().sort()).toEqual(expected.sort());
+		expect(serverManager.getActiveServer().activeUser.userId).toBe(userId);
+		expect(options.onPlay).not.toHaveBeenCalled();
+		expect(jellyfinService.getItem).not.toHaveBeenCalled();
+		act(() => inbox.receive({breezyfinProfileLink: receipt}));
+		expect(launch.mock.calls.length).toBe(mode === 'expired' ? 1 : 2);
+	});
 });

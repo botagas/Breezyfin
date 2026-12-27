@@ -246,3 +246,10 @@ A v2-capable Home can request up to three saved accounts from the active
 server in one visit. Select profiles, choose **Review**, compare the numbered
 codes with Home and approve. Home saves only verified sessions after confirmation.
 The active Breezyfin account stays selected. See [batch linking](PROFILE_LINK.md#batch-profile-link-v2).
+
+With [batch linking v3](PROFILE_LINK.md#batch-link-and-permission-confirmation-v3),
+select **Allow automatic playback switching for selected profiles** to opt in.
+Compare the pairing code if prompted. Review the selected accounts and choose
+**Approve and allow**. Choose **Save profiles** in Home. Breezyfin opens briefly
+to verify the saved accounts. Home then displays each result. Leave the option
+clear to keep existing permissions unchanged.

@@ -9,7 +9,7 @@
     "breezyfinPlaybackIntentVersion": 1,
     "breezyfinPlaybackPolicies": ["ask", "match-home"],
     "breezyfinProfileLinkVersion": 1,
-    "breezyfinProfileLinkVersions": [1, 2],
+    "breezyfinProfileLinkVersions": [1, 2, 3],
     "icon": "icon.png",
     "requiredPermissions": [
         "time.query",

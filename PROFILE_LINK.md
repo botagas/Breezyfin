@@ -90,3 +90,34 @@ IDs and four-minute window apply to v2.
   account. Otherwise Home preserves its selection. A renewal replaces the
   previous local sign-in. Home attempts to log out discarded new sessions.
   Interrupted authorizations or failed cleanup can leave sessions in Jellyfin.
+
+## Batch link and permission confirmation v3
+
+The helper exposes `breezyfinProfileLinkVersions: [1, 2, 3]`. Home publishes
+its public key and displays its fingerprint with the numbered codes. If the
+helper cannot publish the key, Home uses v2 without permission changes.
+
+1. Version 3 uses the v2 request and response fields. Each authorized result
+   adds `switching` with `automatic`, `ask` or `pending`. These labels convey
+   status only. The checkbox starts clear. The user must approve the selected
+   accounts and compare the pairing code when enabling a new pairing.
+   A different pinned key blocks new permissions. Linking remains available.
+2. Breezyfin keeps explicit consent in memory for successfully approved
+   pending slots until the original deadline. Returning to Home suspends
+   the client. A restart loses consent. Existing grants remain unchanged
+   when the checkbox is clear or Home cancels.
+3. Home verifies Quick Connect sessions and saves the profiles before sending
+   a receipt. Only saved pending slots participate. Home launches Breezyfin
+   with `breezyfinProfileLink`, version 3, action `profilesSaved`, fresh
+   `requestId`, original `linkId` (the first request ID), `serverId`,
+   `expiresAt`, `slots` (unique slot ID strings) and `signature`.
+   Use the [paired Home signing key](HOME_LAUNCH.md#paired-home-switching)
+   and the UTF-8 JSON array
+   `[3,"profilesSaved",requestId,linkId,serverId,expiresAt,[[slotId,userId],...]]`.
+   Breezyfin reconstructs the normalized user IDs from the approved slots.
+4. Breezyfin checks the signature, runtime session, server, revocations and
+   each saved sign-in. It can grant a validated inactive session without
+   switching users. It returns `switchingResults` with version 3, the receipt
+   request ID, server ID and successful slot IDs in `slots`. Home treats an
+   absent reply as unconfirmed. Profiles remain saved even on failure.
+   Check actual permissions in Breezyfin → Settings → Integrations.

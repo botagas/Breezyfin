@@ -1452,3 +1452,12 @@ to resolve the exact target. `src/services/jellyfin/homePlaybackAccount.js`
 retains the saved session in a closure. `src/services/jellyfin/savedProfile.js`
 shares the isolated user lookup with profile linking. It rejects redirects
 and limits the lookup to ten seconds. Keep credentials out of view props.
+
+### Linked profile permissions
+
+Use `stageLinkedPermissions` in `src/services/jellyfin/linkedPermissions.js`
+only for explicit v3 batch consent. The in-memory callback accepts one
+signed Home save receipt. Use `verifyHomeData` for Web Crypto verification
+and `sessionAuthorizationRevision` to invalidate pending grants independently.
+A global revocation invalidates all pending sessions. The existing active
+profile grant API remains mandatory outside batch linking.

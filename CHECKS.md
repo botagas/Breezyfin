@@ -508,5 +508,17 @@ launches and Quick Connect independently. Do not log request bodies or tokens.
 5. Check active Player, SyncPlay and JellyWatchParty individually. A mismatch
    must leave the session intact. Stop playback or leave the group manually
    and retry. Confirm a denied item after switching keeps B active.
-6. Recheck batch linking and ordinary app launches. Only explicit consent
-   after a successful switch can save a permission.
+6. Recheck linking with the permission checkbox clear and ordinary app
+   launches. Neither action may add a permission. Test batch consent separately.
+
+### Batch linking v3
+
+Use disposable profiles on one server. Test three selected accounts and a
+subset, an empty Home and renewals. Compare the first pairing code. Verify
+Back focus on review, pointer and directional input, and screensaver wake.
+Cancel at Home Save and verify no new grant. Leave the checkbox clear and
+verify existing grants survive. Repeat with consent. Confirm Home returns
+after the signed receipt and displays the actual results. Test an expired
+account, revocation during handoff, a mismatched key, failed storage, and
+client eviction. Check the original active account, playback and group
+membership before and after linking. Repeat a normal card launch.

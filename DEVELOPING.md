@@ -34,7 +34,7 @@ initializes before React mounts. App-local launch coordination stages Details be
 the normal playback entry point. Keep request parsing and asynchronous ownership outside
 the App orchestrator. Playback preparation must use the active authenticated session.
 The Home launch hook must verify the helper intent before playback account resolution.
-Keep profile linking independent. Verification grants no account-switch permission.
+Profile linking never starts playback. Only explicit batch consent and a signed save receipt can authorize a linked inactive session. Verification grants no account-switch permission.
 
 Home consent belongs to the saved login on this installation. The local
 `sessionId` survives activation changes. The runtime `sessionGeneration` changes

@@ -133,7 +133,7 @@ and must not reveal or focus transport controls beneath a blocking surface.
 
 ## ProfileLinkPanel
 
-`src/views/ProfileLinkPanel.js` uses a full-screen Sandstone popup during v2
+`src/views/ProfileLinkPanel.js` uses a full-screen Sandstone popup during v2 and v3
 linking. The existing Home launch notice owns presentation. The panel registers
 its Back handler with the request, preserves selection during review and lets
 the user stop remaining approvals. Profile validation stays in the service.

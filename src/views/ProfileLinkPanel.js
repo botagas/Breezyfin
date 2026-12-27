@@ -28,6 +28,8 @@ const ProfileLinkPanel = ({batch, onCancel}) => {
 	const [keys, setKeys] = useState(() => eligible.filter((a) => a.active).map((a) => a.key));
 	const [page, setPage] = useState(0);
 	const [step, setStep] = useState('select');
+	const [automatic, setAutomatic] = useState(false);
+	const toggleAutomatic = useCallback(() => setAutomatic((value) => !value), []);
 	const [progress, setProgress] = useState(0);
 	const pages = Math.ceil(accounts.length / 3);
 	const limit = slots.length;
@@ -45,7 +47,7 @@ const ProfileLinkPanel = ({batch, onCancel}) => {
 	const next = useCallback(() => setPage((p) => (p + 1) % pages), [pages]);
 	const selectAll = useCallback(() => setKeys(full ? [] : eligible.slice(0, limit).map((a) => a.key)), [full, eligible, limit]);
 	const review = useCallback(() => setStep('review'), []);
-	const approve = useCallback(() => { setStep('working'); submit(keys, setProgress); }, [submit, keys]);
+	const approve = useCallback(() => { setStep('working'); submit(keys, setProgress, automatic); }, [submit, keys, automatic]);
 	const stopRemaining = useCallback(() => { stop(); setStep('stopping'); }, [stop]);
 	return <section className={css.screen}>
 		<div className={css.brand}>BREEZYFIN HOME / {host}</div>
@@ -63,6 +65,11 @@ const ProfileLinkPanel = ({batch, onCancel}) => {
 					{page + 1} / {Math.ceil(accounts.length / 3)}
 					<PanelActionButton data-home-action="" onClick={next}>Next</PanelActionButton>
 				</div>}
+				{batch.pairing ? <div className={css.row}>
+					<PanelActionButton data-home-action="" role="checkbox" aria-checked={automatic} onClick={toggleAutomatic}>
+						{automatic ? '☑' : '☐'} Allow automatic playback switching for selected profiles
+					</PanelActionButton>
+				</div> : batch.supportsSwitching && <p>Linking only. Check pairing in Settings → Integrations.</p>}
 				<PanelActionButton data-home-action="" onClick={back}>Cancel</PanelActionButton>
 				<PanelActionButton data-home-action="" disabled={!eligible.length} onClick={selectAll}>
 					{full ? 'Clear selection' : eligible.length > limit ? 'Select first ' + limit : 'Select all'}
@@ -75,8 +82,13 @@ const ProfileLinkPanel = ({batch, onCancel}) => {
 				{keys.map((key, index) => <div className={css.code} key={key}>
 					<span>{index + 1}. {accounts.find((a) => a.key === key).name}</span><b>{slots[index].code}</b>
 				</div>)}
+				{automatic && <div className={css.consent}>
+					{!batch.pairing.paired && <strong>Compare the Home pairing code <span className={css.badge}>{batch.pairing.code}</span></strong>}
+					<p>Anyone using Home can play as these profiles and change their watch history.
+						Permissions apply after you save in Home.{!batch.pairing.paired && ' Pairing also enables previously saved permissions.'}</p>
+				</div>}
 				<PanelActionButton data-home-action="" onClick={back}>Back</PanelActionButton>
-				<PanelActionButton data-home-action="" onClick={approve}>Approve ({keys.length})</PanelActionButton>
+				<PanelActionButton data-home-action="" onClick={approve}>{automatic ? 'Approve and allow' : 'Approve'} ({keys.length})</PanelActionButton>
 			</>}
 			{step === 'stop' && <>
 				<h1>Stop after this profile?</h1>
