@@ -43,6 +43,32 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 
 ### Diagnostics and performance
 
+- Repeat the [TV responsiveness baseline](docs/tv-responsiveness.md). Compare the same
+  profile, dashboard, tracks and input intervals. Record diagnostics and inspector state.
+- Return to Home through the toolbar, Back and explicit refresh. Disable and re-enable
+  rows inside the cache lifetime. Delay My Requests and verify focus stays in view.
+  Disable Recently Added and return only episodes for the hero. An empty Home
+  message must wait for pending optional rows when no other content is visible.
+- Change Search terms and filters during pagination. Pending results must not open.
+  Navigate beyond the initial rows and return to the first result in Normal mode.
+  Verify clear, Back, restoration, network errors and a late response after cancellation.
+  Fail a page request. Verify the first page shows an error, not zero matches.
+  A failed append must retain the grid and retry the same offset on navigation.
+- Test 19 and 20 options including Off. Open a large Player list paused and playing.
+  Navigate beyond the viewport and back with pointer and 5-way. Check long labels,
+  selection, Off, Back and reopening. Verify both themes and all performance modes.
+- Alternate audio-first and subtitle-first runs while playing and paused.
+  Check rapid Back and reopening, immediate DOWN, focus return and the first row
+  after switching kinds. The Player track popup must skip transitions only in
+  Performance and Performance+. Verify that the covered progress display catches
+  up on close while playback and subtitle timing continue.
+- Hide and reveal Player controls repeatedly. Verify hidden controls do not take
+  focus or taps. Check the timeline, Play/Pause action and subtitle clearance
+  after each reveal, a seek and an episode change.
+  While paused, hide controls with Back. Reveal with UP and DOWN separately.
+  Verify Play receives focus when no other action owns focus. A pointer reveal
+  must not force directional focus.
+
 - Start with Diagnostics off. Confirm optional logs, overlays and subtitle sampling
   stay off. Enable Diagnostics, reproduce playback, and inspect Logs for redaction.
   Turn Diagnostics off again. Recovery and subtitle fallback must still work.
@@ -259,6 +285,50 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   nested parameter parentheses, animation boundaries, and repeated seeks. Verify override
   comments and drawing coordinates do not become visible captions. Retain literal braces
   in non-ASS captions. Measure dense-frame rendering on TV before claiming performance parity.
+- Compare the [dense drawing benchmark](docs/tv-responsiveness.md) with subtitles Off
+  and ASS on the same transport. Check SVG reuse across moves and neighbor expiry,
+  layer order, clip boundaries, fades, resize, controls, seek and track replacement.
+  Record maximum frame gaps and long tasks separately from node retention.
+  At fixed media time, controls and diagnostic renders must not repaint the same
+  drawing batch. Count changes must not schedule a second paint. Resize and seek
+  must still update the surface.
+  For dense Lightweight cues, compare the canvas `data-drawing-count` plus remaining
+  SVG drawings with the reference count. Check that drawings clear between bursts.
+  Verify that the surface survives cue gaps but not track replacement. Check fallback
+  when the 2D context is unavailable. Compare rotation, opacity, layer order, offsets,
+  and thin edges against SVG in both themes and all performance modes.
+  Compare numeric scale, rotation, and opacity against the full style evaluator
+  at transform boundaries, overlapping intervals, and after backwards seeks.
+  Include mixed PlayRes batches and a long cue that overlaps expired short cues.
+  Compare native time updates with Canvas paints separately from frame-gap runs.
+  Verify that active animation can add one intermediate sample per coarse tick.
+  Static cues, pause, buffering, and suspension must not drive additional updates.
+  Check seek offsets, rate changes, track replacement, and resume after a seek.
+  Check rotated paths with unequal axis scales and baseline offsets. Compare
+  adjacent fills and opacity changes across frames. During lyric fades, verify
+  that outline and content remain aligned after karaoke updates and stage resize.
+  Compare isolated drawing matrices and opacity with decorated cues on forward
+  and reverse seeks. Verify that mixed positioned content preserves paint order.
+  Force context loss and check the current SVG rotation before replacing the track.
+  Compare the lyric spans at 16.75 s with the inline reference. Check font size,
+  outline, shadow, opacity, and geometry. Check that movement and fades retain
+  the same run elements. Verify unscaled borders after a resolution change.
+  On the drawing canvas, inspect
+  `data-drawing-backend` during both bursts. Verify worker and main-thread
+  rendering, a blocked worker, rapid seeks, suspension, resize and track replacement.
+  Check that stale frames do not reappear after clearing or switching subtitles Off.
+  Compare the first burst in a fresh Player with a replay from 11 s. Count actual
+  worker bitmap presentations, not only drawing requests. Record the delay to
+  the first bitmap and check that the layer clears at the end of the burst.
+  Verify that the warm-up bitmap closes without presentation. Hold one worker
+  reply past 600 ms and check local painting. Verify one retry after 500 ms
+  without drawings, no retry after a second timeout, and cleanup during a
+  track switch. Check aggregate `subtitle-worker` records with diagnostics on
+  and their absence with diagnostics off.
+- In Media Details, interrupt subtitle picker opening with Play, then repeat after
+  selecting a track. In Player, verify LEFT and RIGHT move between enabled actions.
+  Check rapid Back, normal popup dismissal, pointer-to-5-way transitions, and
+  returning to Details. A removed popup must not block focus in the next panel.
 - Set subtitle X/Y offsets, then toggle `Apply Offsets to Entire Styled Layer`. Compare
   lightweight ASS, an external ASS renderer, and PGS. Verify authored signs and dialogue
   move together only when enabled. Verify clips remain aligned and offsets are not doubled.

@@ -183,7 +183,9 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   image-subtitle burn-in fragility, and no-subtitle fallback consent:
   `src/views/player-panel/hooks/usePlayerPlaybackDecision.js`
 - Player layered back navigation decisions: `src/views/player-panel/hooks/usePlayerBackNavigation.js`
-- Player audio/subtitle popup disclosure wiring: `src/views/player-panel/hooks/usePlayerDisclosures.js`
+- Player audio/subtitle popup disclosure wiring: `src/views/player-panel/hooks/usePlayerDisclosures.js`.
+  The two actions share a single selector. Unlike independent disclosure flags,
+  the selector must identify the outgoing list during the close transition.
 - Player adjacent-episode checks and progress ticker: `src/views/player-panel/hooks/usePlayerEpisodeProgress.js`
 - Player optional runtime diagnostic state: `src/views/player-panel/hooks/usePlayerRuntimeDiagnostics.js`
 - Player media event callbacks: `src/views/player-panel/hooks/usePlayerMediaEventHandlers.js`
@@ -341,6 +343,24 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - SRT and VTT retain event-first delivery.
 
 ### Lightweight ASS geometry
+
+- Use the normalized document and event identity for every cue wrapper. Never key
+  animated elements by position or by their index among currently active cues.
+- Drawing-only cues bypass text fitting. Lightweight can batch one contiguous run
+  of compatible positioned drawings on Canvas 2D. Keep the surface in paint order
+  inside the styled layer. Never move a drawing across another cue to extend a batch.
+  Keep the memoized SVG path for unsupported cues and runtime failures. Both paths
+  must respond to stage size changes. Do not start a separate animation clock.
+  Only the Lightweight overlay may interpolate between advancing native samples.
+  Never feed estimated positions into playback state, reporting, or seek logic.
+- For compatible filled paths, evaluate numeric motion directly from the compiled
+  operations. Preserve the full ASS evaluator for sparse frames and Canvas failures.
+  Reuse drawing coordinates only within the same stage and PlayRes dimensions.
+  PlayerPanel must not build per-particle styles. Pass ordered event references to
+  the overlay. Evaluate isolated motion and opacity in the Canvas paint step,
+  either in the worker or on the main thread. Never transfer the visible canvas.
+  Drop obsolete replies and close each transferred bitmap after use.
+  On context failure, recover SVG from the same events and sample ticks.
 
 - `src/views/player-panel/utils/subtitleRendererAss.js` coordinates focused helpers for
   alignment, color, font size, origin, position, karaoke, clipping, drawings, and
@@ -698,6 +718,14 @@ service options when the caller must distinguish a failed fetch from a valid emp
 result. Existing callers retain their default array fallback. Home must not cache a
 failed refresh as successful content. Home cache restoration must preserve the original
 fetch time and must not cross authenticated session generations.
+
+Home keeps data loading in `src/views/home-panel/`. The panel owns DOM focus,
+scroll anchoring and progressive mounting. The content hook must reject stale
+responses before switching sources or updating the session cache.
+
+Search keeps its request lifecycle in `src/views/search-panel/`. The hook owns the
+committed query, pagination and cancellation. The panel owns text entry, filters
+and activation. Forward the optional abort signal through the Jellyfin facade.
 
 ## Configurable native-HLS startup policy
 

@@ -6,6 +6,53 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
 
 ### Lightweight Subtitle Layout
 
+- `normalizeSubtitleEvents` assigns a document-scoped `cueId` before sorting.
+  Decoration must preserve this ID and the original drawing reference across seeks.
+  Never persist the ID as a user preference or send it to the server.
+  Treat normalized timelines as immutable. A document-scoped prefix index records
+  the latest cue end through each position. The backwards scan stops only when
+  every earlier cue has expired. Unindexed arrays retain the full backwards scan.
+  `findActiveSubtitleEvents` returns the sorted event references and native ticks
+  without style evaluation. `findActiveSubtitleCues` returns fully decorated cues.
+- `partitionSubtitleCues` separates plain and styled cues by layout ownership, then
+  by clipped, absolute, or region placement. Preserve order and reuse the result
+  while the active cue array is unchanged. `formatAssPlane` supplies the diagnostic plane label.
+- `src/views/player-panel/utils/subtitleDrawingCanvas.js` identifies candidate
+  documents and the longest compatible run of at least 32 positioned drawings.
+  `paintDrawingBatch` maps the SVG view box to the video stage. It caps the buffer
+  at 1920 x 1080 and retains up to 256 paths per active document. Mixed cues, clips,
+  origin transforms and unsupported styles use SVG.
+  Compose the center, rotation, viewBox scale and baseline in one Canvas transform.
+  Reuse adjacent fill and opacity values only within the current paint.
+  `splitDrawingFrame` isolates a complete fixed-position layer with numeric motion.
+  It caches eligibility by immutable event identity. Keep region lyrics separate.
+  A mixed positioned layer must retain the ordered batch and SVG path.
+- `src/views/player-panel/hooks/useDrawingQueue.js` owns worker lifetime for the
+  visible Lightweight document.
+  `subtitleDrawingQueue.js` prepares bounded chunks, keeps one request in flight
+  and replaces the pending request on newer ticks. A completed sample may trail
+  the newest sample by up to 250 ms of subtitle time only during forward playback
+  with unchanged drawing identities, order, and surface geometry.
+  `subtitleDrawingTransfer.js`
+  preserves numeric transform order without copying full ASS style operations.
+  `subtitleDrawing.worker.js` prepares cached paths during chunk ingestion.
+  When stage dimensions are available, the worker transfers and closes one
+  warm-up bitmap locally. Only requested frames reach the visible canvas.
+  `subtitleDrawingMeasurements.js` aggregates preparation, frame timings and
+  fallback reasons for the bounded Player diagnostics when enabled.
+  A worker reply ends the round trip. Only a successful canvas draw counts
+  as a presentation. A queued send failure reports `dispatch`, not `presentation`.
+- `src/views/player-panel/hooks/useSubtitleAnimation.js` samples the Lightweight
+  timeline once more after 100 ms of an advancing coarse video tick. The hook
+  uses playback rate and verifies the stream offset. It drops late samples at
+  145 ms and cancels work on interruptions, suspension, or document replacement.
+  It does not extrapolate from another estimate.
+- `src/views/player-panel/utils/subtitleDrawingMotion.js` evaluates numeric scale
+  and rotation from compiled ASS operations for eligible filled drawings.
+  `getAssTransformProgress` supplies the same time and acceleration rules to both
+  evaluators. The Canvas path must not read the lazy `activeSourceStyle` when
+  numeric motion is available. SVG can request the complete style on demand.
+
 - `src/views/player-panel/utils/subtitleRendererAssSyntax.js` supplies shared override
   boundaries, recognized tags, balanced transform parameters, and top-level argument
   splitting. Its output is consumed during normalization, not on playback ticks.
@@ -283,6 +330,15 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
 - Use when:
   - a panel needs consistent `All`, `Unplayed`, `Played`, `Favorites`, or `My Requests` filtering.
   - filter state must be normalized before caching or comparison.
+
+### Home Panel Hooks
+
+- `src/views/home-panel/hooks/useHomeContent.js` owns the session snapshot,
+  built-in requests, provider selection, settings changes and cache invalidation.
+- `src/views/home-panel/hooks/useServerHomeRows.js` starts visible server rows,
+  rejects obsolete batches and resets individual rows for retry.
+- `src/views/home-panel/hooks/useHomeEpisodeProgress.js` shares a bounded series
+  progress cache between Continue Watching and Next Up for one Home mount.
 
 ### Home Section Paging Utilities
 - Files:
@@ -686,7 +742,20 @@ usePlayerInteractionReveal({
   - `buildPlaybackOptions()`
   - `getPlaybackSessionContext()`
 
+### `useCommittedCallback`
+- File: `src/hooks/useCommittedCallback.js`
+- Use only for UI listeners that must retain identity across renders while calling
+  the latest committed handler. Do not use it to hide effect dependencies.
+
+### `useSearchPages`
+- File: `src/views/search-panel/hooks/useSearchPages.js`
+- Keep the committed term, filters, items and next offset together. Only the current
+  request can publish results. New input cancels the 350 ms timer and aborts active
+  transport where supported. The optional fifth argument of `searchPage` is an AbortSignal.
+
 ### `usePlayerSkipOverlayState`
+- The Player supplies `promptSettingsRef` from its settings subscription. Media ticks
+  read the latest snapshot without polling storage.
 - File: `src/views/player-panel/hooks/usePlayerSkipOverlayState.js`
 - Purpose: encapsulate Player skip-intro/credits + next-episode prompt state transitions and dismiss/skip handlers.
 - Returns:
@@ -1077,6 +1146,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/utils/subtitleRendererAssTransform.js`
   - Parses ASS `\t(...)` timing/acceleration payloads, strips transform target tags from baseline inline styling, and interpolates active numeric/color transform state for scale, rotation, skew, border, shadow, blur, spacing, and font size.
 - `src/views/player-panel/utils/subtitleOverlaySettings.js`
+  - `getSubtitleRunMetrics` derives stage height and optional unscaled border
+    metrics once per line. Pass those metrics to `getSubtitleCueRunStyle`.
   - `isStyledSubtitleCue` groups authored ASS cues in one opt-in offset layer. Ordinary
     text keeps bottom-only offsets. Styled cues retain shared drawing and clip geometry.
   - `getSubtitleOverlayAttributes(settings, controlsVisible)` normalizes subtitle appearance settings into overlay `data-*` attributes.
@@ -1114,7 +1185,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/components/PlayerErrorPopup.js`
   - shared playback error popup surface/actions.
 - `src/views/player-panel/components/PlayerTrackPopup.js`
-  - shared audio/subtitle popup list shell.
+  - one audio/subtitle shell with a list keyed by track kind. The selector uses
+    `usePerformanceMode` and the shared initial focus and Popup lifecycle helpers.
 - `src/views/player-panel/components/PlayerLoadingOverlay.js`
   - player wrapper around shared `src/components/BreezyLoadingOverlay.js`.
 - `src/views/player-panel/components/PlayerSeekFeedback.js`
@@ -1132,6 +1204,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - lightweight player toast shell.
 - `src/views/player-panel/components/PlayerControlsOverlay.js`
   - top/bottom player controls shell (back, progress, transport, tracks, volume).
+  - Mount the contents on first reveal. Keep one hidden tree per item and skip
+    hidden timeline updates. A reveal must apply the latest actions and state.
 - `src/views/player-panel/components/PlayerSyncPlayPopup.js`
   - native SyncPlay participants, connection, and group status surface.
 - `src/views/player-panel/components/PlayerWatchPartyPopup.js`
@@ -1143,6 +1217,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
     precedence, layered popup Back handling, controls state, and popup props.
 - `src/views/player-panel/hooks/usePlayerKeyboardShortcuts.js`
   - centralizes player keyboard/media key handling with seek/context guards.
+  - On a paused directional reveal with focus on the document body, focus the
+    primary transport button inside the visible controls. Do not steal popup focus.
 - `src/views/player-panel/hooks/usePlayerVisibilitySync.js`
   - centralizes external/internal controls-visibility synchronization effects.
 - `src/views/player-panel/hooks/usePlayerInteractionReveal.js`
@@ -1185,7 +1261,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/hooks/usePlayerBackNavigation.js`
   - centralizes layered PlayerPanel back handling (track popups -> skip overlay -> controls).
 - `src/views/player-panel/hooks/usePlayerDisclosures.js`
-  - centralizes PlayerPanel audio/subtitle popup disclosure state + handlers.
+  - uses `useDisclosureHandlers` with one exclusive selector. Keep the last kind
+    during dismissal. A delayed close for the other kind must not dismiss the active menu.
 - `src/views/player-panel/hooks/usePlayerEpisodeProgress.js`
   - centralizes adjacent-episode availability checks and playback-progress reporting interval orchestration.
 - `src/views/player-panel/hooks/usePlayerMediaEventHandlers.js`

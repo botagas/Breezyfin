@@ -1,5 +1,7 @@
 # Breezyfin Themes Guide
 
+Media card status pills use theme surfaces without per-card backdrop filters.
+
 This guide explains Breezyfin theme ownership and the safe extension process.
 
 ## 1) Overview
@@ -19,6 +21,12 @@ Lightweight subtitles separate authored ASS layout from managed captions. Theme 
 insets, padding, line spacing, and theme-based controls shifts apply only to managed layout.
 Authored ASS margins use the visible video stage and source typography. The existing
 styled-layer offset setting remains the owner of optional offsets for authored cues.
+The Lightweight drawing canvas fills the visible video stage inside the styled layer.
+Dense repeated non-karaoke run styles may use line-scoped CSS rules. Keep the
+theme variables and distinct content and outline layers in both styling paths.
+Run selectors must apply the outline and shadow expressions only where needed.
+Keep the overlay defaults for plain captions. Do not clip authored effects.
+Themes and performance modes must not animate, filter, or reposition it independently.
 While controls are visible, Lightweight may shift unpositioned top or bottom dialogue
 clear of the corresponding measured control bar without changing its authored margins.
 This temporary offset does not
@@ -149,6 +157,8 @@ the blur and removes the fade. Performance+ keeps the dimming without blur.
 
 ### Performance+ Mode (`data-bf-all-animations='off'`)
 
+- Shared popup surfaces use the opaque panel background token without backdrop blur.
+
 - Disables transitions/animations globally.
 - Forces lower-cost surfaces (often less blur and simpler backgrounds).
 - Used as maximum stability/performance mode.
@@ -197,6 +207,10 @@ Relevant settings:
 - `disableAllAnimations` (Performance+ Mode)
 
 Default theme is Elegant unless settings explicitly switch to Classic.
+
+The Player track selector uses Sandstone's normal popup transition in Normal
+mode. Performance and Performance+ use `noAnimation` on that popup. The
+selector must keep the same theme surface and focus handling in all modes.
 
 Subtitle appearance offsets use shared CSS variables in the Player overlay. Ordinary
 text offsets apply only to the bottom region. Top and middle text retain their positions.

@@ -8,6 +8,10 @@ Account navigation starts after the popup finishes hiding.
 
 ## Component expectations
 
+Use `src/components/BreezyPopup.js` for Sandstone popups. It preserves the normal
+transition and focus callbacks and releases only the departing popup's pause token.
+Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
+
 - Keep components reusable and panel-agnostic unless the component is explicitly panel-local.
 - Prefer prop-driven behavior over hidden global state.
 - Keep event contracts explicit. Examples include `onClick`, `onClose`, and `onSelect`.

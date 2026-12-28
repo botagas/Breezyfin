@@ -400,3 +400,37 @@ Repeat preparation to verify idempotency. Build and inspect development and prod
 packages from a clean install. On TV, return to Details while PGS subtitles are loading,
 including when declining an audio switch. No global error or late loaded notification
 may occur. Normal bitmap subtitles must still render.
+
+## WA-012: Sandstone Popup interrupted transition
+
+**Constraint:** Sandstone 2.9.13 pauses Spotlight while a popup opens. If the panel
+unmounts before the transition completes, the popup can leave its pause token held.
+On webOS 25, opening the Details subtitle picker and invoking Play 30 ms later
+reproduced the orphaned pause. The player received keys but focus did not move.
+
+**Implementation:** `src/components/BreezyPopup.js` isolates access to Sandstone's
+class instance. On ref detachment it resumes the instance's own Pause token and
+removes that instance's key listener. Never call global Spotlight resume or
+simulate an onHide callback during unmount. Normal dismissal still belongs to Sandstone.
+
+**Removal condition:** Remove the adapter when the installed Sandstone version
+cleans up interrupted transitions. Recheck the class ref contract on upgrades.
+
+**Validation:** Run the BreezyPopup regression tests and the rapid Details-to-Player
+navigation check in `CHECKS.md`. Another pause owner must remain paused.
+
+## WA-013: Standalone Lightweight drawing worker
+
+**Status:** Active.
+
+**Constraint:** The Enact iLib plugin can inject a reference to an undefined
+`__webpack_require__.ilib_cache_id` into a worker entry.
+
+**Implementation:** `scripts/copy-subtitle-assets.cjs` uses the Enact toolchain
+to build `breezyfin-drawing-worker.js` as a standalone web worker asset.
+
+**Removal condition:** Use the standard worker entry when the Enact build
+can load it without page-only runtime dependencies on supported TVs.
+
+**Validation:** Inspect the packaged worker and verify a worker-rendered frame
+on the TV. A working main-thread fallback does not verify worker startup.

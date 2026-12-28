@@ -4,6 +4,26 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 
 Player subtitle presentation separates authored ASS stage layout from managed captions.
 `src/views/player-panel/hooks/useSubtitleCueFit.js` owns the managed measurement lifecycle.
+`src/views/player-panel/components/SubtitleDrawingBatch.js` owns the optional
+Canvas 2D surface, path cache, and SVG recovery for the current Lightweight document.
+It clears expired drawings and releases the surface on replacement or unmount.
+The renderer derives the diagnostic cue count from the native timeline sample.
+The overlay decorates text and mixed cues. An isolated numeric drawing frame
+passes raw events to the Canvas layout effect instead of building React cue
+props per particle. React still owns the surface, placement, and SVG fallback.
+The document-scoped drawing queue can submit isolated frames to a Canvas 2D
+worker. The main thread may present a recent bitmap while the newest sample
+waits. A seek, layer change, resize, or clear invalidates outstanding work.
+During initialization or after worker failure, the same surface uses the
+synchronous Canvas painter. A 600 ms frame timeout permits one replacement
+worker per mounted subtitle document after 500 ms without drawings. A second
+timeout or a non-timeout failure keeps the local painter. A document change
+must remount the batch. A seek must not reset the retry budget.
+`useSubtitleAnimation` can add one intermediate overlay sample for active animation.
+Control-only renders reuse the cue groups, stage geometry, and drawing batch.
+`SubtitleRunLine` passes the runs and numeric sizing inputs to memoized
+`RunLayers`. Cue movement and fades can reuse the same spans and scoped rules.
+New karaoke runs or changed sizing inputs must refresh the line.
 The overlay remains presentational; parsing, markup normalization, and coordinate
 derivation remain in Player-local utilities. Authored cues retain the styled-layer
 offset opt-in and do not inherit ordinary caption safe-area insets.
@@ -118,3 +138,32 @@ Player skip prompts share one effective visibility policy. Loading, incomplete s
 errors, playback decisions, inactive panels, and audio transitions suppress the prompt
 without clearing segment dismissal state. Suppression cancels pending skip-focus work
 and must not reveal or focus transport controls beneath a blocking surface.
+
+## Responsiveness boundaries
+
+- In `src/views/home-panel/`, `useHomeContent.js` owns the session snapshot,
+  request generation, feed selection, revalidation and cache writes.
+  `useServerHomeRows.js` loads server rows on visibility and handles retries.
+  `useHomeEpisodeProgress.js` batches episode counts by series.
+  HomePanel owns the render window, focus restoration and scroll anchoring.
+- Home reuses session-scoped content on toolbar return and Back. Select Home while
+  already there to force refresh. Built-in rows fetch only enabled feeds and hero
+  dependencies. Only a visible row or eligible hero can end initial loading
+  before My Requests and Watchlist finish.
+  Stage built-in rows after the first two unless restoring focus or scroll.
+  Cache only completed successful generations. Preserve the focused row on late insert.
+- `src/views/search-panel/` owns request cancellation and pagination. Search keeps the committed grid mounted during replacement. Block activation and
+  pagination while pending. Back restores the last committed page, not pending text.
+  Search mounts one extra row in every performance mode. Other grids keep their mode defaults.
+  A failed first page shows a search error. A failed append preserves the committed
+  items and offset. Focus or scroll near the end can retry the same page.
+- Player isolates unchanged controls and track popups from timeline updates.
+  Audio and subtitles share a single popup. Reset the list when its kind changes.
+  Hold the visual progress slider and time labels while the menu covers them.
+  Apply current time on dismissal. Do not pause the media clock, reporting,
+  subtitle rendering or segment checks.
+  Hidden controls must not receive focus or pointer input. Item replacement,
+  errors and loading release the retained tree except during locked transitions.
+  At 20 options including Off, Sandstone VirtualList owns scrolling. Option positions
+  map to source track indices. The debug snapshot refreshes once per second; media
+  events, progress reporting and playback deadlines keep their original cadence.
