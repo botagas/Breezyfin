@@ -1,5 +1,5 @@
 import {useRef} from 'react';
-import Popup from '@enact/sandstone/Popup';
+import Popup from '../../../components/BreezyPopup';
 import Heading from '@enact/sandstone/Heading';
 import Scroller from '../../../components/AppScroller';
 import {usePopupInitialFocus} from '../../../hooks/usePopupInitialFocus';

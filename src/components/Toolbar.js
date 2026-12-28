@@ -1,7 +1,7 @@
 import {memo, useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import Spotlight from '@enact/spotlight';
 import {Spottable} from '@enact/spotlight/Spottable';
-import Popup from '@enact/sandstone/Popup';
+import Popup from './BreezyPopup';
 import jellyfinService from '../services/jellyfinService';
 import {KeyCodes} from '../utils/keyCodes';
 import {scrollElementIntoHorizontalView} from '../utils/horizontalScroll';

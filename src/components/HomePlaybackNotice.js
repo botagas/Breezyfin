@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef} from 'react';
-import Popup from '@enact/sandstone/Popup';
+import Popup from './BreezyPopup';
 import BodyText from '@enact/sandstone/BodyText';
 import PanelActionButton from './PanelActionButton';
 import {usePopupInitialFocus} from '../hooks/usePopupInitialFocus';

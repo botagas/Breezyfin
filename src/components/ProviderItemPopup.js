@@ -1,6 +1,6 @@
 import {useRef} from 'react';
 import BodyText from '@enact/sandstone/BodyText';
-import Popup from '@enact/sandstone/Popup';
+import Popup from './BreezyPopup';
 import {Header} from './BreezyPanels';
 import PanelActionButton from './PanelActionButton';
 import {usePopupInitialFocus} from '../hooks/usePopupInitialFocus';

@@ -1,5 +1,5 @@
 import BodyText from '@enact/sandstone/BodyText';
-import Popup from '@enact/sandstone/Popup';
+import Popup from './BreezyPopup';
 import Button from './BreezyButton';
 import MediaBrowseControls from './MediaBrowseControls';
 import SelectionOptionButton from './SelectionOptionButton';

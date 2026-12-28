@@ -5,7 +5,6 @@
 	border-radius: 999px;
 	font-weight: 700;
 	font-size: 0.78em;
-	backdrop-filter: blur(8px);
 	box-shadow: @status-badge-shadow;
 	border: 1px solid @status-badge-border;
 	text-align: center;
@@ -18,8 +17,6 @@
 
 	:global([data-bf-animations='off']) &,
 	:global([data-bf-all-animations='off']) & {
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
 		box-shadow: none;
 	}
 }
