@@ -464,8 +464,8 @@ class JellyfinService {
 		return searchLibraryItems(this, searchTerm, itemTypes, limit, startIndex);
 	}
 
-	async searchPage(searchTerm, itemTypes = null, limit = 25, startIndex = 0) {
-		return searchLibraryItemsPage(this, searchTerm, itemTypes, limit, startIndex);
+	async searchPage(searchTerm, itemTypes = null, limit = 25, startIndex = 0, signal) {
+		return searchLibraryItemsPage(this, searchTerm, itemTypes, limit, startIndex, signal);
 	}
 
 	async getMyRequests(parentId, itemTypes = null, limit = 60, startIndex = 0, username = '', options = {}) {

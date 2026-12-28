@@ -1,11 +1,11 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Header, Panel} from '../components/BreezyPanels';
 import Button from '../components/BreezyButton';
 import MediaBrowseControls from '../components/MediaBrowseControls';
 import MediaBrowseOverlay from '../components/MediaBrowseOverlay';
 import SelectionOptionButton from '../components/SelectionOptionButton';
 import BodyText from '@enact/sandstone/BodyText';
-import Popup from '@enact/sandstone/Popup';
+import Popup from '../components/BreezyPopup';
 import jellyfinService from '../services/jellyfinService';
 import Toolbar from '../components/Toolbar';
 import PosterMediaCard from '../components/PosterMediaCard';
@@ -14,20 +14,21 @@ import BreezyLoadingOverlay from '../components/BreezyLoadingOverlay';
 import MediaPanelBackdrop from '../components/MediaPanelBackdrop';
 import {getPosterCardImageUrls} from '../utils/mediaItemUtils';
 import {getMediaCardPresentation} from '../utils/mediaCardPresentation';
+import {useCommittedCallback} from '../hooks/useCommittedCallback';
 import {useDisclosureMap} from '../hooks/useDisclosureMap';
 import {useDisclosureHandlers} from '../hooks/useDisclosureHandlers';
 import {useMapById} from '../hooks/useMapById';
 import {usePanelToolbarActions} from '../hooks/usePanelToolbarActions';
 import {usePanelCacheOnUnmount} from '../hooks/usePanelCacheOnUnmount';
 import {usePopupInitialFocus} from '../hooks/usePopupInitialFocus';
-import {MEDIA_GRID_PAGE_SIZE} from '../constants/pagination';
-import {resolveSearchPageProgress} from '../utils/searchPagination';
+import {useSearchPages} from './search-panel/hooks/useSearchPages';
 
 import css from './SearchPanel.module.less';
 import browseCss from '../components/MediaBrowseControls.module.less';
 import popupStyles from '../styles/popupStyles.module.less';
 import {popupShellCss} from '../styles/popupStyles';
 
+const SearchGrid = memo(MediaVirtualGrid);
 const FILTER_OPTIONS = [
 	{ id: 'movies', label: 'Movies', types: ['Movie'] },
 	{ id: 'series', label: 'Series', types: ['Series'] },
@@ -44,7 +45,6 @@ const INITIAL_SEARCH_DISCLOSURES = {
 	[SEARCH_DISCLOSURE_KEYS.FILTER_POPUP]: false
 };
 const ALL_FILTER_IDS = FILTER_OPTIONS.map((filter) => filter.id);
-const SEARCH_PAGE_SIZE = MEDIA_GRID_PAGE_SIZE;
 const SEARCH_FOCUS_PREFETCH_THRESHOLD = 12;
 const SEARCH_GRID_ID = 'search-results-grid';
 const sanitizeSelectedFilterIds = (candidateIds) => {
@@ -53,14 +53,6 @@ const sanitizeSelectedFilterIds = (candidateIds) => {
 	const normalized = candidateIds.filter((id) => allowed.has(id));
 	return normalized.length > 0 ? normalized : ALL_FILTER_IDS;
 };
-const getCachedNextStartIndex = (cachedValue) => {
-	const numericValue = Number(cachedValue);
-	if (Number.isFinite(numericValue) && numericValue >= 0) {
-		return numericValue;
-	}
-	return null;
-};
-
 const SearchPanel = ({
 	onItemSelect,
 	onNavigate,
@@ -71,18 +63,12 @@ const SearchPanel = ({
 	isActive = false,
 	cachedState = null,
 	onCacheState = null,
-						 resetToken = 0,
+	resetToken = 0,
 	...rest
 }) => {
 	const [searchTerm, setSearchTerm] = useState(() => (
 		typeof cachedState?.searchTerm === 'string' ? cachedState.searchTerm : ''
 	));
-	const [results, setResults] = useState(() => (
-		Array.isArray(cachedState?.results) ? cachedState.results : []
-	));
-	const [loading, setLoading] = useState(false);
-	const [loadingMore, setLoadingMore] = useState(false);
-	const [hasSearched, setHasSearched] = useState(() => cachedState?.hasSearched === true);
 	const {disclosures, openDisclosure, closeDisclosure} = useDisclosureMap(INITIAL_SEARCH_DISCLOSURES);
 	const disclosureHandlers = useDisclosureHandlers(
 		SEARCH_DISCLOSURE_KEY_LIST,
@@ -95,29 +81,15 @@ const SearchPanel = ({
 	const [selectedFilterIds, setSelectedFilterIds] = useState(() => (
 		sanitizeSelectedFilterIds(cachedState?.selectedFilterIds)
 	));
-	const [hasMore, setHasMore] = useState(() => cachedState?.hasMore === true);
-	const searchDebounceRef = useRef(null);
-	const activeSearchRequestIdRef = useRef(0);
-	const loadingMoreRef = useRef(false);
-	const lastPaginationCursorRef = useRef(null);
-	const resultsRef = useRef(results);
 	const gridScrollToRef = useRef(null);
 	const lastFocusedItemIdRef = useRef(cachedState?.focusedItemId || null);
 	const filterPopupContentRef = useRef(null);
 	const lastResetTokenRef = useRef(resetToken);
-	const paginationRef = useRef({
-		nextStartIndex: getCachedNextStartIndex(cachedState?.nextStartIndex) ?? (
-			Array.isArray(cachedState?.results) ? cachedState.results.length : 0
-		),
-		term: typeof cachedState?.searchTerm === 'string' ? cachedState.searchTerm.trim() : '',
-		filterTypes: null
-	});
 	const filtersById = useMapById(FILTER_OPTIONS, 'id');
 	const appliedFilterCount = useMemo(
 		() => (selectedFilterIds.length < FILTER_OPTIONS.length ? selectedFilterIds.length : 0),
 		[selectedFilterIds]
 	);
-	resultsRef.current = results;
 	usePopupInitialFocus(filterPopupOpen, filterPopupContentRef);
 	const captureGridScrollTo = useCallback((scrollTo) => {
 		gridScrollToRef.current = scrollTo;
@@ -125,34 +97,6 @@ const SearchPanel = ({
 	const resetGridScroll = useCallback(() => {
 		gridScrollToRef.current?.({align: 'top', animate: false});
 	}, []);
-
-	useEffect(() => {
-		if (lastResetTokenRef.current === resetToken) return;
-		lastResetTokenRef.current = resetToken;
-		if (searchDebounceRef.current) {
-			clearTimeout(searchDebounceRef.current);
-			searchDebounceRef.current = null;
-		}
-		activeSearchRequestIdRef.current += 1;
-		loadingMoreRef.current = false;
-		lastPaginationCursorRef.current = null;
-		closeDisclosure(SEARCH_DISCLOSURE_KEYS.FILTER_POPUP);
-		paginationRef.current = {
-			nextStartIndex: 0,
-			term: '',
-			filterTypes: null
-		};
-		setSearchTerm('');
-		lastFocusedItemIdRef.current = null;
-		setResults([]);
-		resultsRef.current = [];
-		setLoading(false);
-		setLoadingMore(false);
-		setHasSearched(false);
-		setSelectedFilterIds(ALL_FILTER_IDS);
-		setHasMore(false);
-		resetGridScroll();
-	}, [closeDisclosure, resetGridScroll, resetToken]);
 
 	const buildFilterTypes = useCallback((filterIds) => {
 		if (!Array.isArray(filterIds) || filterIds.length === 0) return null;
@@ -164,178 +108,37 @@ const SearchPanel = ({
 		return Array.from(selectedTypeSet);
 	}, [filtersById]);
 
-	const performSearch = useCallback(async (term, filterTypes, requestId) => {
-		if (requestId !== activeSearchRequestIdRef.current) return;
-		const normalizedTerm = term?.trim() || '';
-		if (normalizedTerm.length < 2) {
-			if (requestId !== activeSearchRequestIdRef.current) return;
-			setResults([]);
-			resultsRef.current = [];
-			setHasSearched(false);
-			setLoading(false);
-			setLoadingMore(false);
-			setHasMore(false);
-			resetGridScroll();
-			loadingMoreRef.current = false;
-			paginationRef.current = {
-				nextStartIndex: 0,
-				term: '',
-				filterTypes: null
-			};
-			return;
-		}
-
-		if (requestId !== activeSearchRequestIdRef.current) return;
-		setLoading(true);
-		setLoadingMore(false);
-		setHasSearched(true);
-		setHasMore(false);
-		resetGridScroll();
-		loadingMoreRef.current = false;
-		lastPaginationCursorRef.current = null;
-		try {
-			const page = await jellyfinService.searchPage(normalizedTerm, filterTypes, SEARCH_PAGE_SIZE, 0);
-			if (requestId !== activeSearchRequestIdRef.current) return;
-			const progress = resolveSearchPageProgress({page, pageSize: SEARCH_PAGE_SIZE});
-			const safeItems = progress.uniqueItems;
-			resultsRef.current = safeItems;
-			setResults(safeItems);
-			setHasMore(progress.hasMore);
-			paginationRef.current = {
-				nextStartIndex: progress.nextStartIndex,
-				term: normalizedTerm,
-				filterTypes
-			};
-		} catch (error) {
-			if (requestId !== activeSearchRequestIdRef.current) return;
-			console.error('Search failed:', error);
-			resultsRef.current = [];
-			setResults([]);
-			setHasMore(false);
-			paginationRef.current = {
-				nextStartIndex: 0,
-				term: normalizedTerm,
-				filterTypes
-			};
-		} finally {
-			if (requestId === activeSearchRequestIdRef.current) {
-				setLoading(false);
-			}
-		}
-	}, [resetGridScroll]);
-
-	const loadNextPage = useCallback(async () => {
-		if (loading || loadingMoreRef.current || !hasSearched || !hasMore) return;
-		const {nextStartIndex, term, filterTypes} = paginationRef.current;
-		if (!term || term.length < 2) return;
-		if (lastPaginationCursorRef.current === nextStartIndex) return;
-
-		const requestId = activeSearchRequestIdRef.current;
-		lastPaginationCursorRef.current = nextStartIndex;
-		loadingMoreRef.current = true;
-		setLoadingMore(true);
-		try {
-			const page = await jellyfinService.searchPage(term, filterTypes, SEARCH_PAGE_SIZE, nextStartIndex);
-			if (requestId !== activeSearchRequestIdRef.current) return;
-			const progress = resolveSearchPageProgress({
-				page,
-				existingItems: resultsRef.current,
-				pageSize: SEARCH_PAGE_SIZE,
-				fallbackStartIndex: nextStartIndex
-			});
-			if (!progress.madeProgress) {
-				setHasMore(false);
-				return;
-			}
-			paginationRef.current.nextStartIndex = progress.nextStartIndex;
-			resultsRef.current = [...resultsRef.current, ...progress.uniqueItems];
-				setResults(resultsRef.current);
-				setHasMore(progress.hasMore);
-			} catch (error) {
-				if (requestId !== activeSearchRequestIdRef.current) return;
-				console.error('Failed to load additional search results:', error);
-				setHasMore(false);
-			} finally {
-				if (requestId === activeSearchRequestIdRef.current) {
-					setLoadingMore(false);
-					loadingMoreRef.current = false;
-				}
-			}
-	}, [hasMore, hasSearched, loading]);
-
-	const scheduleSearch = useCallback((term, filterTypes) => {
-		if (searchDebounceRef.current) {
-			clearTimeout(searchDebounceRef.current);
-		}
-		activeSearchRequestIdRef.current += 1;
-		lastPaginationCursorRef.current = null;
-		const requestId = activeSearchRequestIdRef.current;
-		if (!term || term.trim().length < 2) {
-			setResults([]);
-			resultsRef.current = [];
-			setHasSearched(false);
-			setLoading(false);
-			setLoadingMore(false);
-			setHasMore(false);
-			resetGridScroll();
-			loadingMoreRef.current = false;
-			paginationRef.current = {
-				nextStartIndex: 0,
-				term: '',
-				filterTypes: null
-			};
-			return;
-		}
-		searchDebounceRef.current = setTimeout(() => {
-			performSearch(term, filterTypes, requestId);
-		}, 500);
-	}, [performSearch, resetGridScroll]);
-
-	useEffect(() => () => {
-		if (searchDebounceRef.current) {
-			clearTimeout(searchDebounceRef.current);
-			searchDebounceRef.current = null;
-		}
-		activeSearchRequestIdRef.current += 1;
-		loadingMoreRef.current = false;
-	}, []);
-
+	const {page, loading, loadingMore, scheduleSearch, loadNextPage} = useSearchPages({
+		cachedState, initialFilters: selectedFilterIds, buildFilterTypes, resetGridScroll
+	});
+	const {results, hasMore, hasSearched} = page;
 	useEffect(() => {
-		const normalizedTerm = searchTerm.trim();
-		const cachedFilterTypes = buildFilterTypes(selectedFilterIds);
-		paginationRef.current.term = normalizedTerm;
-		paginationRef.current.filterTypes = cachedFilterTypes;
-		if (paginationRef.current.nextStartIndex < results.length) {
-			paginationRef.current.nextStartIndex = results.length;
-		}
-	}, [buildFilterTypes, results.length, searchTerm, selectedFilterIds]);
+		if (lastResetTokenRef.current === resetToken) return;
+		lastResetTokenRef.current = resetToken;
+		closeDisclosure(SEARCH_DISCLOSURE_KEYS.FILTER_POPUP);
+		setSearchTerm('');
+		lastFocusedItemIdRef.current = null;
+		setSelectedFilterIds(ALL_FILTER_IDS);
+		scheduleSearch('', ALL_FILTER_IDS);
+	}, [closeDisclosure, resetToken, scheduleSearch]);
 
 	const getCacheSnapshot = useCallback(() => ({
-		searchTerm,
-		results: resultsRef.current,
-		hasSearched,
-		selectedFilterIds,
-		hasMore,
-		nextStartIndex: paginationRef.current.nextStartIndex,
-		focusedItemId: lastFocusedItemIdRef.current
-	}), [hasMore, hasSearched, searchTerm, selectedFilterIds]);
+		...page, focusedItemId: lastFocusedItemIdRef.current
+	}), [page]);
 	usePanelCacheOnUnmount(onCacheState, getCacheSnapshot);
 
 	const handleSearchChange = useCallback((e) => {
 		const value = e.value;
 		lastFocusedItemIdRef.current = null;
 		setSearchTerm(value);
-		const filterTypes = buildFilterTypes(selectedFilterIds);
-		scheduleSearch(value, filterTypes);
-	}, [buildFilterTypes, scheduleSearch, selectedFilterIds]);
+		scheduleSearch(value, selectedFilterIds);
+	}, [scheduleSearch, selectedFilterIds]);
 
 	const handleFilterSelection = useCallback((nextSelectedFilterIds) => {
 		lastFocusedItemIdRef.current = null;
 		setSelectedFilterIds(nextSelectedFilterIds);
-		if (searchTerm.trim().length >= 2) {
-			scheduleSearch(searchTerm, buildFilterTypes(nextSelectedFilterIds));
-		}
-	}, [buildFilterTypes, scheduleSearch, searchTerm]);
+		scheduleSearch(searchTerm, nextSelectedFilterIds);
+	}, [scheduleSearch, searchTerm]);
 
 	const handleItemClick = useCallback(async (item) => {
 		if (item.Type === 'Person') {
@@ -396,14 +199,15 @@ const SearchPanel = ({
 		handleFilterSelection(ALL_FILTER_IDS);
 	}, [handleFilterSelection]);
 
-	const handleResultCardClick = useCallback((event) => {
+	const handleResultCardClick = useCommittedCallback((event) => {
+		if (loading) return;
 		const itemIndex = Number(event.currentTarget.dataset.index);
-		const selectedItem = Number.isInteger(itemIndex) ? resultsRef.current[itemIndex] : null;
+		const selectedItem = Number.isInteger(itemIndex) ? results[itemIndex] : null;
 		if (!selectedItem) return;
 		lastFocusedItemIdRef.current = selectedItem.Id || null;
 		onCacheState?.(getCacheSnapshot());
 		handleItemClick(selectedItem);
-	}, [getCacheSnapshot, handleItemClick, onCacheState]);
+	});
 
 	const renderSearchResult = useCallback(({index, items, ...itemProps}) => {
 		const item = items[index];
@@ -461,15 +265,16 @@ const SearchPanel = ({
 					/>
 				</MediaBrowseOverlay>
 				<div className={css.resultsViewport}>
-					<MediaVirtualGrid
+					<SearchGrid
 						id={SEARCH_GRID_ID}
 						spotlightId={SEARCH_GRID_ID}
 						className={css.resultsVirtualGrid}
-						items={loading ? [] : results}
+						items={results}
+						overhang={1}
 						itemRenderer={renderSearchResult}
 						cbScrollTo={captureGridScrollTo}
 						isActive={isActive}
-						queryKey={`${searchTerm}:${selectedFilterIds.join(',')}`}
+						queryKey={`${page.searchTerm}:${page.selectedFilterIds.join(',')}`}
 						restoreItemId={lastFocusedItemIdRef.current}
 						hasMore={hasMore}
 						loadingMore={loadingMore}
@@ -482,6 +287,10 @@ const SearchPanel = ({
 					{loading ? (
 						<div className={css.resultsStateOverlay}>
 							<BreezyLoadingOverlay />
+						</div>
+					) : page.searchFailed ? (
+						<div className={css.resultsStateOverlay}>
+							<BodyText>Search failed. Change the search term or filters to retry.</BodyText>
 						</div>
 					) : hasSearched && results.length === 0 ? (
 						<div className={css.resultsStateOverlay}>

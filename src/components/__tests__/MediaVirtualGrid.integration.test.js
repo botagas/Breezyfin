@@ -65,7 +65,7 @@ describe('MediaVirtualGrid integration', () => {
 		}));
 	});
 
-	it('tracks focused item identity and requests pagination near the end', () => {
+	it('tracks focus and requests pagination with one extra Search row', () => {
 		const focusedItemIdRef = {current: null};
 		const onLoadMore = jest.fn();
 		renderWithBreezyfin(
@@ -74,12 +74,14 @@ describe('MediaVirtualGrid integration', () => {
 				items={[{Id: 'a', Name: 'Alpha'}, {Id: 'b', Name: 'Beta'}]}
 				itemRenderer={ItemRenderer}
 				focusedItemIdRef={focusedItemIdRef}
+				overhang={1}
 				hasMore
 				loadMoreThreshold={0}
 				onLoadMore={onLoadMore}
 			/>
 		);
 
+		expect(mockVirtualGridProps.overhang).toBe(1);
 		fireEvent.focus(screen.getByText('Beta'));
 		expect(focusedItemIdRef.current).toBe('b');
 		expect(onLoadMore).toHaveBeenCalledTimes(1);
