@@ -203,9 +203,15 @@ const getCueSourceStyle = (cue = {}) => ({
 	...(cue.activeSourceStyle || {})
 });
 
-const convertStageRelativeStyle = (style = {}, stageGeometry = {}, cue = {}) => {
+export const getSubtitleRunMetrics = (stageGeometry = {}, cue = {}) => {
 	const stageHeight = Number(stageGeometry.height) || 1080;
-	const plane = getAssCoordinatePlane(cue, stageGeometry);
+	if (cue.scriptGeometry?.scaledBorderAndShadow !== false) return {stageHeight};
+	const playResY = Number(cue.scriptGeometry.playResY) || Number(cue.sourceFontSize?.playResY) || 288;
+	const {layoutScaleY} = getAssCoordinatePlane(cue, stageGeometry);
+	return {stageHeight, playResY, layoutScaleY};
+};
+
+const scaleStyle = (style, {stageHeight, playResY, layoutScaleY}) => {
 	return Object.entries(style).reduce((nextStyle, [key, value]) => {
 		const match = typeof value === 'string' ? value.trim().match(ASS_VIEWPORT_LENGTH_PATTERN) : null;
 		if (!match) {
@@ -213,14 +219,15 @@ const convertStageRelativeStyle = (style = {}, stageGeometry = {}, cue = {}) => 
 			return nextStyle;
 		}
 		const authoredVh = Number(match[1]);
-		const useUnscaledBorder = cue.scriptGeometry?.scaledBorderAndShadow === false && ASS_BORDER_LENGTH_STYLE_KEYS.has(key);
-		const playResY = Number(cue.scriptGeometry?.playResY) || Number(cue.sourceFontSize?.playResY) || 288;
-		nextStyle[key] = useUnscaledBorder
-			? `${(((authoredVh / 100) * playResY) * plane.layoutScaleY).toFixed(3)}px`
+		nextStyle[key] = layoutScaleY != null && ASS_BORDER_LENGTH_STYLE_KEYS.has(key)
+			? `${(((authoredVh / 100) * playResY) * layoutScaleY).toFixed(3)}px`
 			: `${((authoredVh / 100) * stageHeight).toFixed(3)}px`;
 		return nextStyle;
 	}, {});
 };
+
+const convertStageRelativeStyle = (style = {}, stageGeometry, cue) =>
+	scaleStyle(style, getSubtitleRunMetrics(stageGeometry, cue));
 
 const hasOriginTransformLayer = (cue = {}) => (
 	Number.isFinite(cue?.origin?.xPercent) &&
@@ -276,10 +283,8 @@ export const getSubtitleCueTextStyle = (baseTextStyle = {}, cue = {}, stageGeome
 	};
 };
 
-export const getSubtitleCueRunStyle = (run = {}, stageGeometry = {}, cue = {}) => {
-	if (!run?.style) return {};
-	return convertStageRelativeStyle(run.style, stageGeometry, cue);
-};
+export const getSubtitleCueRunStyle = (run, metrics = getSubtitleRunMetrics()) =>
+	scaleStyle(run?.style || {}, metrics);
 
 const hasPositiveRunLength = (style = {}, property) => {
 	const value = Number.parseFloat(style[property]);
@@ -440,4 +445,21 @@ export const groupSubtitleCuesByLayer = (cues = []) => {
 	return Array.from(layers.entries())
 		.sort(([leftLayer], [rightLayer]) => leftLayer - rightLayer)
 		.map(([layer, layerCues]) => ({layer, cues: layerCues}));
+};
+
+const createCueGroup = () => ({clippedCues: [], absoluteCues: [], regionCues: []});
+
+export const partitionSubtitleCues = (cues) => {
+	const plain = {managed: createCueGroup(), authored: createCueGroup()};
+	const styled = {managed: createCueGroup(), authored: createCueGroup()};
+	let hasStyled = false;
+	for (const cue of cues) {
+		const group = isStyledSubtitleCue(cue) ? styled : plain;
+		if (group === styled) hasStyled = true;
+		const target = cue.layoutMode === 'ass' ? group.authored : group.managed;
+		if (isClippedSubtitleCue(cue)) target.clippedCues.push(cue);
+		else if (isAbsoluteSubtitleCue(cue)) target.absoluteCues.push(cue);
+		else target.regionCues.push(cue);
+	}
+	return {plain, styled, hasStyled};
 };

@@ -5,9 +5,10 @@ import {useRuntimeSuspended} from '../../../hooks/useRuntimeSuspension';
 import {getSubtitleTranscodePolicy} from '../../../utils/playbackSelection';
 import {toInteger} from '../../../utils/numberParsing';
 import {
-	findActiveSubtitleCues,
+	findActiveSubtitleEvents,
 	normalizeSubtitleText
 } from '../utils/subtitleRenderer';
+import {getDrawingDocument} from '../utils/subtitleDrawingCanvas';
 import {normalizeSubtitleRendererFailureReason} from '../utils/subtitleRendererStatus';
 import {runSubtitleBurnInFallbackDecision} from '../utils/subtitleBurnInFallbackDecision';
 import {
@@ -89,6 +90,7 @@ export const usePlayerSubtitleRenderer = ({
 	const setToastMessageRef = useRef(setToastMessage);
 	const diagnosticsEnabledRef = useRef(diagnosticsEnabled);
 	const [events, setEvents] = useState([]);
+	const drawingDocument = useMemo(() => getDrawingDocument(events), [events]);
 	const [state, setState] = useState({
 		renderer: 'off',
 		status: 'off',
@@ -96,7 +98,6 @@ export const usePlayerSubtitleRenderer = ({
 		fallbackReason: '',
 		eventCount: 0,
 		cueCount: 0,
-		activeCueCount: 0,
 		debug: null
 	});
 	useEffect(() => {
@@ -210,7 +211,6 @@ export const usePlayerSubtitleRenderer = ({
 				fallbackReason: '',
 				eventCount: 0,
 				cueCount: 0,
-				activeCueCount: 0,
 				debug: null
 			});
 			return undefined;
@@ -225,7 +225,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: '',
 					eventCount: 0,
 					cueCount: 0,
-					activeCueCount: 0,
 					debug: {playbackGeneration, transition: 'waiting-source'}
 				});
 				return undefined;
@@ -241,7 +240,6 @@ export const usePlayerSubtitleRenderer = ({
 				fallbackReason: 'missing-subtitle-context',
 				eventCount: 0,
 				cueCount: 0,
-				activeCueCount: 0,
 				debug: {cacheKey: subtitleKey || '', cacheHit: false}
 			});
 			return undefined;
@@ -271,7 +269,6 @@ export const usePlayerSubtitleRenderer = ({
 				fallbackReason: '',
 				eventCount: 0,
 				cueCount: 0,
-				activeCueCount: 0,
 				debug: buildBitmapDebug()
 			});
 			(async () => {
@@ -335,7 +332,6 @@ export const usePlayerSubtitleRenderer = ({
 						fallbackReason: reason,
 						eventCount: 0,
 						cueCount: 0,
-						activeCueCount: 0,
 						debug: {
 							...fetchDebug,
 							externalStatus: 'fetch-failed'
@@ -353,7 +349,6 @@ export const usePlayerSubtitleRenderer = ({
 						fallbackReason: reason,
 						eventCount: 0,
 						cueCount: 0,
-						activeCueCount: 0,
 						debug: {
 							...fetchDebug,
 							externalStatus: 'missing-context'
@@ -392,7 +387,6 @@ export const usePlayerSubtitleRenderer = ({
 								fallbackReason: reason,
 								eventCount: 0,
 								cueCount: 0,
-								activeCueCount: 0,
 								debug: {
 									...fetchDebug,
 									externalStatus: 'runtime-error'
@@ -422,7 +416,6 @@ export const usePlayerSubtitleRenderer = ({
 							: '',
 						eventCount: 0,
 						cueCount: rendererResult.debug?.bitmapCueCount || 0,
-						activeCueCount: 0,
 						debug: {
 							...fetchDebug,
 							...(rendererResult.debug || {}),
@@ -441,7 +434,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: lastReason,
 					eventCount: 0,
 					cueCount: 0,
-					activeCueCount: 0,
 					debug: {
 						...fetchDebug,
 						...(lastRendererDebug || {}),
@@ -459,7 +451,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: reason,
 					eventCount: 0,
 					cueCount: 0,
-					activeCueCount: 0,
 					debug: buildBitmapDebug({
 						externalStatus: 'error',
 						fetchMs: Date.now() - startedAt
@@ -523,7 +514,6 @@ export const usePlayerSubtitleRenderer = ({
 						fallbackReason: reason,
 						eventCount: 0,
 						cueCount: 0,
-						activeCueCount: 0,
 						debug: {
 							...debug,
 							externalStatus: 'fallback-failed',
@@ -548,7 +538,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: reason,
 					eventCount: normalizedEvents.length,
 					cueCount: normalizedEvents.length,
-					activeCueCount: 0,
 					debug: {
 						...debug,
 						externalStatus: 'fallback-ready',
@@ -599,7 +588,6 @@ export const usePlayerSubtitleRenderer = ({
 				fallbackReason: '',
 				eventCount: 0,
 				cueCount: 0,
-				activeCueCount: 0,
 				debug: externalDebug
 			});
 			(async () => {
@@ -714,7 +702,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: '',
 					eventCount: 0,
 					cueCount: 0,
-					activeCueCount: 0,
 					debug: {
 						...externalDebug,
 						...(rendererResult.debug || {}),
@@ -749,7 +736,6 @@ export const usePlayerSubtitleRenderer = ({
 				fallbackReason: '',
 				eventCount: cachedEvents.events.length,
 				cueCount: cachedEvents.events.length,
-				activeCueCount: 0,
 				debug: {
 					...cachedEvents.debug,
 					cacheHit: true,
@@ -772,7 +758,6 @@ export const usePlayerSubtitleRenderer = ({
 			fallbackReason: '',
 			eventCount: 0,
 			cueCount: 0,
-			activeCueCount: 0,
 			debug: {
 				cacheKey: subtitleKey,
 				cacheHit: false
@@ -812,7 +797,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: fallbackReason || 'empty-events',
 					eventCount: 0,
 					cueCount: 0,
-					activeCueCount: 0,
 					debug
 				});
 				return;
@@ -831,7 +815,6 @@ export const usePlayerSubtitleRenderer = ({
 				fallbackReason: '',
 				eventCount: normalizedEvents.length,
 				cueCount: normalizedEvents.length,
-				activeCueCount: 0,
 				debug
 			});
 		})().catch((error) => {
@@ -846,7 +829,6 @@ export const usePlayerSubtitleRenderer = ({
 					fallbackReason: reason,
 					eventCount: 0,
 					cueCount: 0,
-					activeCueCount: 0,
 				debug: {
 					cacheKey: subtitleKey,
 					cacheHit: false
@@ -914,36 +896,27 @@ export const usePlayerSubtitleRenderer = ({
 		renderer.__breezyfinSetRuntimeSuspended(runtimeSuspended);
 	}, [runtimeSuspended, state.renderer, state.status]);
 
-	const activeSubtitle = useMemo(() => {
-		if (!shouldUseClientRenderer || state.status !== 'ready') {
-			return {
-				cues: [],
-				text: '',
-				activeCount: 0
-			};
-		}
-		const active = findActiveSubtitleCues(events, currentTime);
-		return {
-			...active,
-			text: active.cues.map((cue) => cue.lines.join('\n')).join('\n')
-		};
-	}, [currentTime, events, shouldUseClientRenderer, state.status]);
+	const ready = shouldUseClientRenderer && state.status === 'ready';
+	const activeSubtitle = useMemo(() => ready ? findActiveSubtitleEvents(events, currentTime) : null,
+		[currentTime, events, ready]);
+	const activeCueCount = activeSubtitle?.events.length ?? 0;
 
-	useEffect(() => {
-		setState((current) => {
-			if (current.activeCueCount === activeSubtitle.activeCount) return current;
-			return {
-				...current,
-				activeCueCount: activeSubtitle.activeCount
-			};
-		});
-	}, [activeSubtitle.activeCount]);
+	const subtitleRendererState = useMemo(() => ({
+		...state,
+		activeCueCount
+	}), [state, activeCueCount]);
+
+	const subtitleAnimation = useMemo(() => (
+		!runtimeSuspended && ready && events.length
+			? {events, currentTime, subtitleKey} : null
+	), [currentTime, events, runtimeSuspended, ready, subtitleKey]);
 
 	return {
-		subtitleText: activeSubtitle.text,
-		subtitleCues: activeSubtitle.cues,
+		activeSubtitle,
+		subtitleAnimation,
+		drawingDocument: ready && drawingDocument ? {...drawingDocument, video: videoRef.current} : null,
 		subtitleRendererPolicy: subtitlePolicy,
-		subtitleRendererState: state,
+		subtitleRendererState,
 		requestSubtitleRendererFallback: fallbackToBurnIn
 	};
 };

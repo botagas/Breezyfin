@@ -1,8 +1,6 @@
 .subtitleRun {
 	position: relative;
 	z-index: 0;
-	--bf-player-subtitle-current-shadow-blur: 0px;
-	.bfSubtitleTextEffectVariables();
 }
 
 .subtitleRunLine {
@@ -28,15 +26,17 @@
 }
 
 .subtitleRun[data-ass-outline='true'] {
-	text-shadow: var(--bf-player-subtitle-current-outline);
+	text-shadow: @bfSubtitleOutline;
 }
 
 .subtitleRun[data-ass-shadow='true'] {
-	text-shadow: var(--bf-player-subtitle-current-shadow);
+	--bf-player-subtitle-current-shadow-blur: 0px;
+	.bfSubtitleShadowAxes();
+	text-shadow: @bfSubtitleShadow;
 }
 
 .subtitleRun[data-ass-outline='true'][data-ass-shadow='true'] {
-	text-shadow: var(--bf-player-subtitle-current-outline), var(--bf-player-subtitle-current-shadow);
+	text-shadow: @bfSubtitleOutline, @bfSubtitleShadow;
 }
 
 @supports (-webkit-text-stroke: 1px transparent) {
@@ -54,6 +54,6 @@
 	}
 
 	.subtitleRunEffect[data-ass-shadow='true'] {
-		text-shadow: var(--bf-player-subtitle-current-shadow);
+		text-shadow: @bfSubtitleShadow;
 	}
 }

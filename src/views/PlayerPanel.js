@@ -717,7 +717,9 @@ const PlayerPanel = ({
 	]);
 
 	const {
-		subtitleCues,
+		activeSubtitle,
+		subtitleAnimation,
+		drawingDocument,
 		subtitleRendererPolicy,
 		subtitleRendererState,
 		requestSubtitleRendererFallback
@@ -1228,10 +1230,14 @@ const PlayerPanel = ({
 			externalSubtitleLayerRef,
 			controlsRef,
 			showControls,
-			subtitleCues,
+			activeSubtitle,
+			subtitleAnimation,
+			seekOffsetRef,
+			drawingDocument,
 			mediaSourceData,
 			playbackSettings: playbackSettingsRef.current,
-			diagnosticsEnabled
+			diagnosticsEnabled,
+			appendPlaybackDiagnostic: appendPlayerDiagnostic
 		},
 		errorPopup: {
 			open: Boolean(error),

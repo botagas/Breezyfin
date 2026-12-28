@@ -1,4 +1,5 @@
 import {scanAssOverrideBlocks} from './subtitleRendererAssSyntax';
+import {getDrawingMotion} from './subtitleDrawingMotion';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
 import {
 	SUBTITLE_PLACEMENT_BOTTOM,
@@ -865,7 +866,7 @@ export const parseAssDialogueEvents = (text, format) => {
 	return events;
 };
 
-const getCueOpacityAtTicks = (event, currentTicks) => {
+export const getCueOpacityAtTicks = (event, currentTicks) => {
 	const complexFade = event?.complexFade;
 	if (complexFade) {
 		const complexElapsedMs = ((currentTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND) * 1000;
@@ -927,8 +928,23 @@ const getCueMovePositionAtTicks = (event, currentTicks) => {
 
 export const decorateActiveAssCue = (event, currentTicks) => {
 	const opacity = getCueOpacityAtTicks(event, currentTicks);
-	const activeSourceStyle = applyAssTransformsAtTicks(event, currentTicks, {getAssStyleObjectFromState});
 	const activeAbsolutePosition = getCueMovePositionAtTicks(event, currentTicks);
+	const drawingMotion = event.drawing && getDrawingMotion(event, currentTicks);
+	if (drawingMotion) {
+		// Sparse batches and context loss can still send this frame to SVG.
+		let fallbackStyle;
+		return {
+			...event,
+			drawingMotion,
+			opacity: opacity ?? 1,
+			absolutePosition: activeAbsolutePosition || event.absolutePosition,
+			get activeSourceStyle () {
+				if (!fallbackStyle) fallbackStyle = applyAssTransformsAtTicks(event, currentTicks, {getAssStyleObjectFromState});
+				return fallbackStyle;
+			}
+		};
+	}
+	const activeSourceStyle = applyAssTransformsAtTicks(event, currentTicks, {getAssStyleObjectFromState});
 	const karaokeRunLines = decorateAssKaraokeRuns(event, currentTicks);
 	if (opacity === null && !activeSourceStyle && !activeAbsolutePosition && !karaokeRunLines) return event;
 	return {
