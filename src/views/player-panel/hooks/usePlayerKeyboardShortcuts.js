@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect, useRef} from 'react';
 import {KeyCodes} from '../../../utils/keyCodes';
 
 const BACK_KEYS = [KeyCodes.BACK, KeyCodes.BACK_SOFT, KeyCodes.EXIT, KeyCodes.BACKSPACE, KeyCodes.ESC];
@@ -36,6 +36,16 @@ export const usePlayerKeyboardShortcuts = ({
 	screensaverActive = false,
 	actionsLocked = false
 }) => {
+	const pausedReveal = useRef(false);
+	useEffect(() => {
+		if (!pausedReveal.current) return;
+		pausedReveal.current = false;
+		if (!isActive || !showControls || playing || actionsLocked || screensaverActive ||
+			skipOverlayVisible || showAudioPopup || showSubtitlePopup || document.activeElement !== document.body) return;
+		// Sandstone can leave componentRef unset on a retained transport button.
+		controlsRef.current?.querySelector('[data-spotlight-id="player-primary-playback-action"]')?.focus({preventScroll: true});
+	}, [actionsLocked, controlsRef, isActive, playing, screensaverActive, showAudioPopup, showControls, showSubtitlePopup, skipOverlayVisible]);
+
 	useEffect(() => {
 		if (!isActive) return undefined;
 
@@ -78,8 +88,7 @@ export const usePlayerKeyboardShortcuts = ({
 			}
 
 			if ([KeyCodes.UP, KeyCodes.DOWN].includes(code) && !showControls) {
-				event.preventDefault?.();
-				setShowControls(true);
+				pausedReveal.current = !playing && !skipOverlayVisible && !showAudioPopup && !showSubtitlePopup;
 			}
 
 			switch (code) {

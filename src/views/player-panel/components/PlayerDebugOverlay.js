@@ -175,7 +175,7 @@ const PlayerDebugOverlay = ({
 		};
 
 		updateSnapshot();
-		const intervalId = window.setInterval(updateSnapshot, 250);
+		const intervalId = window.setInterval(updateSnapshot, 1000);
 		return () => window.clearInterval(intervalId);
 	}, [enabled, hlsRef, mediaSourceData?.__debugVideoUrl, videoRef]);
 

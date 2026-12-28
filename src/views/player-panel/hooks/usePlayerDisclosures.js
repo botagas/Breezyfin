@@ -1,38 +1,25 @@
+import {useCallback, useState} from 'react';
 import {useDisclosureHandlers} from '../../../hooks/useDisclosureHandlers';
-import {useDisclosureMap} from '../../../hooks/useDisclosureMap';
 
-const PLAYER_DISCLOSURE_KEYS = {
-	AUDIO_TRACKS: 'audioTracksPopup',
-	SUBTITLE_TRACKS: 'subtitleTracksPopup'
-};
-const INITIAL_PLAYER_DISCLOSURES = {
-	[PLAYER_DISCLOSURE_KEYS.AUDIO_TRACKS]: false,
-	[PLAYER_DISCLOSURE_KEYS.SUBTITLE_TRACKS]: false
-};
-const PLAYER_DISCLOSURE_KEY_LIST = [
-	PLAYER_DISCLOSURE_KEYS.AUDIO_TRACKS,
-	PLAYER_DISCLOSURE_KEYS.SUBTITLE_TRACKS
-];
+const TRACK_KINDS = ['audio', 'subtitle'];
 
 export const usePlayerDisclosures = () => {
-	const {
-		disclosures,
-		openDisclosure,
-		closeDisclosure
-	} = useDisclosureMap(INITIAL_PLAYER_DISCLOSURES);
-	const disclosureHandlers = useDisclosureHandlers(
-		PLAYER_DISCLOSURE_KEY_LIST,
-		openDisclosure,
-		closeDisclosure
-	);
+	// Sandstone keeps rendering the last list until its closing transition ends.
+	const [selector, setSelector] = useState({kind: 'audio', open: false});
+	const open = useCallback(kind => setSelector(previous => previous.open ? previous : {kind, open: true}), []);
+	const close = useCallback(kind => setSelector(previous => (
+		previous.open && previous.kind === kind ? {kind, open: false} : previous
+	)), []);
+	const handlers = useDisclosureHandlers(TRACK_KINDS, open, close);
 
 	return {
-		showAudioPopup: disclosures[PLAYER_DISCLOSURE_KEYS.AUDIO_TRACKS] === true,
-		showSubtitlePopup: disclosures[PLAYER_DISCLOSURE_KEYS.SUBTITLE_TRACKS] === true,
-		openAudioPopup: disclosureHandlers[PLAYER_DISCLOSURE_KEYS.AUDIO_TRACKS].open,
-		closeAudioPopup: disclosureHandlers[PLAYER_DISCLOSURE_KEYS.AUDIO_TRACKS].close,
-		openSubtitlePopup: disclosureHandlers[PLAYER_DISCLOSURE_KEYS.SUBTITLE_TRACKS].open,
-		closeSubtitlePopup: disclosureHandlers[PLAYER_DISCLOSURE_KEYS.SUBTITLE_TRACKS].close
+		selector,
+		showAudioPopup: selector.open && selector.kind === 'audio',
+		showSubtitlePopup: selector.open && selector.kind === 'subtitle',
+		openAudioPopup: handlers.audio.open,
+		closeAudioPopup: handlers.audio.close,
+		openSubtitlePopup: handlers.subtitle.open,
+		closeSubtitlePopup: handlers.subtitle.close
 	};
 };
 
