@@ -360,6 +360,11 @@ Test native SyncPlay independently. Use a configured JellyWatchParty server for 
 
 ### Optional Breezyfin Home companion
 
+The development build at `e7acc86` and Home 0.5.23 passed the five
+[batch authorization checks](#batch-authorization-on-the-tv) on the C2.
+The version string 0.2.3 alone does not identify a compatible client.
+Confirm playback v2, one-use intents v1 and profile linking v3 before testing.
+
 Use the separate companion app or launch fixtures from [HOME_LAUNCH.md](./HOME_LAUNCH.md).
 These checks do not apply to ordinary built-in Home rows.
 
@@ -522,3 +527,24 @@ after the signed receipt and displays the actual results. Test an expired
 account, revocation during handoff, a mismatched key, failed storage, and
 client eviction. Check the original active account, playback and group
 membership before and after linking. Repeat a normal card launch.
+
+## Batch authorization on the TV
+
+Use three disposable profiles on one server. Keep the existing pairing.
+Record the active account and permissions before each check.
+
+1. Revoke the three grants. Link all three with automatic switching selected.
+   Save in Home. Verify the brief return to Breezyfin and three **Automatic** badges.
+2. Launch a card from each Home profile. Verify the matching playback account
+   and watch history without an account prompt.
+3. Revoke one grant. Repeat with consent and cancel before saving in Home.
+   The revoked account must still require confirmation. The other grants must remain.
+4. Renew all three with the option clear. Verify the same permission split
+   and confirm that the revoked account still prompts on playback.
+5. Check the approval text, codes, result badges and focus on **Done**.
+   Test Back, directional keys and the pointer across both app transitions.
+
+The five checks passed on the C2 with Home 0.5.23 and Breezyfin development
+commit `e7acc86`. The extra transition after Save was acceptable. This result
+covers the paired flow. Test first pairing, interrupted saves, partial failures
+and the full HDMI, audio and power sequence separately before release.

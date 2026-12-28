@@ -1,4 +1,11 @@
-# Home profile link v1
+# Home profile linking
+
+Use [v3](#batch-link-and-permission-confirmation-v3) for batch linking with
+optional playback permission. [Version 2](#batch-profile-link-v2) links
+multiple profiles without changing permissions. Version 1 links only the
+active account. [Playback v2](HOME_LAUNCH.md) has a separate version number.
+
+## Home profile link v1
 
 The proof of concept links one active Breezyfin account to Home. The user must
 start in Home on a trusted Jellyfin server. Use HTTPS where available. Apps
@@ -61,7 +68,7 @@ either app out when the other removes a profile.
 
 The manifest keeps the singular v1 field and adds
 `breezyfinProfileLinkVersions: [1, 2]`. The helper exposes the array only for
-Breezyfin. A new Home uses v2 when the array includes 2. A v1-only peer
+Breezyfin. Home uses v2 when the array includes 2 and v3 is unavailable. A v1-only peer
 continues to use the original flow. The same envelope, app IDs, normalized
 IDs and four-minute window apply to v2.
 

@@ -164,6 +164,6 @@ returned by the helper without comparing the codes on both screens.
 
 ## Independent profile authorization
 
-See [Home profile link v1](PROFILE_LINK.md). The launch inbox also accepts
+See [Home profile linking](PROFILE_LINK.md). The launch inbox also accepts
 profile requests. Profile requests must never start playback or change the
 active Breezyfin account.

@@ -54,7 +54,7 @@ SyncPlay without any of these integrations.
 
 | Integration | Additional functionality | Availability |
 | --- | --- | --- |
-| Breezyfin Home | Launch playback from the matching [Home v2 companion](HOME_LAUNCH.md) with account confirmation on mismatch | Not yet public |
+| Breezyfin Home | [Link profiles](PROFILE_LINK.md) and [start playback](HOME_LAUNCH.md) with confirmation or optional automatic account switching | Not yet public |
 | Breezyfin Jellyfin Plugin | Additional Home sections, Watchlist insights, Discovery, and Calendar | Not yet public |
 | JellyWatchParty | Watch-party rooms | Requires a compatible server integration |
 
@@ -212,7 +212,7 @@ Nowadays, I use AI assistance for a significant part of Breezyfin's development.
 
 I have experience with Python and basic HTML/CSS, but I do not claim expert knowledge of every system in this project. Breezyfin remains primarily a personal project that aims to provide a responsive Jellyfin client for webOS. As such, I'm often finding myself guiding the AI, verifying and testing the changes, and trying to prevent it from conquering the world. Reports, reviews, and specific improvement suggestions are welcome.
 
-### Confirmed playback from Breezyfin Home
+### Playback from Breezyfin Home
 
 Install the matching Home app and helper. Each card needs a one-use playback request.
 If verification fails, return to Home and select the card again.
@@ -220,7 +220,7 @@ If verification fails, return to Home and select the card again.
 Open **Settings → Integrations** to manage Breezyfin Home playback permissions
 on this TV. Select **Allow** for the active account or opt in when confirming
 a switch. **Revoke** removes one permission. **Revoke all permissions** covers
-all saved servers. Automatic switching defaults to Off. Linking a profile does not grant permission.
+all saved servers. Automatic switching defaults to Off. Linking alone does not grant permission.
 
 To enable automatic switches, select Breezyfin in Home → Settings → Media.
 Note the pairing code. In Breezyfin → Settings → Integrations, select
@@ -252,4 +252,6 @@ select **Allow automatic playback switching for selected profiles** to opt in.
 Compare the pairing code if prompted. Review the selected accounts and choose
 **Approve and allow**. Choose **Save profiles** in Home. Breezyfin opens briefly
 to verify the saved accounts. Home then displays each result. Leave the option
-clear to keep existing permissions unchanged.
+clear to keep existing permissions unchanged. Cancelling before Save adds no
+permissions. If Home shows **Unconfirmed**, check **Settings → Integrations**
+before retrying. The linked profile remains saved in Home.
