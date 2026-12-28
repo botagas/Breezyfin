@@ -740,8 +740,10 @@ const App = (props) => {
 		clearIntegrationPanelState(section);
 		switch (section) {
 			case 'home':
-				setHomePanelState(null);
-				setHomeResetToken((token) => token + 1);
+				if (currentView === 'home') {
+					setHomePanelState(null);
+					setHomeResetToken((token) => token + 1);
+				}
 				break;
 			case 'homeSection':
 				if (nextHomeSectionId) {
