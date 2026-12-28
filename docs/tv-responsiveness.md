@@ -230,6 +230,46 @@ media position and TV workload were not controlled across all runs. The shared
 shell resets the list between kinds. Do not infer persistent option reuse or
 attribute the timing difference to a single change.
 
+## Phase 32: panel survey
+
+The Phase 31 develop build ran on webOS 25 (Chromium 120, 1920 x 1080)
+with TestUser, Elegant, diagnostics enabled and the performance overlay off.
+The installed main bundle matched the packaged bundle. Tests used Normal
+mode unless specified. The inspector dispatched clicks and directional keys.
+Panel timings measure the first observed DOM target, not completed paint.
+Navigation timings measure two animation frames after key dispatch. They
+exclude physical remote latency. All times are in ms.
+
+| Route | Observation |
+| --- | --- |
+| Home, Recently Added | Eight RIGHT and eight LEFT inputs per warm run. Median delays: Normal 31, Performance 28, Performance+ 29, Normal 25. All 64 inputs moved focus. |
+| Movies | Six DOWN and six UP inputs per run at 480 ms intervals. First median 172, maximum 523. Repeat medians: Normal 132, Performance 38, Performance+ 26, Normal 137. All 48 repeat inputs moved focus. |
+| Favorites | First card at 902, 658 and 723. Fetch durations were 262, 191 and 210. Eight horizontal inputs moved focus with a median delay of 34. |
+| Watchlist and Calendar | Empty states at 400 and 443. The account had no entries for populated navigation tests. |
+| Search | Input to grid: 825 for `star` and 713 for `star w`, including debounce. Requests took 185 and 147. After each response, grid detection took 252 and 210. A separate run traversed indices 0, 6, 12, 18, 24 and back. |
+| Media Details | The subtitle control appeared at 535, 516 and 480. The first Home row returned at 434 and 504 without API requests. The longest return tasks took 405 and 472. |
+| Settings | Playback tab content changed at 273 and 209. Diagnostics took 309 and 285. Each switch produced one long task without an API request. |
+| Player | Four playing selector openings on muted DirectPlay. Median mount 168, focus 218 and close 356. All four DOWN and UP pairs returned to the starting option. |
+
+### Library pagination
+
+Start at index 0 in a three-column library. Move seven rows down and back.
+Compare request offsets with the loaded item count and `hasMore`. Shows
+requested offset 68 twice. Anime Shows requested offset 77 five times.
+A separate Anime Movies trace recorded offsets 0, 30 and five requests at
+39. The grid reported 39 items and `hasMore=false` during the extra requests.
+The installed request stack for a redundant fetch included the scroll-stop
+path in `MediaVirtualGrid`. The grid received new callbacks. The trace does
+not identify which layer used stale state. Check both focus and scroll-stop
+paths, including the first legitimate next page, before changing pagination.
+
+One longer Movies pass registered 13 focus changes for 14 inputs. The
+slower repeat registered all 14. A shorter Normal pass still had a median
+delay of 82 without API requests. Mode changes affect both visual effects
+and grid overhang. These results do not isolate either cost. Repeat the
+comparison after pagination is stable. The Home DOM returned to 687
+elements after the survey. DOM counts do not measure retained heap.
+
 ## Dense subtitle follow-up
 
 With English ASS enabled in The Apothecary Diaries S01E12, UI frame gaps reached
