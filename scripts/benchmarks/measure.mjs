@@ -30,6 +30,43 @@ function stats(values) {
 	return sorted.length ? [0.5, 0.95, 1].map(p => Math.round(sorted[Math.ceil(sorted.length * p) - 1])) : null;
 }
 
+// Count callbacks, not reciprocal gaps. A stalled second must still contribute a zero.
+export function callbackFps(gaps, ranges) {
+	let time = 0;
+	const timestamps = gaps.map(gap => {
+		if (!Number.isFinite(gap) || gap < 0) throw Error('Invalid callback gap');
+		time += gap;
+		return time;
+	});
+	let elapsedMs = 0, callbacks = 0, windows = 0, min = null, max = null;
+	let previousEnd = 0, left = 0, right = 0;
+	for (const [start, end] of ranges) {
+		if (!Number.isFinite(start) || !Number.isFinite(end) || start < previousEnd || end < start) {
+			throw Error('Invalid callback range');
+		}
+		previousEnd = end;
+		elapsedMs += end - start;
+		while (left < timestamps.length && timestamps[left] <= start) left++;
+		const first = left;
+		right = left;
+		// Sample full one-second windows every 100 ms and at the end of each direction.
+		for (let until = start + 1000; until <= end; until = Math.min(end, until + 100)) {
+			while (right < timestamps.length && timestamps[right] <= until) right++;
+			while (left < right && timestamps[left] <= until - 1000) left++;
+			const count = right - left;
+			min = min === null ? count : Math.min(min, count);
+			max = max === null ? count : Math.max(max, count);
+			windows++;
+			if (until === end) break;
+		}
+		while (right < timestamps.length && timestamps[right] <= end) right++;
+		callbacks += right - first;
+		left = right;
+	}
+	const avg = elapsedMs ? Math.round(callbacks * 10000 / elapsedMs) / 10 : null;
+	return {min, avg, max, callbacks, elapsedMs, windows};
+}
+
 // Unlike the strict round trip, keep sending Down when a previous destination is still pending.
 export async function burst({count = 16, pace = 160, settle = 950, control} = {}) {
 	const {valid, state, press} = inputRoute(control, count, pace);
@@ -124,7 +161,7 @@ async function timedPass({control, count, pace, hold, settle, horizontal = false
 		settled: control ? null : s.scroll === s.target && (!horizontal || s.horizontal === s.origin)
 	});
 	const down = {immediate: 0, late: 0}, up = {immediate: 0, late: 0};
-	const frames = [], tail = [], intervals = [];
+	const frames = [], tail = [], intervals = [], ranges = [];
 	const steps = [], origin = now(), at = Date.now();
 	let frame, previous = origin, collecting = frames, interrupted = false;
 	function tick() {
@@ -141,11 +178,12 @@ async function timedPass({control, count, pace, hold, settle, horizontal = false
 		if (interrupted || trace?.interrupted || !valid()) throw Error('Inactive session');
 	}
 	async function send(code, direction) {
-		let last;
+		let first, last;
 		for (let i = 0; i < count; i++) {
 			checkSession();
 			const target = (direction === down ? i + 1 : count - i - 1) * stride;
 			const start = now();
+			if (i === 0) first = start;
 			if (last !== undefined) intervals.push(start - last);
 			last = start;
 			press(code);
@@ -163,6 +201,7 @@ async function timedPass({control, count, pace, hold, settle, horizontal = false
 				});
 			}
 		}
+		ranges.push([first - origin, now() - origin]);
 	}
 	try {
 		frame = window.requestAnimationFrame(tick);
@@ -177,14 +216,15 @@ async function timedPass({control, count, pace, hold, settle, horizontal = false
 		collecting = tail;
 		await pause(settle);
 		checkSession();
+		const fps = callbackFps(frames, ranges);
 		if (trace) {
 			return {
-				count, pace, at, end, steps, turn, final: sample(state()),
+				count, pace, at, end, steps, turn, fps, final: sample(state()),
 				frames: frames.map(Math.round), tail: tail.map(Math.round)
 			};
 		}
 		return {
-			down, up, turn, final: state().index, actual: stats(intervals), frames: stats(frames),
+			down, up, turn, fps, final: state().index, actual: stats(intervals), frames: stats(frames),
 			gapsOver100: frames.filter(ms => ms > 100).length,
 			tailOver100: tail.filter(ms => ms > 100).length
 		};
@@ -297,7 +337,7 @@ export async function measure({count = 12, pace = 480, horizontal = false, contr
 	}
 	function tick() {
 		const t = now();
-		if (previous) frames.push(t - previous);
+		if (previous !== undefined) frames.push(t - previous);
 		previous = t;
 		sample();
 		raf = window.requestAnimationFrame(tick);
@@ -305,6 +345,7 @@ export async function measure({count = 12, pace = 480, horizontal = false, contr
 	const start = state();
 	if (control) document.addEventListener('focusin', sample, true);
 	tick();
+	const startedAt = previous;
 	try {
 		for (let i = 1; i <= 2 * count; i++) {
 			if (!valid()) throw Error('Inactive session');
@@ -338,6 +379,7 @@ export async function measure({count = 12, pace = 480, horizontal = false, contr
 		}
 		const end = state();
 		const result = {
+			fps: callbackFps(frames, [[0, now() - startedAt]]),
 			moves: focus.length, frames: stats(frames), focus: stats(focus), second: stats(second),
 			gapsOver100: frames.filter(t => t > 100).length, acknowledged: texture.length,
 			unbound, notDrawn, missing, late

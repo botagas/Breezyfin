@@ -242,6 +242,11 @@ ares-package --no-minify "$lab/app" --outdir "$lab"
 node --test scripts/benchmarks/*.test.mjs scripts/benchmarks/*/*.test.mjs
 ```
 
+For the [standalone glass Home lab](lightning-home.md), replace
+`scripts/benchmarks/lightning/lab.mjs` with `scripts/benchmarks/lightning/glass.mjs`
+in the bundle command. Keep both Lightning packages and notices. Expect
+`lightning-glass` in the inspector. Use a fresh output directory for each build.
+
 For each standalone DOM or hybrid control, use a clean temporary directory.
 Install only `esbuild@0.28.2` in that directory. Use the same commands,
 but omit the Blits and Renderer paths, Apache license and NOTICE copies.

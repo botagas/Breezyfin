@@ -48,6 +48,9 @@ must remain separate.
 
 ### Home
 
+These results use the earlier Home scene. See the [glass Home comparison](lightning-home.md)
+for the standalone Lightning scene and the optimized Breezyfin baseline.
+
 | View | Gap p95 / max (ms) | Dispatch p95 (ms) | Renderer PSS median / peak (MiB) |
 | --- | ---: | ---: | ---: |
 | Breezyfin | 50 / 86 | 11 | 50.5 / 59.5 |
@@ -147,6 +150,20 @@ and recovery. The TV run did not force a context loss.
    replacing it. Return to the original launcher and screen state.
 
 ### Interpret the measurements
+
+`matchedRoutes`, `roundTrip` and `measure` return an `fps` summary. These
+are animation callbacks per second, not displayed frames or video FPS.
+The benchmark counts callbacks before it rounds individual gaps. A pass
+excludes the lead-in, the turn hold and the idle tail. The continuous
+`measure` route has no hold. The separate `burst` probe does not add a
+frame observer during input.
+
+- Use `min` and `max` for full one-second windows, sampled every 100 ms
+  and at each direction's end. Do not span turns. No full window means
+  both fields are `null`. A full second with no callback counts as zero.
+- To pool `avg` across passes, divide the sum of `callbacks` by the sum of
+  `elapsedMs` and multiply by 1000. Do not average reciprocal intervals.
+  Keep the p95, maximum gap and missed targets next to the rates.
 
 - Gaps are rounded milliseconds between animation callbacks, including
   the lead and turn. Use nearest-rank p95 over pooled intervals. Do not

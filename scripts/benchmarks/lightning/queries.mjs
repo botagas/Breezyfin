@@ -1,4 +1,4 @@
-import {getLibraryChildItems, getLatestMediaItems, getNextUpItems, getResumeMediaItems} from '../../../src/services/jellyfin/libraryApi.js';
+import {getLibraryChildItems, getLatestMediaItems, getNextUpItems, getRecentlyAddedItems, getResumeMediaItems} from '../../../src/services/jellyfin/libraryApi.js';
 import {card} from './catalog.mjs';
 
 // The production query builders accept a service-shaped transport. Keep the
@@ -21,6 +21,17 @@ export function queries(session) {
 			return (cursor, size, abort) => getLibraryChildItems(
 				service(abort, true), library.Id, ['Movie'], size, cursor, {throwOnError: true}
 			);
+		},
+		async homePreview(signal, count) {
+			const api = service(signal);
+			const options = {throwOnError: true};
+			return Promise.allSettled([
+				getResumeMediaItems(api, count, 0, options),
+				getNextUpItems(api, count, 0, options),
+				getRecentlyAddedItems(api, count, 0, options),
+				getLatestMediaItems(api, ['Movie'], count, 0, options),
+				getLatestMediaItems(api, ['Series'], count, 0, options)
+			]);
 		},
 		async home(signal) {
 			const api = service(signal);

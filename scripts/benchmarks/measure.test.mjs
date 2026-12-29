@@ -1,7 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {clearImmediate, setImmediate} from 'node:timers';
-import {burst, domControl, matchedRoutes, measure, roundTrip, viewport} from './measure.mjs';
+import {burst, callbackFps, domControl, matchedRoutes, measure, roundTrip, viewport} from './measure.mjs';
+
+test('callback FPS weights active time and skips warm-up, holds and tails', () => {
+	const gaps = [100, ...Array(50).fill(20), 650, ...Array(50).fill(40), 30];
+	assert.deepEqual(callbackFps(gaps, [[100, 1100], [1750, 3750]]), {
+		min: 25, avg: 33.3, max: 50, callbacks: 100, elapsedMs: 3000, windows: 12
+	});
+});
+
+test('sliding windows keep stalls, repeated timestamps and a final partial stride', () => {
+	assert.deepEqual(callbackFps([20, 0, 1030], [[0, 1050]]), {
+		min: 1, avg: 2.9, max: 2, callbacks: 3, elapsedMs: 1050, windows: 2
+	});
+	assert.equal(callbackFps([20, 2000, 10], [[0, 2100]]).min, 0);
+	assert.equal(callbackFps([], [[0, 1000]]).max, 0);
+});
+
+test('short directions never create a cross-turn FPS window', () => {
+	assert.deepEqual(callbackFps([250, 250, 1500, 200], [[0, 500], [2000, 2500]]), {
+		min: null, avg: 3, max: null, callbacks: 3, elapsedMs: 1000, windows: 0
+	});
+	assert.equal(callbackFps([], []).avg, null);
+	assert.throws(() => callbackFps([-1], [[0, 1000]]), /gap/);
+	assert.throws(() => callbackFps([], [[100, 200], [150, 300]]), /range/);
+});
 
 function inspector(t) {
 	const listeners = new Set(), frames = new Map();
@@ -210,6 +234,7 @@ test('the Movies matrix measures each direction, interval and artwork signal wit
 		assert.deepEqual(after, {index: target, ready: true, settled: null});
 	}
 	assert.ok(passes.every(p => p.frames.length && p.tail.length && p.final.index === 0));
+	assert.ok(passes.every(p => p.fps.callbacks <= p.frames.length && p.fps.elapsedMs > 0));
 });
 
 test('the Home lab trace samples the selected slot without copying session data', async t => {

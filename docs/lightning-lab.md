@@ -7,6 +7,9 @@ webOS 25 test TV with Chromium 120. Keep the dependencies and generated IPK
 outside the repository. Check the package ID `com.breezyfin.lab.lightning`
 before installation. Do not replace `com.breezyfin.app`.
 
+The [glass Home comparison](lightning-home.md) uses a separate entry point
+with the same disposable lab ID. That build has no Library or playback action.
+
 ## Recommendation
 
 Keep the Enact app and the existing playback path. The follow-up
