@@ -74,6 +74,9 @@ geometry.
 
 Keep inspector drivers in `scripts/benchmarks/`. Do not import benchmark
 code into `src/` or ship test bundles in `dist/`.
+Keep [renderer experiments](docs/rendering-candidates.md) in the same
+benchmark directory. The [Lightning Lab](docs/lightning-lab.md) builds
+outside the Enact app with separate dependencies and a separate package ID.
 The [browsing measurements](docs/browse-motion.md) describe the original
 test builds. Current builds use the [Library grid profile](HELPERS.md#getlibrarygridprofile)
 and [Home toolbar motion](HELPERS.md#usehometoolbarmotion). Neither requires

@@ -1,0 +1,9 @@
+{
+  "id": "com.breezyfin.lab.lightning",
+  "version": "0.0.2",
+  "vendor": "Breezyfin",
+  "type": "web",
+  "main": "index.html",
+  "title": "Breezyfin Lightning Lab",
+  "icon": "icon.png"
+}

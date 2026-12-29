@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https: http: blob:; media-src https: http: blob:; font-src data:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>Breezyfin Lightning Lab</title>
+<style>
+body{margin:0;overflow:hidden;background:#101821;color:#f5fbff;font:32px sans-serif}
+canvas,video{position:absolute;inset:0;width:100vw;height:100vh}
+video{background:#000}
+form{position:absolute;z-index:2;inset:0;background:#101821f7;padding:15vh 16vw}
+input,button{box-sizing:border-box;font:inherit;color:inherit;background:#20313e;border:2px solid #536a79;padding:24px;border-radius:16px}
+input{display:block;width:100%;margin:30px 0}
+:focus{outline:4px solid #8de5cc}
+</style>
+</head>
+<body>
+<form id="server" hidden>
+<label for="address">Quick Connect · TestUser only</label>
+<input id="address" type="url" autocomplete="off" placeholder="Jellyfin server URL" required>
+<button type="submit">Connect</button> <button type="button" id="cancel">Cancel</button>
+<p>The lab keeps the login in memory. Use Sign out before leaving.</p>
+</form>
+<script src="lab.js"></script>
+</body>
+</html>

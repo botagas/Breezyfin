@@ -165,6 +165,18 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   The checks cover the inspector input driver and the compiled poster styles.
   Use the [TV procedure](docs/browse-motion.md#procedure) to check actual navigation.
 
+### Standalone renderer experiments
+
+- When changing the lab, run `node --test scripts/benchmarks/*.test.mjs scripts/benchmarks/*/*.test.mjs`.
+  Build the [separate lab package](docs/rendering-candidates.md#build-and-test).
+  Check that the normal app has no lab assets or framework dependencies.
+- Follow the [live TV procedure](docs/lightning-lab.md) with TestUser. Check
+  Quick Connect cancellation, paging, focus, artwork, Back, suspension and sign-out.
+  Compare the same input routes in Breezyfin and the Lightning and DOM lab
+  builds. Run [input bursts](docs/lightning-lab.md#input-bursts) separately.
+  Record actual input spacing and the final index. Keep interrupted or
+  incorrect routes separate from successful timing samples.
+
 ### Settings help and pickers
 
 - Open technical setting help with pointer and 5-way input in Classic and Elegant.

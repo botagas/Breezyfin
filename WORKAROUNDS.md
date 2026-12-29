@@ -491,3 +491,23 @@ alignment override if the compact window retains both neighbors without it.
 **Validation:** Compare [separate presses and held input](docs/browse-motion.md)
 on TV. Check stale selection, boundaries, pointer takeover and cancellation
 after a query change or panel exit.
+
+## WA-016: Object URLs in the standalone Lightning Lab
+
+**Status:** Experiment only. The Enact application does not use this workaround.
+
+**Constraint:** Lightning Renderer 3.14.0 resolves `blob:` image URLs as relative
+package files under `file:`. Successful image requests and browser decodes do
+not prove that the renderer received the image.
+
+**Implementation:** The [lab platform](scripts/benchmarks/lightning/platform.mjs)
+passes object URLs directly to the renderer fetch and bitmap decoder. The
+standard platform handles all other sources. Keep the adapter local to the lab.
+
+**Removal condition:** Remove the adapter when the unmodified platform handles
+object URLs from a packaged webOS app, or when the experiment ends.
+
+**Validation:** Run the [artwork tests](scripts/benchmarks/lightning/artwork.test.mjs).
+Use the [live TV procedure](docs/lightning-lab.md) to check texture acknowledgements
+and visible artwork after card recycling. An HTTP development server alone
+cannot reproduce the package URL resolution.
