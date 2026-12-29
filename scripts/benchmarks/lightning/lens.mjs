@@ -4,9 +4,13 @@ import {inputs, posterShader} from './home-shaders.mjs';
 
 // One scene texture. Only fragments in a button's bounds sample the surrounding image.
 function boxes(list) {
-	return list.map(([, x, y, w, h]) => {
+	return list.map(([, x, y, w, h], i) => {
+		// Adjacent circular controls have a four-pixel gap but ten-pixel shadows.
+		const next = list[i + 1];
+		const gap = next && next[2] === y ? next[1] - (x + w) : Infinity;
+		const split = gap >= 0 && gap < 20 ? 'px.x < ' + (x + w + gap / 2).toFixed(2) + ' && ' : '';
 		const vec = (a, b) => 'vec2(' + a.toFixed(2) + ',' + b.toFixed(2) + ')';
-		return `if (all(lessThan(abs(px - ${vec(x + w / 2, y + h / 2)}), ${vec(w / 2 + 10, h / 2 + 10)}))) {
+		return `if (${split}all(lessThan(abs(px - ${vec(x + w / 2, y + h / 2)}), ${vec(w / 2 + 10, h / 2 + 10)}))) {
 			p = px - ${vec(x + w / 2, y + h / 2)};
 			size = ${vec(w / 2, h / 2)};
 		}`;
@@ -23,6 +27,11 @@ const frost = `
 	).join('\n')}
 `;
 
+const headingShade = `
+	float shade = (1. - smoothstep(188.,445.,px.x)) * (1. - smoothstep(78.,154.,px.y));
+	base = mix(base,vec3(.024,.039,.067),.68 * shade);
+`;
+
 const lens = (list, live) => inputs + `
 vec3 sampleAt(vec2 offset) {
 	return texture2D(u_texture,v_textureCoords + offset / vec2(1920.,-1080.)).rgb;
@@ -30,6 +39,7 @@ vec3 sampleAt(vec2 offset) {
 void main() {
 	vec2 px = v_nodeCoords * vec2(1920.,1080.);
 	vec3 base = sampleAt(vec2(0.));
+	${list === toolbar ? headingShade : ''}
 	vec2 p, size;
 	${boxes(list)}
 	float radius = min(size.x,size.y);
@@ -42,7 +52,7 @@ void main() {
 	${live ? frost : 'vec3 rgb = base * .48;'}
 	float luma = dot(rgb, vec3(.2126,.7152,.0722));
 	vec3 saturated = mix(vec3(luma),rgb,1.16);
-	vec3 glass = mix(vec3(.063,.093,.145), saturated, .80 - .53 * smoothstep(.08,.59,luma));
+	vec3 glass = mix(vec3(.063,.093,.145), saturated, .80 - .53 * smoothstep(.08,.59,luma) - .06 * smoothstep(.62,1.,luma));
 	float light = dot(n,vec2(-.49,-.87));
 	float angle = p.y / size.y;
 	float shine = pow(max(light,0.),4.) + .55 * pow(max(-light,0.),8.);

@@ -67,6 +67,22 @@ separate live-lens horizontal test passed all 64 steps. The small
 differences do not establish a shader winner. The [Home-only results](lightning-home.md)
 do not predict the cost of the combined scene.
 
+### Browser contrast check
+
+The TV runs above and below used the first lens. A later browser test
+found two defects with a white poster behind the toolbar. The page title
+had no dark backing. The shadow for one circular control could cover
+the left edge of the next control.
+
+The revised lens adds a soft fade under the heading. Adjacent controls
+split overlapping shadow regions at the midpoint. The lens also reduces
+the contribution from very bright artwork. The reference style and input
+targets did not change. The [smoke test](../scripts/benchmarks/lightning/shell-smoke.mjs)
+samples the composited output beside the title and inside each icon on
+a white card. The test failed on the original lens and passed with the
+revision in live and tint-only modes. A pixel sample does not certify
+contrast. Repeat the visual and timing checks on hardware.
+
 ## Cross-panel results
 
 The first route ran four cycles of four rows down and back at a target

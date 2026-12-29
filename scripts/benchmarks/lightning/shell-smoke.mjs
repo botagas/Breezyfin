@@ -120,7 +120,7 @@ try {
 	await page.evaluate(() => window.lightningLab.reset());
 	await wait(() => window.lightningLab.state().phase === 'offline');
 	assert.equal((await state()).preload, false);
-	await page.evaluate(() => { window.labTest.stripes = true; window.lightningLab.connect('https://test.invalid'); });
+	await page.evaluate(() => { window.labTest.pattern = 'stripes'; window.lightningLab.connect('https://test.invalid'); });
 	await ready('home');
 	for (const [style, mode] of [['lens','live'], ['reference','live'], ['lens','static']]) {
 		await page.evaluate(([s, m]) => {
@@ -130,19 +130,50 @@ try {
 		await snap(style + '-' + mode);
 	}
 	await page.evaluate(() => window.lightningLab.reset());
-	assert.deepEqual(await page.evaluate(() => [window.labTest.logout, window.labTest.bad, document.querySelectorAll('video').length]), [2,0,0]);
+	await wait(() => window.lightningLab.state().phase === 'offline');
+	await page.evaluate(() => { window.labTest.pattern = 'white'; window.lightningLab.connect('https://test.invalid'); });
+	await ready('home');
+	await key('ArrowDown');
+	await key('ArrowDown');
+	await ready('home');
+	for (const mode of ['live','static']) {
+		await page.evaluate(m => window.lightningLab.setGlass(m), mode);
+		await page.waitForTimeout(450);
+		await brightHeader(page);
+	}
+	await page.evaluate(() => window.lightningLab.reset());
+	assert.deepEqual(await page.evaluate(() => [window.labTest.logout, window.labTest.bad, document.querySelectorAll('video').length]), [3,0,0]);
 	assert.deepEqual(errors, []);
 	console.log('Shell: navigation, cancellation, cache, styling and sign out passed');
 } finally {
 	await browser.close();
 }
 
+async function brightHeader(page) {
+	// Read the composited WebGL output, not the shader's requested color.
+	const png = await page.screenshot({clip: {x: 0, y: 0, width: 1920, height: 128}});
+	const pixels = await page.evaluate(async data => {
+		const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+		const image = await window.createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+		const ctx = document.createElement('canvas').getContext('2d');
+		ctx.canvas.width = image.width;
+		ctx.canvas.height = image.height;
+		ctx.drawImage(image, 0, 0);
+		image.close();
+		const light = x => ctx.getImageData(Math.floor(x / 2), 32, 1, 1).data[1];
+		return {poster: light(430), besideTitle: light(65), icons: [1495, 1584, 1673, 1762].map(light)};
+	}, png.toString('base64'));
+	assert.ok(pixels.poster > 220, 'White card must be behind the header');
+	assert.ok(pixels.besideTitle < 128 && pixels.icons.every(value => value < 150),
+		'The title and each icon need a dark backing: ' + JSON.stringify(pixels));
+}
+
 async function comparePreload(page) {
 	const expected = movieOrder(['0','1','2']);
 	for (const enabled of [false, true, true, false]) {
-		const result = await page.evaluate(async ({enabled, expected}) => {
-			if (!window.lightningLab.setPreload(enabled)) throw Error('Preload change requires idle Home');
-			return window.RouteCompare.compare({expected, cycles: 1, depth: 10, pace: 160});
+		const result = await page.evaluate(async params => {
+			if (!window.lightningLab.setPreload(params.enabled)) throw Error('Preload change requires idle Home');
+			return window.RouteCompare.compare({expected: params.expected, cycles: 1, depth: 10, pace: 160});
 		}, {enabled, expected});
 		const [check] = result.checkpoints;
 		assert.equal(result.events.length, 31);
@@ -194,10 +225,13 @@ function fakeServer() {
 		ctx.fillRect(x, 0, 15, 540);
 	}
 	const stripes = blob();
+	ctx.fillStyle = '#ffffff';
+	ctx.fillRect(0, 0, 960, 540);
+	const patterns = {stripes, white: blob()};
 	const names = ['After Sundown', 'The Inland Sea', 'Trail of Light', 'Northern Skies', 'Coastline', 'Distant Signals'];
 	const film = i => ({Id: String(i), Name: names[i % names.length], Type: 'Movie', ProductionYear: 2026,
 		BackdropImageTags: ['tag'], ImageTags: {Primary: 'tag'}, UserData: {PlayedPercentage: 30}});
-	window.labTest = {bad: 0, logout: 0, delay: 0, stripes: false, logo: false};
+	window.labTest = {bad: 0, logout: 0, delay: 0, pattern: '', logo: false};
 	const state = window.labTest;
 	window.fetch = async (url, opts) => {
 		const path = url.pathname;
@@ -210,7 +244,7 @@ function fakeServer() {
 		if (opts.method !== 'GET') throw Error('Unexpected write');
 		if (path.includes('/Images/')) {
 			const i = Number(path.split('/')[2]) || 0;
-			return new Response(await (state.stripes ? stripes : art[i % art.length]));
+			return new Response(await (patterns[state.pattern] || art[i % art.length]));
 		}
 		if (path === '/Users/fake/Views') return reply({Items: [{Name: 'Movies', CollectionType: 'movies', Id: 'films'}]});
 		if (path.startsWith('/Users/fake/Items/') && path !== '/Users/fake/Items/Resume') {
