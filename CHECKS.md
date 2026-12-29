@@ -53,6 +53,10 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 - Fail the preferred image format and alternate URLs. Check the loading hint,
   final placeholder and successful image reveal after grid reuse.
 - In Library, move seven rows down and back with 5-way input and the pointer wheel.
+  Check resting, focused and hovered landscape cards in both themes and all
+  performance modes. Verify the focus border, placeholder, status badges and
+  progress bar. No overlay may escape the image. Verify portrait cards retain
+  their rounded images.
   Verify that the next page loads near the boundary and that requests stop after a
   short final page. Change the library during a request. Check focus, image loading
   and empty rows on fast reversals in all modes. In both themes, verify that the
@@ -81,6 +85,57 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   verify that an unhandled Back still reaches the platform.
   A fast append must not flash a spinner. Delay a page response and confirm that
   the spinner appears, then clears on completion, query change or panel exit.
+  Record the active [Library grid profile](HELPERS.md#getlibrarygridprofile).
+  Compare Library image requests with mounted URLs. Reverse direction, switch
+  queries, open filters and exit while artwork loads. Verify wheel and remote
+  navigation, fallback images and no stale artwork or speculative requests.
+- On a single row of three results, focus the middle card and press Down,
+  then OK. The focused card must open without waiting for a timeout.
+  With an incomplete last row, move down from a missing column. If focus
+  moves diagonally, reverse with separate Up presses. Each full row must
+  keep the column of the last card.
+- Follow the [Library comparison](docs/browse-motion.md#library-window-comparison).
+  Use the same TestUser query, theme, backdrop profile and performance mode.
+  Record webOS, Chromium and the browser's memory bucket if available.
+  Test 16 separate presses, one held key,
+  reversals and movement across a page append. Compare actual focus with the
+  expected card. Record image readiness and motion after release separately.
+  During rapid round trips, distinguish an empty viewport from a visible
+  card with pending artwork. Reverse direction before the next frame and
+  confirm that the previous destination does not take focus.
+  The inspector must not count a screensaver wake key as a movement.
+  Press OK during delayed focus. The old card must not open. With the remote
+  cursor visible, point to a different column before scrolling stops.
+  Confirm focus stays on that card. An inspector mouse event with a hidden
+  cursor does not verify physical takeover. Test filters, Back and restoration.
+  In both themes and all modes, check all four poster corners before and
+  after focus, pointer hover, loading and slot reuse. The focus border,
+  progress and status badges must stay inside the artwork.
+  Static Library surfaces must not switch filters during movement.
+  On Home, check that Elegant glass returns after scrolling stops. Classic
+  and Performance+ must not start a motion timer.
+- Compare Up and Down targets at keydown before and after the Library window
+  change. Record immediate, next-interval and final focus separately. Check
+  100 and 160 ms reversals, page append, and memory after 30 seconds idle.
+  Follow the [matched runs](docs/browse-motion.md#library-window-comparison) for the
+  compact and balanced windows. Repeat after reopening Library. Compare
+  callback gaps during input and after release separately from focus latency.
+  On a separate geometry pass, check image bounds, completion, current source
+  and opacity. An instant poster must keep the loading hint until load or
+  fallback. A recycled card must not reveal the previous item.
+  Check all columns. The focused card must fit inside the viewport after
+  the turn and return. A loaded neighbor must not hide a missing target.
+  Verify the layered window on eligible TVs. Lower or missing memory
+  values must not increase the mode's overhang or enable the hint.
+  Inspect computed `will-change` on images and card shells. Verify that
+  the image hint stops during filters, panel exit and runtime suspension.
+  Check system screensaver blur separately from app suspension. The TV can
+  remove focus while the document remains visible.
+  Repeat after wake. Keep geometry probes out of the timing runs.
+- In Library, Favorites and Home View More, open media filters in each mode.
+  With 5-way input, Back must restore focus to the trigger without applying
+  a draft. Done must apply a changed selection once. In Performance+, check
+  both actions without a CSS transition. Verify navigation after dismissal.
 - Test 19 and 20 options including Off. Open a large Player list paused and playing.
   Navigate beyond the viewport and back with pointer and 5-way. Check long labels,
   selection, Off, Back and reopening. Verify both themes and all performance modes.
@@ -103,6 +158,12 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Record explicitly when the measurement requires an overlay.
 - Verify idle screensaver activation during browsing, suppression during playback,
   and dismissal with the remote without activating the underlying control.
+
+### Browse performance checks
+
+- Run `node --test scripts/benchmarks/measure.test.mjs scripts/benchmarks/library/clipping.test.mjs`.
+  The checks cover the inspector input driver and the compiled poster styles.
+  Use the [TV procedure](docs/browse-motion.md#procedure) to check actual navigation.
 
 ### Settings help and pickers
 

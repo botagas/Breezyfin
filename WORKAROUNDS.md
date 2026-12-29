@@ -413,11 +413,18 @@ class instance. On ref detachment it resumes the instance's own Pause token and
 removes that instance's key listener. Never call global Spotlight resume or
 simulate an onHide callback during unmount. Normal dismissal still belongs to Sandstone.
 
+Performance+ disables CSS transitions. A mounted media filter popup cannot
+rely on a transition-end event in that mode. `MediaFilterControls` uses
+Sandstone's `noAnimation` option so the normal hide handler can restore
+the trigger and apply a pending selection. This is separate from cleanup
+on unmount.
+
 **Removal condition:** Remove the adapter when the installed Sandstone version
 cleans up interrupted transitions. Recheck the class ref contract on upgrades.
 
 **Validation:** Run the BreezyPopup regression tests and the rapid Details-to-Player
 navigation check in `CHECKS.md`. Another pause owner must remain paused.
+In Performance+, verify Back and Done in media filters with no transition event.
 
 ## WA-013: Standalone Lightweight drawing worker
 
@@ -448,3 +455,39 @@ routes both phases without duplicate navigation.
 
 **Validation:** Open a movie on an appended Library page. Press and release
 Back. Focus must remain on that movie. Repeat with an open popup.
+
+## WA-015: Overlapping Library key presses
+
+**Status:** Active for the [optimized Library profile](HELPERS.md#getlibrarygridprofile).
+
+**Constraint:** Sandstone 2.9.13 can receive several separate Down presses
+on the same focused grid item before the next row mounts. Each event then
+requests the same row. This differs from intentional held-key filtering.
+
+**Implementation:** [Grid destination tracking](HELPERS.md#usegriddestination)
+uses the native stride and one pending destination. The grid requests focus
+through `cbScrollTo` without a second animation. An instant scroll to an
+unmounted card can move all current cards outside the viewport. The grid
+defers that request by one animation frame. The grid must not simulate
+key repeats or select a card before focus arrives. Sandstone stops an
+accepted movement in its grid handler. An unhandled direction that bubbles
+out of the grid must not block OK. On pointer takeover,
+Sandstone can still hold an index for an unmounted row. The hook uses the
+pointer card to replace that index and restores the current scroll position.
+
+Enact places `floor(overhang / 2)` extra rows before the visible rows.
+At exact row boundaries, a one-row overhang does not preload the preceding
+row. The [layered profile](docs/browse-motion.md) uses two extra rows in
+Library only. With one spare row, the hook asks Enact to center rapid
+landscape jumps below the first row. The preceding row can then intersect
+the viewport. Enact clamps the offset on small viewports. Reversals can
+still outrun recycling. Keep the unmounted-card guard.
+
+**Removal condition:** Remove the hook when the native grid reaches the
+requested destinations without trailing input on all enabled profiles.
+Recheck `stickTo` and `disallowNegativeOffset` on Enact upgrades. Remove the
+alignment override if the compact window retains both neighbors without it.
+
+**Validation:** Compare [separate presses and held input](docs/browse-motion.md)
+on TV. Check stale selection, boundaries, pointer takeover and cancellation
+after a query change or panel exit.

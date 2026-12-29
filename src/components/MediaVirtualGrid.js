@@ -5,6 +5,7 @@ import ri from '@enact/ui/resolution';
 
 import {SCROLLER_OVERSCROLL_EFFECT_OFF} from '../constants/scroller';
 import {useCommittedCallback} from '../hooks/useCommittedCallback';
+import {useGridDestination} from '../hooks/useGridDestination';
 import {usePerformanceMode} from '../hooks/usePerformanceMode';
 import {useWheelScrollSpotlightPause} from '../hooks/useWheelScrollSpotlightPause';
 import {useRuntimeDiagnosticsEnabled} from '../hooks/useRuntimeDiagnostics';
@@ -69,6 +70,7 @@ const MediaVirtualGrid = ({
 	disableFocusScale = true,
 	overhang,
 	deferOverhang = false,
+	trackVerticalDestination = false,
 	overscrollEffectOn = SCROLLER_OVERSCROLL_EFFECT_OFF,
 	cbScrollTo,
 	...rest
@@ -87,6 +89,11 @@ const MediaVirtualGrid = ({
 		? Math.max(0, Math.trunc(overhang))
 		: getVirtualGridOverhang(performanceMode);
 	const resolvedOverhang = deferRows ? 0 : requestedOverhang;
+	const {registerItem, handlers: destination} = useGridDestination({
+		enabled: trackVerticalDestination && isActive,
+		centerJumps: variant === MEDIA_VIRTUAL_GRID_VARIANTS.LANDSCAPE && resolvedOverhang === 1,
+		items, getItemId, queryKey, scrollToRef
+	});
 	const metrics = useMemo(() => getMediaVirtualGridMetrics(variant), [variant]);
 	// Sandstone can retain a scroll listener across page and query changes.
 	const requestLoadMore = useCommittedCallback((lastVisibleIndex) => {
@@ -109,8 +116,9 @@ const MediaVirtualGrid = ({
 	const childProps = useMemo(() => ({
 		...itemRendererProps,
 		items,
+		...(registerItem && {onVirtualItemMount: registerItem}),
 		onVirtualItemFocusEvent: handleItemFocusEvent
-	}), [handleItemFocusEvent, itemRendererProps, items]);
+	}), [handleItemFocusEvent, itemRendererProps, items, registerItem]);
 	const captureScrollTo = useCallback((scrollTo) => {
 		scrollToRef.current = scrollTo;
 		cbScrollTo?.(scrollTo);
@@ -159,6 +167,7 @@ const MediaVirtualGrid = ({
 
 	return (
 		<div
+			{...destination}
 			className={`${css.container} ${disableFocusScale ? css.disableFocusScale : ''}`}
 			data-bf-grid-overhang={resolvedOverhang}
 		>

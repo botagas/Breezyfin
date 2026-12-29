@@ -25,6 +25,8 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
 - Reuse `src/components/BreezyLoadingOverlay.js` instead of panel-specific loading spinners. It renders the shared three-stroke gust animation in Normal/Performance modes and the same strokes statically in Performance+.
 - Keep developer-only diagnostics UI shared (for example `src/components/DebugErrorMenu.js`) instead of per-panel debug menu clones.
 - Reuse `MediaFilterControls` for Library-like filter trigger/popup UI instead of duplicating filter popup markup in each panel.
+  The component passes `noAnimation` to Sandstone in Performance+ only.
+  Sandstone must complete the hide lifecycle even when CSS disables transitions.
 - Reuse `MediaBrowseControls` for browse input and filter-trigger surfaces, and wrap it in `MediaBrowseOverlay` so Search, Library, Home View More, and Favorites share the same overlay placement and reserved-results spacing.
 - Reuse `MediaVirtualGrid` for uniform Search, Favorites, Library, and Home View More
   result grids. Panels own server paging and cached query state. The wrapper owns Enact
@@ -34,6 +36,11 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
   or an inactive panel cancels the previous indicator.
   Search uses `deferOverhang` to omit the extra row until focus or scrolling.
   Restoration must start with the requested overhang.
+  The [layered Library profile](HELPERS.md#getlibrarygridprofile) passes
+  `overhang={2}` through `PanelLandscapeVirtualGrid`. Other profiles retain
+  the mode's existing window. With destination tracking enabled, a landscape
+  grid with one extra row centers rapid jumps below the first row.
+  The shared grid defaults do not change.
 - Reuse `MediaPanelBackdrop` for media-driven panel atmosphere. Pass a representative item
   and, when available, an explicit provider image URL.
 - The component tries low-resolution, preblurred Jellyfin backdrop, parent, and primary
@@ -120,6 +127,12 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
 - Toolbar library selection uses the shared `popupSurface` as its only glass/backdrop composition. Keep theme-specific library button states, but do not stack extra distortion or backdrop-filter layers inside the popup because pointer/focus repaint cost is significant on TVs.
 - Use `MediaVirtualGrid` for uniform result grids that can become long. Do not add custom
   row navigation, pointer/5-way mode splitting, DOM card queries, or pagination sentinels.
+- The experimental `trackVerticalDestination` prop requires stable `data-item-id`
+  and `data-index` values on the same focus target. Only Library enables the prop.
+  `PanelPosterMediaCard` registers its committed index and item ID through
+  `onVirtualItemMount`. Its layout effect removes the registration when
+  the grid recycles or unmounts the card.
+  Update the focused item ID on actual focus, not on a scroll request.
 - Preserve Enact renderer props such as `index`, `data-index`, and the remaining item props.
   The owning panel must cache loaded pages and the focused item ID.
 - Keep card items immutable. Library uses a committed click handler so a page

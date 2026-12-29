@@ -298,6 +298,69 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
   The hook clears pending timers when disabled or unmounted.
 - `MediaRow` uses the hook for Home, Watchlist, and Calendar. Media Details uses the same hook for sideways episodes.
 
+### `useGridDestination`
+
+- File: `src/hooks/useGridDestination.js`
+- Only the optimized [Library profile](#getlibrarygridprofile) enables tracking. The grid
+  observes a native vertical focus change to learn the row size. Down onto
+  the last card can be diagonal, so the hook cannot use that distance.
+  A direction that bubbles out of Sandstone clears the pending move so an
+  unhandled boundary press does not block OK. If another
+  separate press arrives before focus, the grid requests the next index
+  through Sandstone's scroll callback. After native moves establish and
+  confirm the stride, the hook can also advance immediately for separate
+  same-direction presses less than 360 ms apart. The hook requires a key
+  release between presses. It keeps one destination, not a queue.
+- The grid passes `registerItem` to each card as `onVirtualItemMount`.
+  The hook compares the committed index and item ID with the destination.
+  When they do not match, the hook defers the instant request by one
+  animation frame. A new move replaces the request. Cancellation also
+  cancels the frame. The hook does not query the DOM for mounted cards.
+- The hook must not commit focus, select a stale card or override key repeats.
+  A reversal starts from actual focus. Pointer input, window blur, a hidden
+  document, resize, panel exit, query changes and replacement of either item invalidate the move.
+  An append with stable IDs preserves the move. An unanswered request expires
+  after 1600 ms without replay.
+- The [balanced Library window](docs/browse-motion.md) is independent of
+  destination tracking. Mounting a preceding row does not replace the identity
+  check or the one-frame guard.
+- `MediaVirtualGrid` sets `centerJumps` for a landscape grid with one
+  overhang row. When tracking is active, rapid jumps below the first row
+  request `stickTo: 'center'` and `disallowNegativeOffset: true`. Enact
+  calculates the position. A change to this policy cancels pending work.
+  Keep the first row and focus restoration start-aligned. A pointer
+  handoff must preserve the current scroll position.
+
+### `useHomeToolbarMotion`
+
+- File: `src/views/home-panel/hooks/useHomeToolbarMotion.js`
+- Attach `onScrollCapture` to Home. Descendant scroll events set
+  `data-bf-browse-motion` on that panel until 580 ms after the last scroll.
+  A reset, inactivity or unmount must clear the attribute and timer.
+  Classic, Performance+ and engines without backdrop filters do not start a timer.
+
+### `getLibraryGridProfile`
+
+- File: `src/views/library-panel/utils/libraryGridProfile.js`
+- Library reads the existing runtime capabilities and the browser's
+  `navigator.deviceMemory` value once per mount. The optimized profile
+  requires webOS 25 or newer and Chromium 120 or newer. It uses static
+  surfaces, instant poster reveal and [vertical destinations](#usegriddestination).
+- A finite numeric memory value of at least 2 also enables the two-row
+  overhang and [image hints](#uselibraryimagelayers). The reported bucket
+  does not measure free memory. Lower or unknown values retain the
+  mode's normal overhang without hints. This policy must not trigger
+  additional image requests, change playback capabilities or alter saved settings.
+
+### `useLibraryImageLayers`
+
+- File: `src/views/library-panel/hooks/useLibraryImageLayers.js`
+- Attach the returned ref to the stable Library results container.
+  The layered profile enables the image hint attribute
+  while the panel is active, visible and focused. A window blur can occur
+  without a visibility change. Remove the hint on either event and resync
+  on return. Do not register listeners on individual cards.
+
 ### `useLibraryPagination`
 - File: `src/views/library-panel/hooks/useLibraryPagination.js`
 - Purpose: panel-local pagination flow for Library:
@@ -311,11 +374,12 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
 ### `useMediaFilterState`
 - File: `src/hooks/useMediaFilterState.js`
 - Purpose: shared state controller for Library-like media filters:
-  - cached active filter ids
-  - popup draft filter ids
-	  - popup first focus
-	  - staged apply/reset/close behavior, committing changed filters only after Popup `onHide`
-	  - cached-state wrapping for panels that persist filters with scroll state
+  - cached active filter IDs
+  - popup draft filter IDs
+  - popup first focus
+  - apply, reset and close behavior. Commit changed filters only on popup
+    `onHide`, including the immediate Performance+ path.
+  - cache snapshots for panels that persist filters with scroll state
 - Use with:
   - `MediaFilterControls` for the trigger/popup UI.
   - `MEDIA_FILTER_OPTIONS` and `mediaItemMatchesFilters` for shared filter semantics.

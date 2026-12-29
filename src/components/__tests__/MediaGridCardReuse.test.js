@@ -11,6 +11,23 @@ jest.mock('../../utils/mediaItemUtils', () => ({
 	hasStartedWatching: () => false
 }));
 
+it('registers only the current item for each mounted Library slot', () => {
+	const cards = new Map();
+	const register = (index, id) => {
+		cards.set(index, id);
+		return () => cards.delete(index);
+	};
+	const card = (index, id) => (
+		<PanelPosterMediaCard index={index} item={{Id: id, Name: id}} onVirtualItemMount={register} />
+	);
+	const {rerender, unmount} = renderWithBreezyfin(card(3, 'first'));
+	expect([...cards]).toEqual([[3, 'first']]);
+	rerender(card(15, 'second'));
+	expect([...cards]).toEqual([[15, 'second']]);
+	unmount();
+	expect(cards.size).toBe(0);
+});
+
 it.each([['Search', SearchResultCard], ['Library', PanelPosterMediaCard]])(
 	'%s skips unchanged artwork but updates a recycled card and its events', (_, Card) => {
 		getPosterCardImageUrls.mockClear();

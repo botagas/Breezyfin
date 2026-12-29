@@ -72,6 +72,13 @@ A/B performance and navigation tests. Despite its name, `current` identifies the
 comparison path. The flag does not select header geometry; the active theme owns that
 geometry.
 
+Keep inspector drivers in `scripts/benchmarks/`. Do not import benchmark
+code into `src/` or ship test bundles in `dist/`.
+The [browsing measurements](docs/browse-motion.md) describe the original
+test builds. Current builds use the [Library grid profile](HELPERS.md#getlibrarygridprofile)
+and [Home toolbar motion](HELPERS.md#usehometoolbarmotion). Neither requires
+a build flag or a new saved preference.
+
 Quick quality audit command:
 
 - `npm run audit` (runs all repository audit scripts)
@@ -483,6 +490,9 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   `src/components/MediaVirtualGrid.js`.
   - Panels own queries, result paging, loaded-page caches, and the focused item ID.
   - Enact owns rendered-item virtualization and directional grid navigation.
+    The optimized Library [destination tracker](HELPERS.md#usegriddestination)
+    may coalesce rapid, separate vertical presses through `cbScrollTo`.
+    Enact must still own the first move, key repeats, boundaries and actual focus.
   - Do not add panel-specific DOM row calculations, manual pointer/5-way Spotlight
     disabling, app-owned coordinate navigation, or load-more sentinels.
   - Keep the grid mounted and Spotlight-disabled with no items during query or filter
@@ -490,8 +500,11 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
     scroller.
   - Library owns live page state. Use `useLibraryPanelCache` for restoration
     snapshots. Page appends must not trigger an App render to save a snapshot.
-  - Keep overhang mode-aware. Treat mounted virtual items as the image-loading window. Do
-    not add native lazy loading to these items.
+  - Keep the shared overhang mode-aware. Library can pass a different
+    overhang without changing the performance mode or backdrop profile.
+    For compact Library jumps, use Enact's index alignment. Do not measure
+    card bounds or adjust scroll pixels in the key handler.
+    Mounted items define the image-loading window. Do not add native lazy loading.
 - Home View More normalizes both array responses and plugin page envelopes through
   `src/views/home-section-panel/utils/homeSectionPaging.js`. Filtered scans must carry
   the server-provided cursor and `hasMore` state forward; when a bounded scan window has

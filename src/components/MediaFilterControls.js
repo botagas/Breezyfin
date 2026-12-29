@@ -3,7 +3,9 @@ import Popup from './BreezyPopup';
 import Button from './BreezyButton';
 import MediaBrowseControls from './MediaBrowseControls';
 import SelectionOptionButton from './SelectionOptionButton';
+import {usePerformanceMode} from '../hooks/usePerformanceMode';
 import {MEDIA_FILTER_OPTIONS} from '../utils/mediaFilters';
+import {PERFORMANCE_MODES} from '../utils/performanceMode';
 import {popupShellCss} from '../styles/popupStyles';
 
 import browseCss from './MediaBrowseControls.module.less';
@@ -31,30 +33,38 @@ const MediaFilterControls = ({
 	onReset,
 	onApply,
 	onDraftSelect
-}) => (
-	<>
-		<MediaBrowseControls
-			searchVisible={searchVisible}
-			searchExpanded={searchExpanded}
-			searchValue={searchValue}
-			searchPlaceholder={searchPlaceholder}
-			searchSpotlightId={searchSpotlightId}
-			onSearchReveal={onSearchReveal}
-			onSearchChange={onSearchChange}
-			onSearchBlur={onSearchBlur}
-			filterSpotlightId={triggerSpotlightId}
-			activeFilterCount={activeFilterCount}
-			onFilterClick={onTrigger}
-			filterLabel={`${title} filters`}
-		/>
-		<Popup open={filterPopupOpen} onClose={onClose} onHide={onHide} css={popupShellCss}>
-			<div
-				ref={filterPopupContentRef}
-				className={`${popupStyles.popupSurface} ${browseCss.filterPopupContent}`}
-				data-popup-focus-scope="true"
-				role="dialog"
-				aria-label={`${title} filters`}
+}) => {
+	const mode = usePerformanceMode();
+	return (
+		<>
+			<MediaBrowseControls
+				searchVisible={searchVisible}
+				searchExpanded={searchExpanded}
+				searchValue={searchValue}
+				searchPlaceholder={searchPlaceholder}
+				searchSpotlightId={searchSpotlightId}
+				onSearchReveal={onSearchReveal}
+				onSearchChange={onSearchChange}
+				onSearchBlur={onSearchBlur}
+				filterSpotlightId={triggerSpotlightId}
+				activeFilterCount={activeFilterCount}
+				onFilterClick={onTrigger}
+				filterLabel={`${title} filters`}
+			/>
+			<Popup
+				open={filterPopupOpen}
+				noAnimation={mode === PERFORMANCE_MODES.PERFORMANCE_PLUS}
+				onClose={onClose}
+				onHide={onHide}
+				css={popupShellCss}
 			>
+				<div
+					ref={filterPopupContentRef}
+					className={`${popupStyles.popupSurface} ${browseCss.filterPopupContent}`}
+					data-popup-focus-scope="true"
+					role="dialog"
+					aria-label={`${title} filters`}
+				>
 					<BodyText className={browseCss.filterPopupTitle}>{title} Filters</BodyText>
 					<div className={browseCss.filterPopupActions}>
 						<Button
@@ -92,9 +102,10 @@ const MediaFilterControls = ({
 							);
 						})}
 					</div>
-			</div>
-		</Popup>
-	</>
-);
+				</div>
+			</Popup>
+		</>
+	);
+};
 
 export default MediaFilterControls;

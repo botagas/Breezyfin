@@ -50,6 +50,29 @@
 	transition: none;
 }
 
+// Hint only the recycled bitmap, not the rounded card, labels or status overlays.
+:global(:root:not([data-bf-runtime-suspended='true'])) :global([data-bf-library-image-layers='on']) .landscapeGrid .image > img {
+	will-change: transform;
+}
+
+// The shell includes the title. Only the image can round the bottom of the artwork.
+:global([data-bf-library-surface='static']) .landscapeGrid {
+	border-radius: 0;
+
+	.image {
+		box-sizing: border-box;
+
+		// Loading and fallback surfaces already cover the image area.
+		&:not(.placeholder) {
+			background: none;
+		}
+
+		> img {
+			transition: none;
+		}
+	}
+}
+
 .placeholder {
 	.card-placeholder-surface();
 }

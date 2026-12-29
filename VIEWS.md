@@ -77,7 +77,15 @@ of the moved dialogue cue.
   Jellyfin groups. App-level coordination owns queue/navigation state while Player owns
   timing against the currently attached video.
 - `src/views/WatchPartyPanel.js` browses, creates, and password-joins authenticated rooms before playback.
-- `src/views/library-panel/` (`hooks/`)
+- `src/views/library-panel/` (`hooks/`, `utils/`)
+  - The [Library grid profile](HELPERS.md#getlibrarygridprofile) selects
+    static surfaces, poster reveal, [vertical destinations](HELPERS.md#usegriddestination)
+    and the image window. The filter popup suspends destination tracking.
+    A page append must not replace the results container.
+  - [Image layers](HELPERS.md#uselibraryimagelayers) stop during initial
+    loading, a filter popup, panel inactivity, window blur or a hidden
+    document. The card owns loading, WebP fallback and reveal. The browser
+    decodes the mounted images without a second queue.
 - `src/views/favorites-panel/` (`components/`)
 - `src/views/login-panel/` (`components/`, `hooks/`, `utils/`)
   - Expired saved accounts open the credential step with the saved username and password
@@ -149,7 +157,9 @@ and must not reveal or focus transport controls beneath a blocking surface.
   request generation, feed selection, revalidation and cache writes.
   `useServerHomeRows.js` loads server rows on visibility and handles retries.
   `useHomeEpisodeProgress.js` batches episode counts by series.
-  HomePanel owns the render window, focus restoration and scroll anchoring.
+  [Home toolbar motion](HELPERS.md#usehometoolbarmotion) reduces live glass
+  effects only during scrolling. HomePanel owns the render window, focus
+  restoration and scroll anchoring.
 - Home reuses session-scoped content on toolbar return and Back. Select Home while
   already there to force refresh. Built-in rows fetch only enabled feeds and hero
   dependencies. Only a visible row or eligible hero can end initial loading

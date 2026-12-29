@@ -20,6 +20,7 @@ import {findVerticalScrollableAncestor, getVerticalVisibilityDelta} from '../uti
 import {getServerHomeRowsStatus, SERVER_HOME_ROW_STATUS} from '../utils/serverHomeRows';
 import {rememberHomeFocus} from '../utils/homeContentCache';
 import {useHomeContent} from './home-panel/hooks/useHomeContent';
+import {useHomeToolbarMotion} from './home-panel/hooks/useHomeToolbarMotion';
 
 import css from './HomePanel.module.less';
 
@@ -63,6 +64,7 @@ const HomePanel = ({
 		closeExternalItem,
 		clearExternalItem
 	} = usePluginMediaItemPopup({onItemSelect, isActive});
+	const captureMotion = useHomeToolbarMotion(isActive && !loading && !screensaverActive && !externalItemOpen, resetToken);
 	const homeScrollToRef = useRef(null);
 	const homeVerticalScrollerRef = useRef(null);
 	const homeHeaderBottomRef = useRef(0);
@@ -301,6 +303,7 @@ const HomePanel = ({
 			{...rest}
 			autoFocus={autoFocusSelector ?? rest.autoFocus}
 			onKeyDownCapture={handleHomePanelKeyDownCapture}
+			onScrollCapture={captureMotion}
 		>
 			{topToolbar}
 			{showEmptyState && (

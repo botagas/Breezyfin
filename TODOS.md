@@ -131,8 +131,9 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
   [repeat reveals](docs/tv-responsiveness.md).
 - Reduce large Search page mount time beyond the smaller initial render window.
 - Reduce the cost of mounting a visible second Settings section.
-- Investigate remaining [Library frame gaps](docs/tv-responsiveness.md)
-  separately from the improved page-append input timings.
+- Resolve occasional empty Library viewports immediately after wake.
+  Keep [profile expansion](docs/browse-motion.md) to older engines and
+  lower-memory TVs separate from the current defaults.
 - Investigate whether supported webOS generations expose a decoder-level readiness or
   cooldown signal after native audio changes or source replacement. Compare DirectPlay,
   DirectStream, and native HLS across TV models and codecs. Do not reintroduce a fixed

@@ -136,6 +136,8 @@
 	}
 }
 
+:global([data-bf-library-surface='static']) .toolbarCompactPill.toolbarElegant .iconButton,
+:global([data-bf-browse-motion='on']) .toolbarCompactPill.toolbarElegant .iconButton,
 :global([data-bf-all-animations='off']) .toolbarCompactPill.toolbarElegant .iconButton,
 :global([data-bf-webos-v6-compat='on']) .toolbarCompactPill.toolbarElegant .iconButton {
 	backdrop-filter: none !important;
@@ -146,6 +148,13 @@
 	filter: none !important;
 }
 
+:global([data-bf-library-surface='static']) .toolbarCompactPill .elegantTabs::before,
+:global([data-bf-browse-motion='on']) .toolbarCompactPill .elegantTabs::before {
+	background: var(--bf-theme-surface-bg);
+}
+
+:global([data-bf-library-surface='static']) .toolbarCompactPill .elegantTabs::before,
+:global([data-bf-browse-motion='on']) .toolbarCompactPill .elegantTabs::before,
 :global([data-bf-all-animations='off']) .toolbarCompactPill .elegantTabs::before,
 :global([data-bf-webos-v6-compat='on']) .toolbarCompactPill .elegantTabs::before {
 	backdrop-filter: none !important;

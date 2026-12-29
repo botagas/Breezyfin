@@ -26,6 +26,20 @@ it('keeps rapid close and unmount unlocked without calling a stale navigation ca
 	expect(onHide).not.toHaveBeenCalled();
 });
 
+it('completes one immediate hide without a transition event in Performance+', () => {
+	const onHide = jest.fn();
+	const popup = open => <BreezyPopup open={open} noAnimation onHide={onHide} />;
+	const view = render(popup(false));
+	view.rerender(popup(true));
+	expect(isPaused()).toBe(false);
+	expect(onHide).not.toHaveBeenCalled();
+	view.rerender(popup(false));
+	expect(isPaused()).toBe(false);
+	expect(onHide).toHaveBeenCalledTimes(1);
+	view.unmount();
+	expect(onHide).toHaveBeenCalledTimes(1);
+});
+
 it('does not release another owner when a popup is removed', () => {
 	const other = new Pause('other');
 	other.pause();

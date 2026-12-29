@@ -79,6 +79,17 @@ Version/capability detection is implemented in `src/utils/platformCapabilities.j
 - `src/styles/cardStyles.less`
   - Reusable card shells, focus effects, image shells, and shared status badge primitives (default/count, watched, favorite).
   - Landscape grid images use the theme focus border without a shadow or border transition. The artwork fade remains independent.
+  - All four landscape artwork corners must stay rounded before, during and
+    after focus or hover. The optimized Library clips the artwork and its
+    overlays inside the image border, not the outer shell that includes the
+    title. Use border-box sizing so the border fits the available width.
+  - The static Library surface removes the extra gradient under the bitmap
+    and its opacity transition. The pending image must remain transparent.
+    Keep the loading hint, placeholder, status overlays and focus border.
+  - `data-bf-library-image-layers="on"` requests `will-change: transform`
+    only on mounted landscape images in active Library results. Do not apply
+    the hint to card shells, labels, badges or backdrops. The root suspension
+    attribute disables the hint. The rule must not transform the image.
 - `src/styles/popupStyles.module.less`
   - Shared popup surface skin with Classic/Elegant token usage.
 - `src/styles/popupStyles.js`
@@ -141,6 +152,15 @@ Examples:
 - Keeps readability and key visual structure.
 - Selective blur reductions happen in global and panel-specific shared tails.
 - The compact Elegant header keeps its backdrop blur but disables SVG distortion; Performance+ and webOS 6 use the static non-blurred fallback.
+- During [Home scrolling](HELPERS.md#usehometoolbarmotion), the panel can
+  set `data-bf-browse-motion="on"`. The compact Elegant tabs and action
+  icons omit live glass filters until the scroll ends and the idle timer
+  expires. Use theme surface tokens for contrast. Do not change global
+  performance attributes or focus styles.
+- `data-bf-library-surface="static"` on Library replaces live filters on the
+  Classic toolbar, Elegant compact tabs and actions, and browse controls.
+  Keep these surfaces stable at rest and during motion. Do not change popup
+  glass or apply the Library attribute to the document.
 - The shared three-stroke gust loading indicator remains animated; only Performance+ makes it static.
 
 Semantic tokens define Hero backdrops, media-panel atmosphere, fallback-title contrast,
@@ -161,6 +181,8 @@ the blur and removes the fade. Performance+ keeps the dimming without blur.
 - Shared popup surfaces use the opaque panel background token without backdrop blur.
 
 - Disables transitions/animations globally.
+- Media filters use Sandstone's `noAnimation` path. CSS cannot provide the
+  transition-end event that the animated popup needs to restore focus.
 - Forces lower-cost surfaces (often less blur and simpler backgrounds).
 - Used as maximum stability/performance mode.
 

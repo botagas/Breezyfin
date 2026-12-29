@@ -1,4 +1,4 @@
-import {memo} from 'react';
+import {memo, useLayoutEffect} from 'react';
 import PosterMediaCard from './PosterMediaCard';
 import {getMediaCardPresentation} from '../utils/mediaCardPresentation';
 import {
@@ -20,9 +20,11 @@ const PanelPosterMediaCard = ({
 	onMouseDown,
 	onFocus,
 	onKeyDown,
+	onVirtualItemMount,
 	spotlightDisabled = false,
 	...rest
 }) => {
+	useLayoutEffect(() => onVirtualItemMount?.(index, item.Id), [index, item.Id, onVirtualItemMount]);
 	const presentation = getMediaCardPresentation(item);
 	const unwatchedCount = getSeriesUnplayedCount(item);
 	const showWatchStatus = unwatchedCount !== null && hasStartedWatching(item);
