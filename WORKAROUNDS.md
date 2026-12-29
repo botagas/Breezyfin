@@ -434,3 +434,17 @@ can load it without page-only runtime dependencies on supported TVs.
 
 **Validation:** Inspect the packaged worker and verify a worker-rendered frame
 on the TV. A working main-thread fallback does not verify worker startup.
+
+## WA-014: Sandstone Back release after panel navigation
+
+**Constraint:** App handles Back on keydown. Sandstone Panels can issue a
+second cancellation on keyup after the destination panel has mounted.
+
+**Implementation:** `src/App/hooks/useAppBackKeys.js` consumes the matching
+release only if App handled the press. Blur clears pending keys.
+
+**Removal condition:** Remove release handling when a single input owner
+routes both phases without duplicate navigation.
+
+**Validation:** Open a movie on an appended Library page. Press and release
+Back. Focus must remain on that movie. Repeat with an open popup.

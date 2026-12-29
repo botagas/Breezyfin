@@ -18,6 +18,16 @@ export const getPreferredImageFormat = () => {
 	return null;
 };
 
+// One synchronous grid render builds many URLs. Do not retain the decision across turns.
+let batchFormat;
+const getBatchFormat = () => {
+	if (batchFormat === undefined) {
+		batchFormat = getPreferredImageFormat();
+		Promise.resolve().then(() => { batchFormat = undefined; });
+	}
+	return batchFormat;
+};
+
 export const applyPreferredImageFormatToParams = (searchParams, options = {}) => {
 	if (!searchParams || typeof searchParams.set !== 'function') return null;
 	const explicitFormat = typeof options.format === 'string' && options.format.trim()
@@ -28,7 +38,7 @@ export const applyPreferredImageFormatToParams = (searchParams, options = {}) =>
 		return explicitFormat;
 	}
 	if (options.disablePreferredFormat === true) return null;
-	const preferredFormat = getPreferredImageFormat();
+	const preferredFormat = getBatchFormat();
 	if (!preferredFormat) return null;
 	searchParams.set('format', preferredFormat);
 	return preferredFormat;

@@ -270,6 +270,214 @@ and grid overhang. These results do not isolate either cost. Repeat the
 comparison after pagination is stable. The Home DOM returned to 687
 elements after the survey. DOM counts do not measure retained heap.
 
+## Phases 33 and 34: pagination and landscape cards
+
+The final develop IPK SHA-256 was
+`9d1ccba73cc14e2dff05434d06e203fd5c544672b4469d499cc4868e51a561eb`.
+The installed entry point, main bundle and drawing worker matched the package.
+The tests used the Phase 32 TV, account, theme and two-frame measurement.
+
+The retained-listener regression test reproduced extra requests after an
+append. Grid listeners now read committed pagination state. A previous Library
+or Favorites query cannot release a newer query's append lock.
+
+| Library | Maximum index | Requested offsets | Result |
+| --- | ---: | --- | --- |
+| Movies | 18 | 0, 30 | 60 items. Four repeat passes requested no pages. |
+| Anime Movies | 21 | 0, 30 | 39 items. No request at 39. |
+| Shows | 21, then 48 | 0, 30, then 60 | 68 items. No request at 68. |
+| Anime Shows | 48 | 0, 30, 60 | 77 items. The repeat requested no pages. |
+
+Reducing Normal overhang from two rows to one did not consistently improve
+Movies navigation. The intermediate build measured 145 and 120 ms on warm
+passes. The final build retains two rows and removes the landscape image
+shell shadow and border transition. Computed styles confirmed distinct
+focus and rest borders and the 180 ms artwork opacity transition.
+
+Movies used six DOWN and six UP inputs at 480 ms intervals per pass.
+Times are in ms. The two Normal repeats bracketed the other modes.
+
+| Pass | Phase 32 median | Phase 34 median | Phase 34 maximum |
+| --- | ---: | ---: | ---: |
+| First Normal | 172 | 49 | 316 |
+| Warm Normal | 132 | 49 | 72 |
+| Performance | 38 | 42 | 61 |
+| Performance+ | 26 | 26 | 34 |
+| Final Normal | 137 | 42 | 86 |
+
+All 60 Movies inputs moved focus. The largest delays still occurred on the
+first pass. In Anime Shows, 16 DOWN and 16 UP inputs at 430 ms intervals
+reached index 48 and returned to 0 on both passes. The medians were 63
+and 59 ms. Favorites reached index 4 and returned to 0. Search reached
+index 24 and returned to 0. These synthetic tests do not verify physical
+wheel input, visible image continuity or Classic theme presentation.
+
+## Phase 35: panel mounting and first artwork
+
+The final develop IPK SHA-256 was
+`79d02b2a2bc6c09edb564a8cd0bcee696773e0dbb3269528121045fddacae8be`.
+The installed entry point, main bundle and drawing worker matched the package.
+The comparison used TestUser on the same TV with Elegant, Normal mode and
+diagnostics enabled. The inspector dispatched focus, keys and clicks. Times
+are medians in ms for three visits per build, not physical remote latency.
+
+| Target | Phase 34 | Phase 35 |
+| --- | ---: | ---: |
+| Spirited Away subtitle control mounted | 573 | 387 |
+| Back to first Home row | 511 | 298 |
+| Favorites first card | 583 | 497 |
+| Favorites first poster ready | 650 | 512 |
+| Home first card image ready after toolbar return | 567 | 438 |
+
+Artwork tests alternated Favorites and Home separately. The probe checked
+`complete` and `naturalWidth` on the first card. These times include panel
+work and do not measure display paint or a cold image cache. The first Home
+return on the old build also refreshed data. The two returns without API
+requests took 511 and 498 ms before, and 292 and 298 ms after.
+
+Home mounted 303 elements instead of 687 on first-row return. The completed
+page had 537 elements. Back restored the last row card within one pixel.
+Favorites mounted 241 elements instead of 412. Inspecting two cards confirmed
+that focus and pointer entry each mounted the correct pair of actions.
+All eight directional inputs moved focus. The test did not change user data.
+
+The previous build could restore Cast after saving a 2 px overview offset.
+The final build focused Audio on all three visits at 860, 668 and 688 ms.
+Eight cast cards mounted initially and all 30 became available after reveal.
+Moving to cast index 9 and reopening Details restored the cast section with
+all 30 cards mounted. Mount timings are not focus timings.
+
+Movies retained all 24 focus changes and requested offsets 0 and 30 only.
+First and repeat medians were 64 and 54 ms, versus 49 and 49 in Phase 34.
+The first maximum remained high at 280 ms. The two passes do not establish
+a scrolling improvement. Repeat with controlled image cache and TV load.
+
+## Phase 36: Settings, Search and Library
+
+TestUser used Elegant and Normal mode on the same TV. The installed develop
+IPK SHA-256 was `8b36980d55c29c333e54981c1c16e94b293fe68f13016e3a5900cd053708020d`.
+The installed main bundle, worker and entry point matched the package.
+Times are inspector measurements in ms, not physical remote latency.
+
+| Settings repeat visit | Previous first / complete | New first / complete |
+| --- | ---: | ---: |
+| Playback | 210 / 210 | 91 / 289 |
+| Diagnostics | 296 / 297 | 151 / 367 |
+| Subtitles | 289 / 290 | 145 / 355 |
+
+Each build cycled through the tabs twice. The table shows the second cycle.
+The first section appeared sooner, but the second commit increased total time.
+Rapid changes ended on Playback with all 11 rows. LEFT from help and RIGHT
+back to help returned focus to the same button.
+
+| Search, median of three | Previous | New |
+| --- | ---: | ---: |
+| `star`, response to grid / input to grid | 226 / 785 | 276 / 836 |
+| `star w`, response to grid / input to grid | 287 / 784 | 194 / 734 |
+
+In a separate instrumented pass, URL width assignments for the replacement
+fell from 70 to 11. Device-info parses fell from 56 and 70 to one per query.
+These counts do not measure downloads. The larger initial query still mounted
+18 cards. Focus moved from 0 to 24 and back in steps of six.
+
+Movies used six DOWN and six UP inputs at 480 ms intervals. First-pass
+median / maximum time to the second animation frame changed from 61 / 271
+to 48 / 209. Repeat values changed from 41 / 65 to 44 / 79. Both new passes
+retained all 12 focus changes. The first requested offsets 0 and 30 once each.
+URL width assignments fell from 290 to 110 and device-info parses from 297
+to 15 on a separate route. At index 18 the app built nine URLs instead of 153.
+
+The append request ended at 2489 ms. A frame gap from 2789 to 3052 ms
+overlapped the reversal at 2882 ms. The longest reported main-thread task
+was 56 ms. Reversing at index 12 without an append took 45 ms. These runs
+do not establish the cause. The earlier reversal also changed the artwork
+and distance. Compare identical rows with and without an append next.
+Details Back restored the same movie at index 33. A separate synthetic
+Escape run ended on Home. Verify physical Back independently.
+
+## Phase 37: isolate page append and tab costs
+
+The Phase 36 build ran under TestUser on the same TV. The inspector used
+the same six DOWN and six UP inputs at 480 ms intervals. Times are in ms.
+No application code or persistent settings changed during the probes.
+
+| Movies pass | Reversal at index 15 | Largest input delay | Index at peak |
+| --- | ---: | ---: | ---: |
+| First append, two visits | 219, 194 | 219, 194 | 15 |
+| Same rows after append | 44, 61 | 61, 62 | 15 on the second visit |
+| Hold offset 30 response for 600 | 87 | 202 | 12 |
+| Hold offset 30 response for 1150 | 72 | 283 | 9 |
+
+Both first requests took 45 ms. The delay probe held the completed fetch
+response before delivery to the app. Moving delivery moved the stall.
+Every pass retained all 12 focus changes. In a separate hidden, visible,
+hidden comparison, reversal took 110, 188 and 138 ms. Hidden images still
+loaded. Both hidden passes had frame gaps above 200 ms. The timeline showed
+GPU work, image decode and garbage collection near the append. The tasks
+can overlap. The trace does not identify a single cause. Compare grid
+updates and App panel-cache updates separately before changing renderers.
+
+Search mounted 18 cards for `star`. The first long tasks after the response
+took 180 and 171 ms. Grid detection took 195 ms on both visits. The three
+`star w` cards had first tasks of 65 and 62 ms, but grid detection took
+197 and 221 ms. Measure frame delivery separately from scripting.
+
+| Repeat tab | First section | Complete | Second long task | First rows retained |
+| --- | ---: | ---: | ---: | ---: |
+| Playback | 92 | 234 | 120 | 6 of 6 |
+| Diagnostics | 135 | 343 | 188 | 11 of 11 |
+| Subtitles | 136 | 418 | 259 | 7 of 7 |
+
+All first-section row nodes survived the second commit. Node retention
+does not rule out React updates or scroller measurement.
+
+### Back from an appended movie
+
+At Movies index 33, the Details Back button and a synthetic webOS 461
+keydown each restored the same card. With a 175 ms interval the card had
+focus before keyup, then Home appeared after keyup. The same transition
+occurred with immediate release. App handles keydown and Sandstone Panels
+can dispatch cancellation on keyup. Verify a physical press separately.
+
+## Phase 38: Back, Library, Search and Settings
+
+The develop IPK SHA-256 was
+`b35fb4eb5846a45527f20d0e2efeb53c288c204ee850f5d8e3a35585df694364`.
+The installed main bundle, entry point and drawing worker matched the package.
+TestUser used the same TV and inspector routes as Phase 37. Times are in ms.
+
+The 461 keydown restored Movies index 33. After a 175 ms hold, keyup
+left focus on the same movie instead of navigating to Home. A complete
+press in Playback help closed only the popup and restored help focus.
+The inspector did not verify physical remote input.
+
+| Movies: input to second animation frame | Phase 37 | Phase 38 |
+| --- | ---: | ---: |
+| First reversal, index 15 | 219, 194 | 63, 73 |
+| Repeat reversal, index 15 | 44, 61 | 72, 43 |
+| Index 12 with 600 ms response hold | 202 | 36 |
+| Index 9 with 1150 ms response hold | 283 | 54 |
+
+Library now saves restoration snapshots without requesting an App render.
+All 48 inputs changed focus on the two first and two repeat passes.
+Only first passes requested a page. The first-pass maxima were 83 and 101.
+Frame gaps remain: the 600 ms hold produced a 196 ms gap between inputs.
+These results support an improvement at append, not a general FPS increase.
+
+Search initially mounted 12 rather than 18 cards for `star`. Focus enabled
+one extra row. Navigation reached index 24 and returned to 0. Response to
+grid took 234, 168, 167 and 232 versus 195 and 195. The smaller replacement
+`star w` took 61, 68, 158 and 185 versus 197 and 221. Fewer initial cards
+did not establish a faster large-query mount.
+
+On repeat visits, the first Playback, Diagnostics and Subtitles controls
+appeared at 107, 142 and 147. Playback's last row was visible and both
+sections mounted by 307. Diagnostics and Subtitles retained only 11 and 7
+rows during the 750 ms observation window. DOWN reached the second section
+on all three tabs without skipping rows. A separate Diagnostics scroll
+without moving focus increased scroll height from 2055 to 3852 px. The
+second section can mount sooner if the previous scroll position exposes it.
+
 ## Dense subtitle follow-up
 
 With English ASS enabled in The Apothecary Diaries S01E12, UI frame gaps reached

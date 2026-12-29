@@ -78,6 +78,7 @@ of the moved dialogue cue.
   timing against the currently attached video.
 - `src/views/WatchPartyPanel.js` browses, creates, and password-joins authenticated rooms before playback.
 - `src/views/library-panel/` (`hooks/`)
+- `src/views/favorites-panel/` (`components/`)
 - `src/views/login-panel/` (`components/`, `hooks/`, `utils/`)
   - Expired saved accounts open the credential step with the saved username and password
     focus. Connected credential steps may start Quick Connect when the server advertises
@@ -118,6 +119,9 @@ of the moved dialogue cue.
 
 ## Technical Settings Help
 
+`SettingsScroller` owns tab selection and section scheduling. The scroller must
+measure the completed tab. Keep popups outside the tab update path.
+
 Settings technical controls use sibling help actions rather than nested buttons.
 `SettingsHelpRow` owns directional transfer between the primary control and help.
 `SettingsPopupFrame` owns the Settings popup surface and first focus.
@@ -150,11 +154,18 @@ and must not reveal or focus transport controls beneath a blocking surface.
   already there to force refresh. Built-in rows fetch only enabled feeds and hero
   dependencies. Only a visible row or eligible hero can end initial loading
   before My Requests and Watchlist finish.
-  Stage built-in rows after the first two unless restoring focus or scroll.
+  Mount at least the first two built-in rows and the rows through the saved focus
+  target. Stage later rows after paint. A saved positive scroll offset or an
+  unknown focus target requires the complete layout on mount.
   Cache only completed successful generations. Preserve the focused row on late insert.
+- Favorites mounts card actions on first focus or pointer entry. Keep the actions
+  available when focus moves into the buttons. Recycled cards must use the current item ID.
 - `src/views/search-panel/` owns request cancellation and pagination. Search keeps the committed grid mounted during replacement. Block activation and
   pagination while pending. Back restores the last committed page, not pending text.
-  Search mounts one extra row in every performance mode. Other grids keep their mode defaults.
+  Search mounts the visible rows first. Focus, scrolling or restoration enables
+  one extra row in all modes. Other grids keep their mode defaults.
+  `SearchResultCard` receives the individual item instead of the full page so that
+  unchanged cards can skip presentation and artwork work during a new request.
   A failed first page shows a search error. A failed append preserves the committed
   items and offset. Focus or scroll near the end can retry the same page.
 - Player isolates unchanged controls and track popups from timeline updates.

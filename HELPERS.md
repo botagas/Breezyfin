@@ -146,6 +146,8 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Render a shared Sandstone-selected option with the persistent Selected marker | `SelectionOptionButton` |
 | Reusable image fallback behavior, including ordered URL candidates | `useImageErrorFallback` |
 | Manage App-level panel history snapshots | `usePanelHistory` |
+| Pair handled Back presses with releases across panel changes | `useAppBackKeys` |
+| Store bounded Library snapshots without rendering App on page append | `useLibraryPanelCache` |
 | Register and run App-level panel back handlers | `usePanelBackHandlerRegistry` |
 | Run authenticated non-player inactivity handling while preserving Spotlight ownership | `useAppScreensaver` |
 | Run paused-player inactivity handling with wake/resume semantics | `usePlayerPausedScreensaver` |
@@ -231,7 +233,7 @@ usePanelScrollState({
   - panel must persist scroll before leaving, e.g. Back/item navigation can happen before `onScrollStop`.
 - Sandstone note: normal `onScroll`/`onScrollStop` commits never schedule another restore. Restore completion is reported only after the measured scroller position reaches the cached target, or after bounded retries establish the reachable clamped position.
 - Do not wrap `MediaVirtualGrid` with this hook merely to duplicate Enact virtualization behavior. Uniform grids cache query, filters, loaded pages, pagination cursors, and focused item ID while `MediaVirtualGrid` owns rendered-item virtualization and focus restoration.
-- `MediaVirtualGrid` disables Sandstone boundary overscroll and focus zoom by default. It uses two overhang rows in Normal mode and one in Performance/Performance+; override either behavior only for a measured panel-specific requirement. Focus restoration is captured only when a query becomes active, so focus changes observed during scrolling or pagination cannot become late restore commands.
+- `MediaVirtualGrid` disables Sandstone boundary overscroll and focus zoom by default. It uses two overhang rows in Normal mode and one in Performance/Performance+. Search defers its extra row until focus or scroll and enables it immediately for restoration. Focus and scroll-stop listeners use the latest committed active state, item count and pagination callback. Panels must prevent concurrent requests for the same cursor. Focus restoration is captured only when a query becomes active, so focus changes observed during scrolling or pagination cannot become late restore commands.
 - Example:
 ```js
 const {
@@ -413,6 +415,13 @@ usePanelToolbarActions({
 - Use when:
   - adding a new top-level panel with local layered back behavior.
   - changing App back-routing behavior.
+
+### App input and Library restoration
+
+- `src/App/hooks/useAppBackKeys.js` owns handled key pairs across navigation.
+  Leave unhandled keys and editable Backspace input to the current target.
+- `src/App/hooks/useLibraryPanelCache.js` stores keyed snapshots for navigation.
+  Clear one key on explicit library entry and all keys on session reset or invalidation.
 
 ### `useIntegrationPanelCache`
 
@@ -1347,6 +1356,10 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - DOM-based image load/fallback handlers.
 - `src/views/media-details/sections/`
   - memoized `IntroSection`, `CastSection`, `SeasonsSection`, `SeriesControls`, `EpisodesSection`, `PlaybackControls`.
+  - `CastSection` mounts eight cards first and schedules the remaining cards after
+    reveal. Focus and pointer entry expand the row immediately. Navigation uses
+    the same snap tolerance for initial focus and full cast restoration. Offsets
+    within 8 px of the top must keep the overview active.
 - `src/views/media-details-panel/hooks/useMediaDetailsTrackOptions.js`
   - centralizes audio/subtitle option lists and summary labels.
 - `src/views/media-details-panel/hooks/useMediaCredits.js`
@@ -1367,6 +1380,12 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - `writeTrackPreferences(preferences)`
   - `createAudioPreference(index, stream)`
   - `createSubtitlePreference(index, stream)`
+- `src/views/settings-panel/hooks/useSettingsTab.js`
+  - Reveal the second section of Playback, Diagnostics and Subtitles when
+    the last row becomes visible or focus reaches either of the last two rows.
+    If the runtime lacks IntersectionObserver, defer the reveal by two frames.
+    Cancel pending work on replacement, suspension or unmount. Keep state above
+    the scroller so it measures the final scroll bounds.
 - `src/views/settings-panel/hooks/useRuntimeCapabilityLabels.js`
   - derives UI-ready settings labels from runtime playback capabilities.
 - `src/views/settings-panel/hooks/useSettingsBootstrap.js`
@@ -1406,6 +1425,9 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - `applyPreferredImageFormatToParams(searchParams, options?)`
   - `stripPreferredImageFormatFromUrl(url)`
   - `applyImageFormatFallbackFromEvent(event)`
+  - URL builders share the preferred format until the next microtask. Explicit
+    formats and disabled preference bypass the lookup. A later batch reads the
+    current runtime capabilities. No image URL or authentication data is cached.
 
 ---
 

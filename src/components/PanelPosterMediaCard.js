@@ -1,3 +1,4 @@
+import {memo} from 'react';
 import PosterMediaCard from './PosterMediaCard';
 import {getMediaCardPresentation} from '../utils/mediaCardPresentation';
 import {
@@ -56,4 +57,4 @@ const PanelPosterMediaCard = ({
 	);
 };
 
-export default PanelPosterMediaCard;
+export default memo(PanelPosterMediaCard);

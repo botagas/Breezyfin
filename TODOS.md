@@ -129,8 +129,10 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
   webOS evidence that the approach is safe.
 - Profile the first Player control mount separately from the faster
   [repeat reveals](docs/tv-responsiveness.md).
-- Reduce Search result commit time for large pages and Home first-row mount cost
-  without changing focus restoration or pagination.
+- Reduce large Search page mount time beyond the smaller initial render window.
+- Reduce the cost of mounting a visible second Settings section.
+- Investigate remaining [Library frame gaps](docs/tv-responsiveness.md)
+  separately from the improved page-append input timings.
 - Investigate whether supported webOS generations expose a decoder-level readiness or
   cooldown signal after native audio changes or source replacement. Compare DirectPlay,
   DirectStream, and native HLS across TV models and codecs. Do not reintroduce a fixed

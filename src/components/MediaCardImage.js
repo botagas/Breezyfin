@@ -1,4 +1,4 @@
-import {memo, useCallback, useLayoutEffect, useMemo, useRef} from 'react';
+import {memo, useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {useImageErrorFallback} from '../hooks/useImageErrorFallback';
 import {useRuntimeDiagnosticsEnabled} from '../hooks/useRuntimeDiagnostics';
 import {
@@ -35,21 +35,17 @@ const MediaCardImage = ({
 	placeholder = null
 }) => {
 	const diagnosticsEnabled = useRuntimeDiagnosticsEnabled();
-	const candidateSignature = normalizeCandidates(candidates).join('|');
-	const imageCandidates = useMemo(
-		() => normalizeCandidates(candidateSignature ? candidateSignature.split('|') : []),
-		[candidateSignature]
-	);
+	const imageCandidates = normalizeCandidates(candidates);
+	const candidateSignature = imageCandidates.join('|');
+	const [failed, setFailed] = useState(false);
 	const imageRef = useRef(null);
 	const loadingHintRef = useRef(null);
-	const placeholderRef = useRef(null);
 	const loadStartedAtRef = useRef(0);
 	const metricTokenRef = useRef(Symbol('media-card-image'));
 
 	const setVisualState = useCallback((state) => {
 		const image = imageRef.current;
 		const loadingHint = loadingHintRef.current;
-		const placeholderNode = placeholderRef.current;
 		if (image) {
 			image.classList.toggle(imageLoadCss.imageRevealLoaded, state === 'loaded');
 			image.style.display = state === 'failed' || state === 'empty' ? 'none' : '';
@@ -58,12 +54,6 @@ const MediaCardImage = ({
 			loadingHint.classList.toggle(
 				imageLoadCss.imageLoadingHintHidden,
 				state !== 'pending'
-			);
-		}
-		if (placeholderNode) {
-			placeholderNode.classList.toggle(
-				imageLoadCss.imagePlaceholderHidden,
-				state !== 'failed' && state !== 'empty'
 			);
 		}
 	}, []);
@@ -75,6 +65,7 @@ const MediaCardImage = ({
 	}, [diagnosticsEnabled, setVisualState]);
 
 	const handleExhausted = useCallback(() => {
+		setFailed(true);
 		setVisualState('failed');
 		if (diagnosticsEnabled) updateMediaCardImage(metricTokenRef.current, 'failed');
 	}, [diagnosticsEnabled, setVisualState]);
@@ -93,6 +84,10 @@ const MediaCardImage = ({
 			: null;
 		if (diagnosticsEnabled) updateMediaCardImage(metricTokenRef.current, 'loaded', latency);
 	}, [diagnosticsEnabled, setVisualState]);
+
+	useLayoutEffect(() => {
+		setFailed(false);
+	}, [candidateSignature]);
 
 	useLayoutEffect(() => {
 		const hasCandidates = imageCandidates.length > 0;
@@ -124,16 +119,11 @@ const MediaCardImage = ({
 					draggable={false}
 				/>
 			) : null}
-			<div
-				ref={placeholderRef}
-				className={joinClasses(
-					imageLoadCss.imagePlaceholder,
-					imageCandidates.length > 0 && imageLoadCss.imagePlaceholderHidden
-				)}
-				data-bf-card-image-placeholder="true"
-			>
-				{placeholder}
-			</div>
+			{placeholder && (failed || !imageCandidates.length) ? (
+				<div className={imageLoadCss.imagePlaceholder} data-bf-card-image-placeholder="true">
+					{placeholder}
+				</div>
+			) : null}
 			{imageCandidates.length > 0 ? (
 				<div
 					ref={loadingHintRef}

@@ -78,6 +78,7 @@ Version/capability detection is implemented in `src/utils/platformCapabilities.j
 
 - `src/styles/cardStyles.less`
   - Reusable card shells, focus effects, image shells, and shared status badge primitives (default/count, watched, favorite).
+  - Landscape grid images use the theme focus border without a shadow or border transition. The artwork fade remains independent.
 - `src/styles/popupStyles.module.less`
   - Shared popup surface skin with Classic/Elegant token usage.
 - `src/styles/popupStyles.js`

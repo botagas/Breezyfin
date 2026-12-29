@@ -488,6 +488,8 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   - Keep the grid mounted and Spotlight-disabled with no items during query or filter
     reloads. This prevents pending Sandstone scroll updates from targeting an unmounted
     scroller.
+  - Library owns live page state. Use `useLibraryPanelCache` for restoration
+    snapshots. Page appends must not trigger an App render to save a snapshot.
   - Keep overhang mode-aware. Treat mounted virtual items as the image-loading window. Do
     not add native lazy loading to these items.
 - Home View More normalizes both array responses and plugin page envelopes through
@@ -510,6 +512,7 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - Media details image reveal (DOM class based, no re-render per image): `src/views/media-details/imageReveal.js`
 - Settings sync listeners: `src/hooks/useBreezyfinSettingsSync.js`
 - Settings runtime capability label derivation: `src/views/settings-panel/hooks/useRuntimeCapabilityLabels.js`
+- Settings tab activation and deferred sections: `src/views/settings-panel/hooks/useSettingsTab.js`
 - Settings bootstrap loader/effects: `src/views/settings-panel/hooks/useSettingsBootstrap.js`
 - Settings popup disclosure wiring: `src/views/settings-panel/hooks/useSettingsDisclosures.js`
 - Settings home-row toggle/reorder handlers: `src/views/settings-panel/hooks/useSettingsHomeRows.js`
@@ -597,6 +600,10 @@ Other shared utilities:
 
 Library panel decomposition paths:
 - `src/views/library-panel/hooks/` (`useLibraryPagination`)
+
+Favorites panel decomposition paths:
+- `src/views/favorites-panel/components/`: `FavoriteGridCard` mounts actions on first use.
+  The panel owns requests and mutations.
 
 Login panel decomposition paths:
 - `src/views/login-panel/components/`

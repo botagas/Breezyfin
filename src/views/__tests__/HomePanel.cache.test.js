@@ -130,10 +130,16 @@ it('stages built-in rows only when no saved scroll position needs the full layou
  const {unmount} = render(<HomePanel isActive cachedState={{scrollTop: 500}} />);
  expect(screen.getByText('Recent')).toBeTruthy();
  unmount();
- rememberHomeFocus('home-row-more-recentlyAdded');
  const originalCSS = window.CSS;
  try {
   window.CSS = {escape: String};
+  rememberHomeFocus('home-row-continueWatching');
+  const {unmount: unmountFirst} = render(<HomePanel isActive />);
+  expect(screen.getByText('Continue')).toBeTruthy();
+  expect(screen.queryByText('Recent')).toBeNull();
+  await screen.findByText('Recent');
+  unmountFirst();
+  rememberHomeFocus('home-row-more-recentlyAdded');
   const {rerender} = render(<HomePanel isActive />);
   expect(readHomeContentCache(key(), 0).focus).toBeNull();
   rerender(<HomePanel isActive />);

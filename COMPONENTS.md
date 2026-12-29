@@ -30,6 +30,10 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
   result grids. Panels own server paging and cached query state. The wrapper owns Enact
   item metrics, mode-aware overhang, visible-index and focus prefetch, virtualization,
   stable item-ID restoration, overscroll suppression, and non-scaling focus treatment.
+  The grid delays append feedback by 180 ms, not the page request. A new query
+  or an inactive panel cancels the previous indicator.
+  Search uses `deferOverhang` to omit the extra row until focus or scrolling.
+  Restoration must start with the requested overhang.
 - Reuse `MediaPanelBackdrop` for media-driven panel atmosphere. Pass a representative item
   and, when available, an explicit provider image URL.
 - The component tries low-resolution, preblurred Jellyfin backdrop, parent, and primary
@@ -75,7 +79,8 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
 - Use `MediaCardImage` for shared grid and Home artwork. It owns opacity-only reveal,
   ordered source fallback through `useImageErrorFallback`, explicit dimensions, and eager
   loading for virtualized cards. It can collect performance metrics without updating
-  parent-card state.
+  parent-card state. Mount the fallback content only when the card has no usable
+  source or has exhausted all candidates. Keep the loading hint separate.
 - Source changes reset `MediaCardImage` visual state in a layout effect. This prevents a
   recycled virtual item from hiding an image that is already cached.
 - Shared card consumers must preserve authenticated provider candidates from the item
@@ -117,6 +122,8 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
   row navigation, pointer/5-way mode splitting, DOM card queries, or pagination sentinels.
 - Preserve Enact renderer props such as `index`, `data-index`, and the remaining item props.
   The owning panel must cache loaded pages and the focused item ID.
+- Keep card items immutable. Library uses a committed click handler so a page
+  append can reuse unchanged cards without losing access to new items.
 - Keep the grid mounted during filter or search reloads. Pass no items, disable its
   Spotlight container, and put loading or empty feedback above it. Sandstone can then
   finish pending scroller callbacks safely.

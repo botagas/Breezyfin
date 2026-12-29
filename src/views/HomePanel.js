@@ -255,15 +255,21 @@ const HomePanel = ({
 		Spotlight.focus(`home-row-more-${firstActionableRow.key}`);
 	}, [visibleRows]);
 	const rowCount = visibleRows.length;
+	const restoreIndex = initialFocus ? visibleRows.findIndex(({key}) => (
+		initialFocus === `home-row-${key}` || initialFocus === `home-row-more-${key}`
+	)) : 0;
+	// Mount through the restore target. Unknown targets still need the complete layout.
+	const rowLimit = serverHomeActive || restoreIndex === -1
+		? rowCount
+		: Math.max(builtInLimit, restoreIndex + 1);
 	useEffect(() => {
-		if (!isActive || loading || serverHomeActive || initialFocus || builtInLimit >= rowCount) return undefined;
-		// Let the first rows paint before mounting more cards. Restores need all rows immediately.
+		if (!isActive || loading || rowLimit >= rowCount) return undefined;
 		let frame = window.requestAnimationFrame(() => {
-			frame = window.requestAnimationFrame(() => setBuiltInLimit(limit => limit + 1));
+			frame = window.requestAnimationFrame(() => setBuiltInLimit(limit => Math.max(limit, rowLimit + 1)));
 		});
 		return () => window.cancelAnimationFrame(frame);
-	}, [builtInLimit, initialFocus, isActive, loading, rowCount, serverHomeActive]);
-	const renderedRows = serverHomeActive || initialFocus ? visibleRows : visibleRows.slice(0, builtInLimit);
+	}, [isActive, loading, rowCount, rowLimit]);
+	const renderedRows = visibleRows.slice(0, rowLimit);
 	const hasContent = visibleRows.length > 0;
 	const hasHero = showMediaBar && heroItems.length > 0;
 	const showEmptyState = !hasContent && !hasHero;

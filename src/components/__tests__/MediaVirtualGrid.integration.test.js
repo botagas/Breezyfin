@@ -47,6 +47,33 @@ describe('MediaVirtualGrid integration', () => {
 		mockVirtualGridProps = null;
 	});
 
+	it('shows append feedback only for a sustained request on the active query', () => {
+		jest.useFakeTimers();
+		try {
+			const page = (queryKey, loadingMore = true, isActive = true) => (
+				<MediaVirtualGrid
+					id="results" items={[]} itemRenderer={ItemRenderer}
+					queryKey={queryKey} loadingMore={loadingMore} isActive={isActive}
+				/>
+			);
+			const {rerender} = renderWithBreezyfin(page('fast'));
+			rerender(page('fast', false));
+			act(() => jest.advanceTimersByTime(200));
+			expect(screen.queryByText('Loading')).toBeNull();
+			rerender(page('old'));
+			act(() => jest.advanceTimersByTime(150));
+			rerender(page('new'));
+			act(() => jest.advanceTimersByTime(100));
+			expect(screen.queryByText('Loading')).toBeNull();
+			act(() => jest.advanceTimersByTime(80));
+			expect(screen.getByText('Loading')).toBeTruthy();
+			rerender(page('new', true, false));
+			expect(screen.queryByText('Loading')).toBeNull();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
 	it('restores a stable item through the VirtualGridList scroll API', async () => {
 		renderWithBreezyfin(
 			<MediaVirtualGrid
@@ -63,6 +90,25 @@ describe('MediaVirtualGrid integration', () => {
 			focus: true,
 			animate: false
 		}));
+	});
+
+	it('defers Search overscan until focus or scrolling but not during restoration', () => {
+		const page = (queryKey, restoreItemId) => (
+			<MediaVirtualGrid
+				id="results" items={[{Id: 'a', Name: 'Alpha'}]} itemRenderer={ItemRenderer}
+				queryKey={queryKey} restoreItemId={restoreItemId} deferOverhang overhang={1}
+			/>
+		);
+		const {rerender} = renderWithBreezyfin(page('first'));
+		expect(mockVirtualGridProps.overhang).toBe(0);
+		fireEvent.focus(screen.getByText('Alpha'));
+		expect(mockVirtualGridProps.overhang).toBe(1);
+		rerender(page('second'));
+		expect(mockVirtualGridProps.overhang).toBe(0);
+		act(() => mockVirtualGridProps.onScrollStart({}));
+		expect(mockVirtualGridProps.overhang).toBe(1);
+		rerender(page('third', 'a'));
+		expect(mockVirtualGridProps.overhang).toBe(1);
 	});
 
 	it('tracks focus and requests pagination with one extra Search row', () => {
@@ -88,6 +134,44 @@ describe('MediaVirtualGrid integration', () => {
 
 		act(() => mockVirtualGridProps.onScrollStop({moreInfo: {lastVisibleIndex: 1}}));
 		expect(onLoadMore).toHaveBeenCalledTimes(2);
+	});
+
+	it('checks the current page when a scroller retains its first listeners', () => {
+		const load = jest.fn();
+		const next = jest.fn();
+		const page = (count, props) => (
+			<MediaVirtualGrid
+				id="results"
+				items={Array.from({length: count}, (_, i) => ({Id: String(i), Name: String(i)}))}
+				itemRenderer={ItemRenderer}
+				hasMore
+				onLoadMore={load}
+				{...props}
+			/>
+		);
+		const {rerender} = renderWithBreezyfin(page(30));
+		const {onScrollStop, childProps} = mockVirtualGridProps;
+		const stop = (lastVisibleIndex) => act(() => onScrollStop({moreInfo: {lastVisibleIndex}}));
+		stop(18);
+		expect(load).toHaveBeenCalledTimes(1);
+		rerender(page(30, {loadingMore: true}));
+		stop(21);
+		rerender(page(60));
+		stop(21);
+		expect(load).toHaveBeenCalledTimes(1);
+		stop(48);
+		expect(load).toHaveBeenCalledTimes(2);
+		rerender(page(68, {hasMore: false}));
+		stop(67);
+		childProps.onVirtualItemFocusEvent({currentTarget: {dataset: {index: '67'}}});
+		rerender(page(30, {isActive: false}));
+		stop(29);
+		expect(load).toHaveBeenCalledTimes(2);
+		rerender(page(20, {queryKey: 'replacement', onLoadMore: next}));
+		stop(67);
+		expect(next).not.toHaveBeenCalled();
+		stop(19);
+		expect(next).toHaveBeenCalledTimes(1);
 	});
 
 	it('keeps the virtual scroller mounted when its results are temporarily cleared', () => {

@@ -45,6 +45,19 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 
 - Repeat the [TV responsiveness baseline](docs/tv-responsiveness.md). Compare the same
   profile, dashboard, tracks and input intervals. Record diagnostics and inspector state.
+- Open Details from the first and last Home rows. Check Back focus and scroll
+  restoration. Reopen Details from the overview with a 2 px saved offset. Verify
+  playback-first focus. Enter a long cast row, then return to the saved section.
+- Enter a Favorites card by pointer and 5-way. Check both actions, move away and
+  return. Recycle the card and verify the current title and action targets.
+- Fail the preferred image format and alternate URLs. Check the loading hint,
+  final placeholder and successful image reveal after grid reuse.
+- In Library, move seven rows down and back with 5-way input and the pointer wheel.
+  Verify that the next page loads near the boundary and that requests stop after a
+  short final page. Change the library during a request. Check focus, image loading
+  and empty rows on fast reversals in all modes. In both themes, verify that the
+  landscape focus border changes immediately and remains distinct from adjacent
+  cards. Repeat pagination in other shared grids.
 - Return to Home through the toolbar, Back and explicit refresh. Disable and re-enable
   rows inside the cache lifetime. Delay My Requests and verify focus stays in view.
   Disable Recently Added and return only episodes for the hero. An empty Home
@@ -54,6 +67,20 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Verify clear, Back, restoration, network errors and a late response after cancellation.
   Fail a page request. Verify the first page shows an error, not zero matches.
   A failed append must retain the grid and retry the same offset on navigation.
+- Switch rapidly between Playback, Diagnostics and Subtitles in Settings. Check
+  the first visible control, help navigation, final scroll bounds and the last
+  row of each tab. Leave Settings while a second section is pending.
+  Use the wheel and DOWN separately to reveal the next section. Verify that
+  an inactive tab cannot trigger a late reveal on the current tab.
+- Compare first and repeat Library passes through the append threshold. Record
+  the reversal delay, request offsets and card identities. Open a newly appended
+  card and check Back restoration. Repeat Search with large and small results.
+  Compare the Details Back button with a complete remote Back press. The
+  restored card must retain focus after key release.
+  Repeat with a popup open. One press must close only the popup. At Home,
+  verify that an unhandled Back still reaches the platform.
+  A fast append must not flash a spinner. Delay a page response and confirm that
+  the spinner appears, then clears on completion, query change or panel exit.
 - Test 19 and 20 options including Off. Open a large Player list paused and playing.
   Navigate beyond the viewport and back with pointer and 5-way. Check long labels,
   selection, Off, Back and reopening. Verify both themes and all performance modes.

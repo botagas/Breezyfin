@@ -8,6 +8,7 @@ import BreezyLoadingOverlay from '../components/BreezyLoadingOverlay';
 import MediaPanelBackdrop from '../components/MediaPanelBackdrop';
 import BodyText from '@enact/sandstone/BodyText';
 import {useMapById} from '../hooks/useMapById';
+import {useCommittedCallback} from '../hooks/useCommittedCallback';
 import {usePanelToolbarActions} from '../hooks/usePanelToolbarActions';
 import {useMediaFilterState} from '../hooks/useMediaFilterState';
 import {useCollapsibleBrowseSearch} from '../hooks/useCollapsibleBrowseSearch';
@@ -148,14 +149,14 @@ const LibraryPanel = ({
 		return MEDIA_FILTER_OPTIONS;
 	}, [library?.CollectionType]);
 	const itemsById = useMapById(items);
-	const handleGridCardClick = useCallback((event) => {
+	const handleGridCardClick = useCommittedCallback((event) => {
 		const itemId = event.currentTarget.dataset.itemId;
 		lastFocusedCardIdRef.current = itemId || null;
 		cacheBrowseState(activeLibraryId, {focusedItemId: lastFocusedCardIdRef.current});
 		const selectedItem = itemsById.get(itemId);
 		if (!selectedItem) return;
 		onItemSelect(selectedItem);
-	}, [activeLibraryId, cacheBrowseState, itemsById, onItemSelect]);
+	});
 
 	const gridItemRendererProps = useMemo(() => ({
 		onItemClick: handleGridCardClick,

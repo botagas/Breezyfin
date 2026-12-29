@@ -8,12 +8,10 @@ import BodyText from '@enact/sandstone/BodyText';
 import Popup from '../components/BreezyPopup';
 import jellyfinService from '../services/jellyfinService';
 import Toolbar from '../components/Toolbar';
-import PosterMediaCard from '../components/PosterMediaCard';
+import SearchResultCard from './search-panel/components/SearchResultCard';
 import MediaVirtualGrid from '../components/MediaVirtualGrid';
 import BreezyLoadingOverlay from '../components/BreezyLoadingOverlay';
 import MediaPanelBackdrop from '../components/MediaPanelBackdrop';
-import {getPosterCardImageUrls} from '../utils/mediaItemUtils';
-import {getMediaCardPresentation} from '../utils/mediaCardPresentation';
 import {useCommittedCallback} from '../hooks/useCommittedCallback';
 import {useDisclosureMap} from '../hooks/useDisclosureMap';
 import {useDisclosureHandlers} from '../hooks/useDisclosureHandlers';
@@ -28,6 +26,7 @@ import browseCss from '../components/MediaBrowseControls.module.less';
 import popupStyles from '../styles/popupStyles.module.less';
 import {popupShellCss} from '../styles/popupStyles';
 
+const SearchControls = memo(MediaBrowseControls);
 const SearchGrid = memo(MediaVirtualGrid);
 const FILTER_OPTIONS = [
 	{ id: 'movies', label: 'Movies', types: ['Movie'] },
@@ -209,31 +208,14 @@ const SearchPanel = ({
 		handleItemClick(selectedItem);
 	});
 
-	const renderSearchResult = useCallback(({index, items, ...itemProps}) => {
+	const renderSearchResult = useCallback(({index, items, onVirtualItemFocusEvent, ...cardProps}) => {
 		const item = items[index];
 		if (!item) return null;
-		const {onVirtualItemFocusEvent, ...cardProps} = itemProps;
-		const presentation = getMediaCardPresentation(item, {includePersonRole: true});
-		const imageCandidates = getPosterCardImageUrls(item, {
-			maxWidth: 400,
-			personMaxWidth: 200,
-			includeBackdrop: true,
-			includeSeriesFallback: true
-		});
 		return (
-			<PosterMediaCard
+			<SearchResultCard
 				{...cardProps}
-				data-index={index}
-				itemId={item.Id}
-				className={css.resultCard}
-				imageCandidates={imageCandidates}
-				title={presentation.title}
-				subtitle={presentation.subtitle}
-				contextBadge={presentation.contextBadge}
-				ariaLabel={presentation.ariaLabel}
-				placeholderText={item.Name?.charAt(0) || '?'}
-				showWatched={item.UserData?.Played === true}
-				progressPercent={item.UserData?.PlayedPercentage}
+				index={index}
+				item={item}
 				onClick={handleResultCardClick}
 				onFocus={onVirtualItemFocusEvent}
 			/>
@@ -251,7 +233,7 @@ const SearchPanel = ({
 			<div className={`${css.searchContainer} ${browseCss.panelLayout}`}>
 				<MediaPanelBackdrop item={results[0] || null} />
 				<MediaBrowseOverlay>
-					<MediaBrowseControls
+					<SearchControls
 						searchVisible
 						searchExpanded
 						searchValue={searchTerm}
@@ -271,6 +253,7 @@ const SearchPanel = ({
 						className={css.resultsVirtualGrid}
 						items={results}
 						overhang={1}
+						deferOverhang
 						itemRenderer={renderSearchResult}
 						cbScrollTo={captureGridScrollTo}
 						isActive={isActive}
