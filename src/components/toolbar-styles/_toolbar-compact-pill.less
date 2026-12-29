@@ -124,7 +124,7 @@
 
 	&.toolbarElegant .iconButton.selected,
 	&.toolbarElegant .iconButton:focus,
-	&.toolbarElegant .iconButton:hover {
+	:global([data-bf-input-mode='pointer']) &.toolbarElegant .iconButton:hover {
 		background: var(--bf-theme-overlay-ultra-soft-bg) !important;
 		backdrop-filter: blur(0.4rem);
 		-webkit-backdrop-filter: blur(0.4rem);

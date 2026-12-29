@@ -251,6 +251,9 @@ Before merging theme changes, test:
 Also verify:
 
 - Focus/hover states are operational in both pointer and 5-way input.
+- Classic and Elegant toolbar glyphs inherit the action foreground. Pointer hover
+  and remote focus use the button accent. A stationary pointer must not keep
+  an unfocused icon highlighted in 5-way mode. Avatar images retain their colors.
 - Generic button text and icons use the theme accent on hover/focus/active states. Primary,
   warning, danger, and favorite actions keep their semantic foreground overrides.
   The shared behavior is controlled through `--bf-theme-button-fg`,
