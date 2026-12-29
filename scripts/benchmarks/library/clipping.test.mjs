@@ -1,25 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
-import {fileURLToPath} from 'node:url';
-import {readFile} from 'node:fs/promises';
+import {cardFixture as compileCard} from '../card-fixture.mjs';
 
-// Use the same Less compiler and DOM implementation as the Enact toolchain.
-const localRequire = createRequire(import.meta.url);
-const cli = createRequire(localRequire.resolve('@enact/cli/package.json'));
-const {JSDOM} = cli('jsdom');
-const less = cli('less');
-
-async function cardFixture(t) {
-	const filename = fileURLToPath(new URL('../../../src/components/PosterMediaCard.module.less', import.meta.url));
-	const {css} = await less.render(await readFile(filename, 'utf8'), {filename});
-	const {window: browser} = new JSDOM('<div class="card landscapeGrid" tabindex="0"><div class="image"><img></div></div>');
-	t.after(() => browser.close());
-	const {document: doc} = browser;
-	doc.head.appendChild(doc.createElement('style')).textContent = css.replace(/:global\(([^)]+)\)/g, '$1');
-	const card = doc.querySelector('.card');
-	return {browser, doc, card, image: card.firstElementChild};
-}
+const cardFixture = t => compileCard(t, 'PosterMediaCard',
+	'<div class="card landscapeGrid" tabindex="0"><div class="image"><img></div></div>');
 
 test('landscape artwork keeps the same rounded clip at rest, on focus, and after recycling', async t => {
 	const {browser, doc, card, image} = await cardFixture(t);

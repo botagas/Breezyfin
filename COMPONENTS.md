@@ -142,6 +142,9 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
   finish pending scroller callbacks safely.
 - `MediaRow` uses `useHorizontalPointerReveal` to reveal clipped cards on pointer entry.
   The hook must preserve focus and selection and suppress scroll feedback under a stationary cursor.
+- Cinematic `MediaRow` cards on Home use a [separate gradient backing](THEMES.md#cinematic-home-cards).
+  Keep the image as the first child. The backing must not add a focus target or
+  change the card size, scroll range or image reveal. Regular rows keep the image background.
 - `MediaRow` may expose an optional icon-only section action through `onMoreClick` and
   `sectionKey`. Keep the action generic. The owning panel must route its destination.
 - `MediaRow` renders `pending`, `loading`, and retryable `error` states for descriptor-first

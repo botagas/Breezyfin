@@ -161,9 +161,12 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 
 ### Browse performance checks
 
-- Run `node --test scripts/benchmarks/measure.test.mjs scripts/benchmarks/library/clipping.test.mjs`.
+- Run `node --test scripts/benchmarks/*.test.mjs scripts/benchmarks/*/*.test.mjs`.
   The checks cover the inspector input driver and the compiled poster styles.
   Use the [TV procedure](docs/browse-motion.md#procedure) to check actual navigation.
+- Repeat the [Home round trip](docs/browse-motion.md#phase-67-home-poster-backing)
+  at both input rates. Check focus, artwork readiness and scroll positions
+  separately from callback gaps. Discard a pass if the screen loses focus.
 
 ### Settings help and pickers
 
@@ -442,6 +445,12 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Keep the pointer stationary and verify scrolling stops. Leave and re-enter the row, then
   verify another reveal works. Repeat after wheel scrolling and with 5-way LEFT/RIGHT input
   in both themes and all performance modes. Include a legacy TV when available.
+
+- On Home, check a loaded, pending and missing poster over bright and dark
+  backdrops. Compare the four corners and border at rest, on focus and on
+  hover. Check the fade, progress bar and badges. The backing must not
+  extend into the title or intercept a click. Check Watchlist and Calendar
+  as regular-row controls.
 
 - Configure more than eight server Home rows. Scroll with the pointer or wheel while
   the cursor stays between cards. Verify pending rows load and later rows appear.

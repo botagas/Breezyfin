@@ -132,6 +132,19 @@ Examples:
 - `src/components/MediaRow.module.less`
 - `src/components/media-row-styles/_media-row-compat-webos6.less`
 
+### Cinematic Home cards
+
+The cinematic card paints `--bf-theme-card-surface-gradient` on its
+non-interactive `::before` behind the image. Keep the gradient off the box
+that changes border color on focus or hover. The [TV comparison](docs/browse-motion.md#phase-67-home-poster-backing)
+measured longer frame gaps when the same box painted both.
+
+The backing and image must share the same width, aspect ratio and corner
+radius. The backing uses padding equal to the image border width so the
+gradient extends under the translucent border. Keep explicit legacy sizes
+for both in the MediaRow compatibility file. The image still clips the
+artwork, bottom fade and status overlays in both themes and all modes.
+
 ## 5) Theme features by mode
 
 ### Classic

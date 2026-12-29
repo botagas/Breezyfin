@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {clearImmediate, setImmediate} from 'node:timers';
-import {burst, domControl, measure, roundTrip, viewport} from './measure.mjs';
+import {burst, domControl, matchedRoutes, measure, roundTrip, viewport} from './measure.mjs';
 
 function inspector(t) {
 	const listeners = new Set(), frames = new Map();
@@ -188,6 +188,111 @@ test('a failed turn does not send Up and releases the timing observer', async t 
 	const control = domControl({active: () => true, key: code => sent.push(code)});
 	await assert.rejects(roundTrip({control, count: 1, pace: 1, hold: 0}), /expected 3, got 0/);
 	assert.deepEqual(sent, [40]);
+});
+
+test('the Movies matrix measures each direction, interval and artwork signal without a paint claim', async t => {
+	const {focus, image} = inspector(t);
+	t.mock.method(globalThis, 'setTimeout', fn => setImmediate(fn));
+	let index = 0;
+	const control = domControl({active: () => true, key(code) {
+		index += code === 40 ? 3 : -3;
+		focus(index);
+		image.complete = false;
+		setImmediate(() => { image.complete = true; });
+	}});
+	const passes = await matchedRoutes({control});
+	assert.deepEqual(passes.map(p => p.pace), [480, 240, 160, 100, 160, 100, 160, 240]);
+	assert.deepEqual(passes.map(p => p.turn), [36, 36, 48, 48, 108, 48, 48, 36]);
+	const steps = passes.flatMap(p => p.steps);
+	assert.equal(steps.length, 272);
+	for (const {target, immediate, after} of steps) {
+		assert.deepEqual(immediate, {index: target, ready: false, settled: null});
+		assert.deepEqual(after, {index: target, ready: true, settled: null});
+	}
+	assert.ok(passes.every(p => p.frames.length && p.tail.length && p.final.index === 0));
+});
+
+test('the installed Home route checks both directions and stops when the row changes', async t => {
+	const {focus} = inspector(t);
+	t.mock.method(globalThis, 'setTimeout', fn => setImmediate(fn));
+	const row = 'Continue Watching';
+	focus(0, row);
+	let index = 0;
+	const sent = [];
+	const control = domControl({row, active: () => true, key(code) {
+		sent.push(code);
+		index += code === 39 ? 1 : -1;
+		focus(index, row);
+	}});
+	const passes = await matchedRoutes({control, horizontal: true});
+	const keys = [...Array(8).fill(39), ...Array(8).fill(37)];
+	assert.deepEqual(sent, passes.flatMap(() => keys));
+	assert.equal(sent.length, 64);
+	assert.ok(passes.every(pass => pass.turn === 8 && pass.final.index === 0));
+	for (const {target, immediate, after} of passes.flatMap(pass => pass.steps)) {
+		assert.deepEqual(immediate, {index: target, ready: true, settled: null});
+		assert.deepEqual(after, immediate);
+	}
+
+	control.key = code => {
+		sent.push(code);
+		focus(1, 'Latest Movies');
+	};
+	await assert.rejects(matchedRoutes({control, horizontal: true}), /Inactive session/);
+	assert.equal(sent.length, 65);
+});
+
+test('the Home lab trace samples the selected slot without copying session data', async t => {
+	const {doc, win} = inspector(t);
+	t.mock.method(globalThis, 'setTimeout', fn => setImmediate(fn));
+	const s = {
+		index: 0, focused: -1, phase: 'connected', tab: 0, row: 0, source: 'TestUser',
+		scroll: 0, target: 0, horizontal: 0, origin: 0, drawn: true
+	};
+	win.lightningLab = {state: () => s};
+	win.KeyboardEvent = class { constructor(type, props) { this.type = type; this.code = props.keyCode; } };
+	doc.dispatchEvent = event => {
+		if (event.type !== 'keydown') return;
+		assert.ok([39, 37].includes(event.code));
+		s.index += event.code === 39 ? 1 : -1;
+		s.origin = s.index;
+		setImmediate(() => { s.horizontal = s.origin; });
+	};
+	const passes = await matchedRoutes({horizontal: true});
+	assert.deepEqual(passes.map(p => p.pace), [330, 160, 160, 330]);
+	assert.ok(passes.every(p => p.turn === 8 && p.steps.length === 16 && p.final.index === 0));
+	assert.ok(passes.flatMap(p => p.steps).every(step => !step.immediate.settled && step.after.settled));
+	assert.doesNotMatch(JSON.stringify(passes), /TestUser/);
+});
+
+test('a failed return stops the matrix before another pass starts', async t => {
+	const {focus} = inspector(t);
+	t.mock.method(globalThis, 'setTimeout', fn => setImmediate(fn));
+	let count = 0, index = 0;
+	const control = domControl({active: () => true, key(code) {
+		if (++count < 24) focus(index += code === 40 ? 3 : -3);
+	}});
+	await assert.rejects(matchedRoutes({control}), /Missed return/);
+	assert.equal(count, 24);
+});
+
+test('trusted input interrupts a comparison and releases all input and frame observers', async t => {
+	const {doc, focus} = inspector(t);
+	t.mock.method(globalThis, 'setTimeout', fn => setImmediate(fn));
+	const handlers = new Map(), sent = [];
+	doc.addEventListener = (type, fn) => handlers.set(type, fn);
+	doc.removeEventListener = (type, fn) => {
+		assert.equal(handlers.get(type), fn);
+		handlers.delete(type);
+	};
+	const control = domControl({active: () => true, key(code) {
+		sent.push(code);
+		focus(sent.length * 3);
+		handlers.get('keydown')({isTrusted: sent.length === 2});
+	}});
+	await assert.rejects(matchedRoutes({control}), /Inactive session/);
+	assert.deepEqual(sent, [40, 40]);
+	assert.equal(handlers.size, 0);
 });
 
 test('the Movies viewport distinguishes recycled gaps, pending images and different item IDs', async t => {

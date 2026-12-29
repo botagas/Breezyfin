@@ -7,6 +7,10 @@ and [Home toolbar](../HELPERS.md#usehometoolbarmotion) in ordinary builds.
 Neither requires a build flag or a new saved preference. The app does not
 change its playback path or include a standalone renderer.
 
+On Home, [cinematic cards](#phase-67-home-poster-backing) paint the
+background separately from the border. This rule does not depend on the
+Library profile. Regular MediaRow cards keep their original background.
+
 | Runtime | Library behavior |
 | --- | --- |
 | Earlier or unknown webOS or Chromium version, or non-TV browser | Original grid navigation, surfaces and mode-based window |
@@ -705,3 +709,136 @@ exceeded 100 ms during input. Keep the temporary surface: both runs were
 faster than continuous live blur, and the toolbar can restore the selected
 theme after scrolling stops. Two passes do not establish an advantage for
 a permanently static toolbar across other devices or rows.
+
+## Phase 66: Home diagnosis
+
+The test used the installed develop build on webOS 25, Chromium 120, at
+1920 x 1080. TestUser had five Home rows and ten cards in Continue Watching.
+Two instrumented round trips produced 32 focus changes and 28 horizontal
+scrolls. The observer saw no DOM mutations or new image loads in the
+selected row. The panel changed the toolbar motion attribute. These
+observations do not exclude React work.
+
+At 160 ms per press, hiding only the poster images or the panel backdrop
+left callback p95 between 58 and 67 ms. Preventing horizontal scrolling
+reduced p95 to 23 and 24 ms but hid the destination. Do not use that
+control as a navigation policy.
+
+The same rounded box painted the gradient and the changing border.
+Removing the gradient reduced p95 from 59 and 69 ms to 23 and 24 ms.
+Removing the gradient also changed the surface under transparent and
+pending images. Moving the gradient inside the border reduced contrast
+over bright artwork. The selected backing extends under the border.
+
+## Phase 67: Home poster backing
+
+The [cinematic backing](../THEMES.md#cinematic-home-cards) uses a
+non-interactive pseudo-element. The image retains the border, artwork
+clip and bottom fade. There is no extra DOM node, per-card compositor
+hint or change to Spotlight, image requests or the toolbar timer.
+
+### Repeat the Home round trip
+
+1. Use the same TestUser catalog, viewport and settings on both builds.
+   Start with Elegant in Normal mode and a live backdrop. Focus the first
+   Continue Watching card. Check that the row has at least nine cards.
+2. In an authorized inspector, run
+   [`matchedRoutes`](../scripts/benchmarks/measure.mjs) with
+   `horizontal: true` and `control: domControl({active, key, row: 'Continue Watching'})`.
+   The caller must verify TestUser, the foreground Home row and no playback
+   in `active`. The `key` callback must send a keydown and keyup pair to
+   the focused card. Stop on real input, account changes or focus loss.
+3. Each pass moves eight cards right and eight left. Use 330, 160, 160
+   and 330 ms per pair in that order. Each pass has a 400 ms pause, a
+   180 ms sampling lead, a 650 ms hold at the turn and a separate 1100 ms
+   tail. Do not wait for focus or a paint before the next pair. Check
+   the turn at index eight and the return to index zero.
+4. Pool the rounded animation callback intervals during input, including
+   the lead and turn, but not the tail. Report nearest-rank p95. Measure
+   synchronous dispatch separately. Check the target during dispatch and
+   after each interval. Ready means the image completed with positive
+   natural width and the current source matched the requested URL.
+   These signals do not measure display FPS or prove that pixels appeared.
+
+### Packaged results
+
+| Build | Callback p95 at 330 / 160 ms | Pooled p95 / max | Immediate focus / ready at next input | Renderer PSS median / peak |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 43 / 65 ms | 52 / 88 ms | 64 / 64 | 50.0 / 50.6 MiB |
+| Separate backing | 24 / 25 ms | 24 / 51 ms | 64 / 64 | 52.4 / 55.8 MiB |
+| Separate backing, warm repeat | 24 / 26 ms | 24 / 55 ms | 64 / 64 | 41.1 / 42.4 MiB |
+
+No input or tail interval exceeded 100 ms. The first launch check found
+five loaded posters before the timed route. All ten were ready before the
+repeat. Sample renderer PSS once per second. Assign each sample to the
+midpoint of its timestamp second. Include only samples in the input window.
+Session variation exceeds the median difference in the paired tests.
+Do not infer a memory saving. PSS does not include all GPU allocations.
+
+### Same-build controls
+
+For A, suppress the cinematic backing and restore the gradient to the
+image box on the tested row. For B, keep the packaged style. At 160 ms,
+use ABBA then BAAB. At 330 ms, use BAAB. Keep the 650 ms turn. The
+controls use a 500 ms pause and a 940 ms tail outside the input samples.
+Remove temporary rules after each run.
+
+| Pace | Callback p95 A / B | Dispatch p95 A / B | Median PSS A / B | Presses per style |
+| --- | ---: | ---: | ---: | ---: |
+| 160 ms | 61 / 27 ms | 11 / 10 ms | 42.6 / 43.1 MiB | 64 |
+| 330 ms | 34 / 21 ms | 12 / 11 ms | 39.5 / 39.7 MiB | 32 |
+
+All 192 paired inputs reached the intended card with its image ready.
+All 16 scroll offsets matched the original route in a separate geometry
+check. The image box remained 602 x 339.5 CSS pixels with 24 px corners.
+The toolbar restored its 16.8 px blur and color filter after motion.
+With the new backing at 160 ms, callback p95 was 39 ms with continuous
+glass, 28 ms with the existing timer and 25 ms with static surfaces.
+Keep the timer.
+
+One 16-press pass per theme and mode at 160 ms gave the following
+callback p95 values. All 96 presses on each build reached their targets.
+
+| Mode | Classic before / after | Elegant before / after |
+| --- | ---: | ---: |
+| Normal | 77 / 33 ms | 65 / 30 ms |
+| Performance | 64 / 29 ms | 55 / 25 ms |
+| Performance+ | 54 / 22 ms | 54 / 23 ms |
+
+These are synthetic key pairs on one TV. Check physical input, cold
+artwork and earlier engines separately. The [manual checks](../CHECKS.md#browse-home-and-watchlist)
+cover pointer entry, focus contrast and regular rows.
+
+### Same-glass poster experiment
+
+A temporary inspector prototype replaced only the ten poster images with
+a Lightning 3.14.0 and Blits 2.18.0 WebGL layer. Both paths kept the
+installed Home panel, backdrop, rounded borders, fade, badges, text,
+Spotlight and native scroll. The same toolbar applied the blur and SVG
+filter. This test did not implement those effects in Lightning.
+
+The prototype used a 3200 x 340 canvas with 640 px of extra artwork on
+each side of the viewport. The layer moved with the native scroller.
+Each draw updated the origin of the buffered area. The renderer used a
+96 MiB texture budget. The DOM control hid the layer but kept the context
+and textures. Do not compare the two paths as independent memory samples.
+
+Each cell gives callback p95 in ms for **DOM / Blits**. Alternate the
+order of the two paths and then reverse the order of the conditions.
+Each path ran four 16-press passes per cell. All 640 presses reached the
+expected target. No input gap exceeded 100 ms.
+
+| Toolbar | 160 ms per pair | 330 ms per pair |
+| --- | ---: | ---: |
+| Existing motion timer | 28 / 27 | 22 / 23 |
+| Continuous live glass | 38 / 34 | 27 / 31 |
+| Static surface | 22 / 22 | Not tested |
+
+The timing excludes 595 to 666 ms of prototype setup per run. A separate
+check sampled 992 visible card rectangles across 248 callbacks. All had
+a matching, renderable texture. The buffered area covered each single
+step, but a long jump can exceed the buffer before the next draw.
+
+Keep the DOM posters. The small differences changed direction with input
+rate and did not justify a second rendering path. The result does not
+compare full clients or the cost of a native glass shader.
