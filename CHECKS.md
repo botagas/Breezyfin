@@ -184,6 +184,13 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   preview and Back with keys and the pointer. Reverse during a heading
   adjustment. Compare adaptive, live and static glass on the same route.
   Verify that the idle shader returns after movement. Sign out of the lab.
+- For the [combined Lightning shell](docs/lightning-shell.md), run the offline
+  smoke test and repeat with the legacy API switch. Check the first ten Down
+  presses after a fresh start. The grid must show the focused poster at
+  index 30 after the second page arrives. Reverse to index 0. Open Details,
+  visit Cast and return. Check focus, artwork, cancellation and sign-out.
+  Run the same route at both cache limits. Report cold and warm visits
+  separately. Test the physical remote and inspect glass over bright art.
 - For WebGL2, check wide and tall crops, a scaled image and an exact-size
   image. Recycle a slot during decode. Force context loss and recovery in
   a test browser. Only current posters may return. Verify that sign-out

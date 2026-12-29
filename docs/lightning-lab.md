@@ -7,6 +7,10 @@ webOS 25 test TV with Chromium 120. Keep the dependencies and generated IPK
 outside the repository. Check the package ID `com.breezyfin.lab.lightning`
 before installation. Do not replace `com.breezyfin.app`.
 
+The [combined shell comparison](lightning-shell.md) uses the same disposable
+app ID. The shell replaces the video probe with read-only Media Details.
+Use the shell procedure for glass, cross-panel navigation and cache tests.
+
 The [glass Home comparison](lightning-home.md) uses a separate entry point
 with the same disposable lab ID. That build has no Library or playback action.
 

@@ -1,3 +1,5 @@
+import {checkAbort} from './request-compat.mjs';
+
 async function decode(url) {
 	const image = new window.Image();
 	image.src = url;
@@ -19,15 +21,15 @@ export function artworkPool(image, notify, {
 		bytes -= entry.bytes;
 		revoke(entry.url);
 	}
-	function reserve(size) {
+	function reserve(size, slots = 1) {
 		if (size > maxBytes) return false;
 		for (const id of cache.keys()) {
-			if (cache.size < maxEntries && bytes + size <= maxBytes) break;
+			if (cache.size + slots <= maxEntries && bytes + size <= maxBytes) break;
 			if (wanted.has(id)) continue;
 			remove(id);
 			metrics.evictions++;
 		}
-		return cache.size < maxEntries && bytes + size <= maxBytes;
+		return cache.size + slots <= maxEntries && bytes + size <= maxBytes;
 	}
 	async function prepare(item, signal) {
 		const {id, paths} = item;
@@ -35,10 +37,10 @@ export function artworkPool(image, notify, {
 			for (const suffix of ['&format=Webp', '']) {
 				let url;
 				try {
-					signal.throwIfAborted();
+					checkAbort(signal);
 					metrics.requests++;
 					const blob = await image(path + suffix, signal);
-					signal.throwIfAborted();
+					checkAbort(signal);
 					if (!blob.size || blob.size > maxBytes || !/^image\/(webp|jpeg|png|avif)$/i.test(blob.type)) continue;
 					url = create(blob);
 					await validate(url);
@@ -98,7 +100,12 @@ export function artworkPool(image, notify, {
 	return {
 		update,
 		url: id => cache.get(id)?.url || '',
-		stats: () => ({...metrics, bytes, entries: cache.size, pending: pending.size, wanted: wanted.size,
+		setCapacity(count) {
+			if (disposed || pending.size || !Number.isInteger(count) || count < Math.max(1, wanted.size) || count > 84) return false;
+			maxEntries = count;
+			return reserve(0, 0);
+		},
+		stats: () => ({...metrics, bytes, maxEntries, entries: cache.size, pending: pending.size, wanted: wanted.size,
 			ready: [...wanted.keys()].filter(id => cache.has(id)).length}),
 		dispose() {
 			update([]);

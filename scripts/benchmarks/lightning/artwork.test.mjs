@@ -122,3 +122,27 @@ test('load acknowledgement belongs to the current card slot and URL, not a prior
 	textures.clear();
 	assert.equal(textures.has(4, 'blob:two'), false);
 });
+
+test('Changing the revisit budget respects pinned assets, bytes, in-flight work and disposal', async () => {
+	const {pool, released} = setup(async () => blob(), {maxEntries: 2, maxBytes: 6});
+	pool.update([item('a'), item('b')]);
+	assert.equal(pool.setCapacity(84), false);
+	await flush();
+	assert.equal(pool.setCapacity(1), false);
+	assert.ok(pool.setCapacity(84));
+	pool.update([item('c'), item('d')]);
+	await flush();
+	assert.equal(pool.stats().entries, 3);
+	assert.equal(pool.stats().bytes, 6);
+	assert.equal(pool.setCapacity(85), false);
+	assert.equal(pool.setCapacity(2.5), false);
+	assert.ok(pool.setCapacity(2));
+	assert.equal(pool.stats().entries, 2);
+	assert.equal(pool.stats().maxEntries, 2);
+	assert.equal(pool.stats().ready, 2);
+	assert.ok(pool.url('c') && pool.url('d'));
+	assert.equal(released.length, 2);
+	pool.dispose();
+	assert.equal(pool.setCapacity(36), false);
+	assert.equal(new Set(released).size, 4);
+});

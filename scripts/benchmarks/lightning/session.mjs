@@ -1,3 +1,4 @@
+import {bounded, checkAbort, deviceIdentifier} from './request-compat.mjs';
 import {buildTokenAuthHeaders, AUTH_QUERY_PARAM} from '../../../src/utils/auth.js';
 
 export function normalizeServer(address) {
@@ -9,7 +10,7 @@ export function normalizeServer(address) {
 }
 
 const pause = (delay, signal) => new Promise((resolve, reject) => {
-	signal.throwIfAborted();
+	checkAbort(signal);
 	const timer = setTimeout(() => {
 		signal.removeEventListener('abort', cancel);
 		resolve();
@@ -22,7 +23,7 @@ const pause = (delay, signal) => new Promise((resolve, reject) => {
 });
 
 // A lab session has a distinct device ID and never enters the app's account store.
-export function createSession(address, {request = fetch, wait = pause, deviceId = crypto.randomUUID()} = {}) {
+export function createSession(address, {request = fetch, wait = pause, deviceId = deviceIdentifier()} = {}) {
 	const server = normalizeServer(address);
 	const lifetime = new AbortController();
 	const client = {Authorization: `MediaBrowser Client="Breezyfin Lightning Lab", Device="webOS Lab", DeviceId="${deviceId}", Version="0.0.2"`};
@@ -35,31 +36,32 @@ export function createSession(address, {request = fetch, wait = pause, deviceId 
 		return url;
 	}
 	async function send(path, {method = 'GET', body, signal, binary = false, connect = false} = {}) {
-		lifetime.signal.throwIfAborted();
+		checkAbort(lifetime.signal);
 		if (!connect && !token) throw Error('Session required');
-		const signals = [lifetime.signal, AbortSignal.timeout(12000)];
-		if (signal) signals.push(signal);
-		const response = await request(endpoint(path), {
-			method, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-			signal: AbortSignal.any(signals),
-			headers: {...(connect ? client : buildTokenAuthHeaders(token)), ...(body ? {'Content-Type': 'application/json'} : {})},
-			...(body ? {body: JSON.stringify(body)} : {})
+		const signals = signal ? [lifetime.signal, signal] : [lifetime.signal];
+		return bounded(signals, 12000, async combined => {
+			const response = await request(endpoint(path), {
+				method, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+				signal: combined,
+				headers: {...(connect ? client : buildTokenAuthHeaders(token)), ...(body ? {'Content-Type': 'application/json'} : {})},
+				...(body ? {body: JSON.stringify(body)} : {})
+			});
+			if (!response.ok) throw Object.assign(Error('Jellyfin request failed'), {status: response.status});
+			return binary ? response.blob() : response.json();
 		});
-		if (!response.ok) throw Object.assign(Error('Jellyfin request failed'), {status: response.status});
-		return binary ? response.blob() : response.json();
 	}
 	async function logout(accessToken) {
 		if (!accessToken) return;
-		await request(endpoint('/Sessions/Logout'), {
+		await bounded([], 5000, signal => request(endpoint('/Sessions/Logout'), {
 			method: 'POST', credentials: 'omit', redirect: 'error', keepalive: true,
-			signal: AbortSignal.timeout(5000), headers: buildTokenAuthHeaders(accessToken)
-		}).catch(() => {});
+			signal, headers: buildTokenAuthHeaders(accessToken)
+		})).catch(() => {});
 	}
 	async function authenticate(showCode) {
 		if (started) throw Error('Create a fresh session to retry');
 		started = true;
 		const {Secret, Code} = await send('/QuickConnect/Initiate', {connect: true, method: 'POST'});
-		lifetime.signal.throwIfAborted();
+		checkAbort(lifetime.signal);
 		if (!Secret || !Code) throw Error('Quick Connect is unavailable');
 		showCode(String(Code));
 		const deadline = Date.now() + 180000;
@@ -70,7 +72,7 @@ export function createSession(address, {request = fetch, wait = pause, deviceId 
 			const auth = await send('/Users/AuthenticateWithQuickConnect', {connect: true, method: 'POST', body: {Secret}});
 			if (lifetime.signal.aborted || auth.User?.Name !== 'TestUser' || !auth.User?.Id || !auth.AccessToken) {
 				await logout(auth.AccessToken);
-				lifetime.signal.throwIfAborted();
+				checkAbort(lifetime.signal);
 				throw Error('Only TestUser can use the lab');
 			}
 			token = auth.AccessToken;

@@ -1,4 +1,4 @@
-import {getLibraryChildItems, getLatestMediaItems, getNextUpItems, getRecentlyAddedItems, getResumeMediaItems} from '../../../src/services/jellyfin/libraryApi.js';
+import {getItemDetails, getLibraryChildItems, getLatestMediaItems, getNextUpItems, getRecentlyAddedItems, getResumeMediaItems} from '../../../src/services/jellyfin/libraryApi.js';
 import {card} from './catalog.mjs';
 
 // The production query builders accept a service-shaped transport. Keep the
@@ -13,6 +13,11 @@ export function queries(session) {
 		}
 	});
 	return {
+		details(id, signal) {
+			return getItemDetails({
+				userId, _request: path => session.json(path, signal)
+			}, encodeURIComponent(id));
+		},
 		async movies(signal) {
 			const {Items} = await session.json('/Users/' + userId + '/Views', signal);
 			const movies = Items.filter(item => item.CollectionType === 'movies');

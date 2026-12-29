@@ -3,8 +3,8 @@ import {home, homeScene, motionGlass, railMotion} from './home-scene.mjs';
 import {header, windows} from './home-view.mjs';
 
 // Keep an extra row for reversals. The number of cards is independent of the catalog size.
-export function browseHome(view, textures) {
-	const glass = motionGlass(live => { view.glass = live ? 'homeGlass' : 'homeStatic'; });
+export function browseHome(view, textures, {shared, motionStyle} = {}) {
+	const glass = motionStyle || motionGlass(live => { view.glass = live ? 'homeGlass' : 'homeStatic'; });
 	let scene, pool, cards = [], backdrop, active = -1;
 	const slotFor = s => s.row % windows.length * home.maxCards + s.index;
 	const source = item => item?.src || (item && pool?.url(item.id)) || '';
@@ -60,6 +60,11 @@ export function browseHome(view, textures) {
 		if (pool) pool.update([scene.current(), backdrop, ...cards.map(c => c.item)].filter(Boolean));
 		refresh();
 	}
+	function edge(slot, selected) {
+		const rail = nodeFor(slot);
+		rail['edge' + column(slot)] = selected ? '#d4e2ffe6' : '#ffffff29';
+		if (shared) rail['ring' + column(slot)] = selected ? 1 : 0;
+	}
 	function update(previous) {
 		const s = scene.state();
 		if (!previous || previous.row !== s.row || previous.scroll !== s.scroll) {
@@ -72,9 +77,9 @@ export function browseHome(view, textures) {
 		if (s.more && s.focused === -1) rows[s.row % windows.length].moreFill = '#ffffff1f';
 		const next = s.focused === -1 && !s.more ? slotFor(s) : -1;
 		if (next !== active) {
-			if (active >= 0) nodeFor(active)['edge' + column(active)] = '#ffffff29';
+			if (active >= 0) edge(active, false);
 			active = next;
-			if (active >= 0) nodeFor(active)['edge' + column(active)] = '#d4e2ffe6';
+			if (active >= 0) edge(active, true);
 		}
 	}
 	function suspend() {
@@ -86,12 +91,13 @@ export function browseHome(view, textures) {
 		glass.reset();
 		scene = backdrop = undefined;
 		active = -1;
-		pool?.dispose();
+		if (!shared) pool?.dispose();
 		pool = undefined;
 		textures.clear();
 		for (const {rail, c} of cards) {
 			rail['art' + c] = rail['title' + c] = rail['meta' + c] = '';
 			rail['edge' + c] = '#ffffff29';
+			rail['ring' + c] = 0;
 		}
 		for (const rail of rows) {
 			rail.active = 0;
@@ -107,7 +113,20 @@ export function browseHome(view, textures) {
 		update(before);
 	}
 	return {
-		reset, suspend, glass,
+		reset, suspend, glass, refresh,
+		current: () => scene.current(),
+		hide() {
+			suspend();
+			for (const {rail, c, slot} of cards) {
+				rail['art' + c] = '';
+				textures.bind(slot, '');
+			}
+			for (const rail of rows) rail.active = 0;
+			view.backdrop = '';
+		},
+		resume() {
+			update();
+		},
 		matchesOrder(expected) {
 			if (!pool || scene.rows[0].name !== 'Continue Watching') return false;
 			const ids = scene.rows[0].items.map(item => item.id).join('|');
@@ -117,7 +136,7 @@ export function browseHome(view, textures) {
 			reset();
 			scene = homeScene(catalog);
 			backdrop = scene.current().backdrop;
-			if (session) pool = artworkPool(session.blob, refresh);
+			if (session) pool = shared ? shared() : artworkPool(session.blob, refresh);
 			update();
 		},
 		key(code) { change(model => model.key(code)); },

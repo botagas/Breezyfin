@@ -4,6 +4,10 @@ This experiment compares the English Elegant Home view with the optimized
 Enact app. The lab runs separately. The normal app does not load Blits,
 the shader code, the test session or the inspector controls.
 
+The [combined shell](lightning-shell.md) reuses the Home view and adds
+Movies, Media Details and a second glass implementation. The results below
+apply to the Home-only entry, not to the combined shell.
+
 ## Scope
 
 - [Entry point](../scripts/benchmarks/lightning/glass.mjs): use the

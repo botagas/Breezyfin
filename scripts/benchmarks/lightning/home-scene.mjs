@@ -106,7 +106,7 @@ export function homeScene(input) {
 }
 
 // Match the short visibility correction for row headings. Cards cancel it and snap.
-export function railMotion(paint, clock = window) {
+export function railMotion(paint, clock = window, duration = 190) {
 	let value = 0, frame;
 	function cancel() {
 		if (frame !== undefined) clock.cancelAnimationFrame(frame);
@@ -121,7 +121,7 @@ export function railMotion(paint, clock = window) {
 		}
 		const from = value, start = clock.performance.now();
 		function tick(now) {
-			const t = Math.max(0, Math.min(1, (now - start) / 190));
+			const t = Math.max(0, Math.min(1, (now - start) / duration));
 			value = Math.round(from + (target - from) * (1 - Math.cos(Math.PI * t)) / 2);
 			paint(value);
 			frame = t < 1 ? clock.requestAnimationFrame(tick) : undefined;

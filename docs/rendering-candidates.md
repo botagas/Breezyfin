@@ -4,8 +4,8 @@ These are experiments, not supported replacements for the webOS app.
 Keep the [artwork benchmark](artwork-rendering.md) separate from full
 application comparisons. Use the existing DOM implementation as a control.
 For live Jellyfin, Home, native video and matched DOM results, see the
-[standalone Lightning Lab](lightning-lab.md). The [current recommendation](lightning-lab.md#recommendation)
-is to retain Enact and test Library navigation independently of rendering.
+[standalone Lightning Lab](lightning-lab.md). The [combined shell](lightning-shell.md)
+compares three connected views, live lens effects and artwork retention.
 
 | Candidate | Question to answer first |
 | --- | --- |
@@ -246,6 +246,11 @@ For the [standalone glass Home lab](lightning-home.md), replace
 `scripts/benchmarks/lightning/lab.mjs` with `scripts/benchmarks/lightning/glass.mjs`
 in the bundle command. Keep both Lightning packages and notices. Expect
 `lightning-glass` in the inspector. Use a fresh output directory for each build.
+
+For the [Home, Movies and Details shell](lightning-shell.md), use
+`scripts/benchmarks/lightning/shell.mjs` instead. Set `--target=chrome87`.
+Expect `lightning-shell` in the inspector. Keep the same package ID and notices.
+The comparison driver is a separate test tool. Do not include the driver in the IPK.
 
 For each standalone DOM or hybrid control, use a clean temporary directory.
 Install only `esbuild@0.28.2` in that directory. Use the same commands,

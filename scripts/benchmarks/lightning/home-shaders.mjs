@@ -1,6 +1,6 @@
 // The renderer supplies the standard quad vertex shader. Node coordinates remain
 // top-down even when the input is a vertically flipped render texture.
-const inputs = `
+export const inputs = `
 precision highp float;
 uniform sampler2D u_texture;
 varying vec2 v_textureCoords;
@@ -66,10 +66,10 @@ void main() {
 }`;
 
 // Combine the image clip and bottom fade so moving a card needs no extra gradient quad.
-const poster = inputs + `
+export const posterShader = (width, height) => inputs + `
 void main() {
-	vec2 p = (v_nodeCoords - .5) * vec2(600.,337.5);
-	float clip = 1. - smoothstep(-.5,.5,rounded(p,vec2(300.,168.75),23.));
+	vec2 p = (v_nodeCoords - .5) * vec2(${width.toFixed(2)},${height.toFixed(2)});
+	float clip = 1. - smoothstep(-.5,.5,rounded(p,vec2(${(width / 2).toFixed(2)},${(height / 2).toFixed(2)}),23.));
 	vec4 art = texture2D(u_texture,v_textureCoords) * v_color;
 	float fade = clamp((v_nodeCoords.y-.55)/.45,0.,1.)*.92;
 	art.rgb = mix(art.rgb,vec3(6.,10.,17.)/255.*art.a,fade);
@@ -88,6 +88,6 @@ void main() {
 export const shaders = [
 	{name: 'homeGlass', type: {fragment: glass(true)}},
 	{name: 'homeStatic', type: {fragment: glass(false)}},
-	{name: 'homePoster', type: {fragment: poster}},
+	{name: 'homePoster', type: {fragment: posterShader(600, 337.5)}},
 	{name: 'homeBackdrop', type: {fragment: backdrop}}
 ];
