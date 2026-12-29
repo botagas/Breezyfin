@@ -26,6 +26,8 @@ and reduced long frame gaps without a framework migration.
   stayed on the same row for several presses. A queue of every keypress
   introduced seconds of delay.
 
+The [Phase 65 comparison](renderer-comparison.md) repeats the routes
+with the optimized app, hinted DOM cards, Lightning and a WebGL2 poster layer.
 See the [next comparison](#next-comparison) for the conditions that
 would justify a larger change. No lab controller, package or setting is
 part of the production app.
@@ -67,9 +69,10 @@ before uninstalling or replacing the package.
   server rows, removes duplicate IDs and retains the loaded metadata.
   The lab requests more items within 12 positions of the loaded boundary.
   Select Movies to retry a failed page. Home requests four rows independently.
-- The [controller](../scripts/benchmarks/lightning/app.mjs) accepts either a
+- The [controller](../scripts/benchmarks/lightning/app.mjs) accepts a
   [Lightning view](../scripts/benchmarks/lightning/view.mjs) or a
   [standalone DOM view](../scripts/benchmarks/lightning/dom-view.mjs).
+  The DOM view can use a [WebGL2 poster layer](../scripts/benchmarks/lightning/poster-layer.mjs).
   Each bundle includes only the selected backend. The two builds share
   the same lab package ID, user interface and inspector entry point.
 - The [browser](../scripts/benchmarks/lightning/browser.mjs) reuses 12 card
@@ -512,8 +515,8 @@ Neither simulated route measures the physical remote's event cadence.
 
 ## Next comparison
 
-1. Compare a new candidate with the [revised Enact grid](browse-motion.md),
-   not only the original control. Keep the same catalog, theme, geometry,
+1. Use the [matched routes](renderer-comparison.md) against the
+   [revised Enact grid](browse-motion.md). Keep the same catalog, theme, geometry,
    artwork and input cadence. Report focus separately from frame timing.
 2. Keep the production playback and subtitle layers. The static probe
    reproduced the native seek rollback. Neither renderer corrects the

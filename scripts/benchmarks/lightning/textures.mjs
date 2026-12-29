@@ -11,6 +11,7 @@ export function textureTracker() {
 			if (url && expected.get(slot) === url) ready.set(slot, url);
 		},
 		has(slot, url) { return Boolean(url && ready.get(slot) === url); },
+		invalidate() { ready.clear(); },
 		clear() { expected.clear(); ready.clear(); this.errors = 0; }
 	};
 }

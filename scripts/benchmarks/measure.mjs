@@ -89,11 +89,44 @@ export async function burst({count = 16, pace = 160, settle = 950, control} = {}
 // Unlike measure(), do not wait for focus or two paints before the next press.
 export async function roundTrip({control, count = 16, pace = 160, hold = 650, settle = 1320} = {}) {
 	if (!control) throw Error('Requires the installed Movies grid');
-	const {valid, state, press} = inputRoute(control, count, pace);
+	return timedPass({control, count, pace, hold, settle});
+}
+
+// Keep artwork and callback sampling independent. Neither one proves a visible paint.
+export async function matchedRoutes({control, horizontal = false} = {}) {
+	const plan = horizontal ? [[8, 330], [8, 160], [8, 160], [8, 330]] : [
+		[12, 480], [12, 240], [16, 160], [16, 100], [36, 160], [16, 100], [16, 160], [12, 240]
+	];
+	const passes = [];
+	const trace = {interrupted: false};
+	const cancel = event => { if (event.isTrusted) trace.interrupted = true; };
+	const events = ['keydown', 'pointerdown', 'wheel', 'visibilitychange'];
+	for (const type of events) document.addEventListener(type, cancel, true);
+	try {
+		for (const [count, pace] of plan) {
+			await pause(400);
+			const pass = await timedPass({control, count, pace, horizontal, hold: 650, settle: 1100, trace});
+			if (pass.final.index !== 0) throw Error('Missed return to the first card');
+			passes.push(pass);
+		}
+		return passes;
+	} finally {
+		for (const type of events) document.removeEventListener(type, cancel, true);
+	}
+}
+
+async function timedPass({control, count, pace, hold, settle, horizontal = false, trace}) {
+	const {valid, state, press} = inputRoute(control, count, pace, horizontal);
 	if (![hold, settle].every(ms => Number.isFinite(ms) && ms >= 0)) throw Error('Invalid delay');
+	const stride = horizontal ? 1 : 3;
+	const sample = s => ({
+		index: s.index, ready: Boolean(s.drawn),
+		settled: control ? null : s.scroll === s.target && (!horizontal || s.horizontal === s.origin)
+	});
 	const down = {immediate: 0, late: 0}, up = {immediate: 0, late: 0};
 	const frames = [], tail = [], intervals = [];
-	let frame, previous = now(), collecting = frames, interrupted = false;
+	const steps = [], origin = now(), at = Date.now();
+	let frame, previous = origin, collecting = frames, interrupted = false;
 	function tick() {
 		if (!foreground()) {
 			interrupted = true;
@@ -105,34 +138,51 @@ export async function roundTrip({control, count = 16, pace = 160, hold = 650, se
 		frame = window.requestAnimationFrame(tick);
 	}
 	function checkSession() {
-		if (interrupted || !valid()) throw Error('Inactive session');
+		if (interrupted || trace?.interrupted || !valid()) throw Error('Inactive session');
 	}
 	async function send(code, direction) {
 		let last;
 		for (let i = 0; i < count; i++) {
 			checkSession();
-			const target = (code === 40 ? i + 1 : count - i - 1) * 3;
+			const target = (direction === down ? i + 1 : count - i - 1) * stride;
 			const start = now();
 			if (last !== undefined) intervals.push(start - last);
 			last = start;
 			press(code);
-			if (state().index === target) direction.immediate++;
+			const dispatch = now() - start, immediate = state();
+			if (immediate.index === target) direction.immediate++;
+			const snapshot = trace && sample(immediate);
 			await pause(Math.max(0, pace - (now() - start)));
 			checkSession();
-			if (state().index !== target) direction.late++;
+			const after = state();
+			if (after.index !== target) direction.late++;
+			if (trace) {
+				steps.push({
+					time: Math.round(start - origin), target, dispatch: Math.round(dispatch),
+					immediate: snapshot, after: sample(after)
+				});
+			}
 		}
 	}
 	try {
 		frame = window.requestAnimationFrame(tick);
-		await send(40, down);
+		if (trace) await pause(180);
+		await send(horizontal ? 39 : 40, down);
 		await pause(hold);
 		checkSession();
 		const turn = state().index;
-		if (turn !== count * 3) throw Error(`Missed grid destination: expected ${count * 3}, got ${turn}`);
-		await send(38, up);
+		if (turn !== count * stride) throw Error(`Missed grid destination: expected ${count * stride}, got ${turn}`);
+		await send(horizontal ? 37 : 38, up);
+		const end = Date.now();
 		collecting = tail;
 		await pause(settle);
 		checkSession();
+		if (trace) {
+			return {
+				count, pace, at, end, steps, turn, final: sample(state()),
+				frames: frames.map(Math.round), tail: tail.map(Math.round)
+			};
+		}
 		return {
 			down, up, turn, final: state().index, actual: stats(intervals), frames: stats(frames),
 			gapsOver100: frames.filter(ms => ms > 100).length,

@@ -242,14 +242,22 @@ ares-package --no-minify "$lab/app" --outdir "$lab"
 node --test scripts/benchmarks/*.test.mjs scripts/benchmarks/*/*.test.mjs
 ```
 
-For the standalone DOM control, use a second clean temporary directory.
+For each standalone DOM or hybrid control, use a clean temporary directory.
 Install only `esbuild@0.28.2` in that directory. Use the same commands,
 but omit the Blits and Renderer paths, Apache license and NOTICE copies.
-Keep the application license. Replace the `scripts/benchmarks/lightning/lab.mjs`
-entry with `scripts/benchmarks/lightning/dom.mjs`.
-Both variants use the same lab ID. Sign out before replacing
-one with the other. Check `window.lightningLab.state().renderer` in the
-lab inspector. It must report `lightning` or `dom` as applicable.
+Keep the application license. Select one entry in `scripts/benchmarks/lightning/`:
+
+| Entry | Inspector renderer | View |
+| --- | --- | --- |
+| `lab.mjs` | `lightning` | Blits with Lightning Renderer |
+| `dom.mjs` | `dom` | Original standalone DOM control |
+| `dom-layered.mjs` | `dom` | DOM with a transform hint on each reusable card |
+| `webgl2.mjs` | `webgl2` | Same hinted cards with a WebGL2 poster layer |
+
+All variants use the same lab ID. Sign out before replacing a variant.
+Check the installed bundle hash and `window.lightningLab.state().renderer`.
+The hash distinguishes the two DOM builds. Check the CSS canvas bounds
+and drawing buffer before a [matched comparison](renderer-comparison.md).
 
 Install only the lab IPK on an authorized TV. For a live run, follow the
 [TestUser procedure](lightning-lab.md). For an offline comparison, use the Phase 44 capture

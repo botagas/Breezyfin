@@ -172,10 +172,15 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Check that the normal app has no lab assets or framework dependencies.
 - Follow the [live TV procedure](docs/lightning-lab.md) with TestUser. Check
   Quick Connect cancellation, paging, focus, artwork, Back, suspension and sign-out.
-  Compare the same input routes in Breezyfin and the Lightning and DOM lab
-  builds. Run [input bursts](docs/lightning-lab.md#input-bursts) separately.
+  Run the [matched routes](docs/renderer-comparison.md) in Breezyfin and the
+  Lightning, DOM and WebGL2 lab builds. Check the viewport, CSS canvas bounds
+  and drawing buffer. Run [input bursts](docs/lightning-lab.md#input-bursts) separately.
   Record actual input spacing and the final index. Keep interrupted or
   incorrect routes separate from successful timing samples.
+- For WebGL2, check wide and tall crops, a scaled image and an exact-size
+  image. Recycle a slot during decode. Force context loss and recovery in
+  a test browser. Only current posters may return. Verify that sign-out
+  clears the live session and that no stale artwork appears on the next run.
 
 ### Settings help and pickers
 

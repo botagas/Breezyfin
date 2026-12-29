@@ -81,7 +81,8 @@ export function launch(mount, textures) {
 		hooks: {ready() { mount(this); }}
 	});
 	Blits.Launch(app, document.body, {
-		w: 1920, h: 1080, pixelRatio: 2, renderMode: 'webgl', webWorkersLimit: 0,
+		// In Blits this ratio scales the CSS canvas, not only its drawing buffer.
+		w: 1920, h: 1080, pixelRatio: 1, renderMode: 'webgl', webWorkersLimit: 0,
 		rendererPlatform: artworkPlatform(WebPlatform, read => { textures.memory = read; }),
 		gpuMemory: {max: 96, target: 0.7, cleanupInterval: 3000}
 	});

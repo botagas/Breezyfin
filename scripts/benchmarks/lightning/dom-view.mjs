@@ -2,7 +2,7 @@ import {slots} from '../library/scene.mjs';
 import {tabX, tabs, themes} from './navigation.mjs';
 
 // Keep the lab controller, slot count and geometry constant. Only the view changes.
-export function domView(textures) {
+export function domView(textures, {createLayer, layerCards = false} = {}) {
 	const bindings = new Map();
 	const element = (parent, css, tag = 'div') => {
 		const node = document.createElement(tag);
@@ -37,11 +37,13 @@ export function domView(textures) {
 		bindings.set(key, value => root.style.setProperty('--' + key, value));
 	}
 	const browse = element(root, 'inset:0;background:var(--background)');
+	const surface = createLayer?.(browse, textures);
 	const grid = element(browse, 'inset:0;will-change:transform');
 	bindings.set('offset', y => { grid.style.transform = 'translateY(' + y + 'px)'; });
 	visible('browse', browse);
 	for (const i of slots) {
 		const tile = element(grid, 'width:568px;height:454px');
+		if (layerCards) tile.style.willChange = 'transform';
 		visible('shown' + i, tile);
 		bindings.set('x' + i, x => { tile.style.left = x + 'px'; });
 		bindings.set('y' + i, y => { tile.style.top = y + 'px'; });
@@ -49,7 +51,10 @@ export function domView(textures) {
 		bindings.set('labelX' + i, x => { label.style.left = x + 'px'; });
 		const poster = element(tile, 'width:568px;height:320px;background:var(--border);outline:5px solid');
 		bindings.set('edge' + i, color => { poster.style.outlineColor = color; });
-		image(poster, 'art' + i, 'inset:0;width:100%;height:100%', i);
+		if (surface) {
+			poster.style.background = 'transparent';
+			bindings.set('art' + i, url => surface.art(i, url));
+		} else image(poster, 'art' + i, 'inset:0;width:100%;height:100%', i);
 		const badge = element(tile, 'left:399px;top:12px;width:155px;height:43px;background:#0b141ee0');
 		visible('tag' + i, badge);
 		text(badge, 'badge' + i, 14, 6, 25, 141);
@@ -81,6 +86,16 @@ export function domView(textures) {
 	visible('captionVisible', caption);
 	text(caption, 'caption', 30, 10, 36, 1300, 2);
 
+	if (surface) {
+		const mirror = (name, send) => {
+			const update = bindings.get(name);
+			bindings.set(name, value => { update(value); send(value); });
+		};
+		for (const key of ['offset', 'border']) mirror(key, surface[key]);
+		for (const i of slots) {
+			for (const key of ['x', 'y', 'shown']) mirror(key + i, value => surface[key](i, value));
+		}
+	}
 	const view = new Proxy({}, {
 		set(values, key, value) {
 			if (values[key] === value) return true;
