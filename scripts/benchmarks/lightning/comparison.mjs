@@ -8,8 +8,7 @@ const card = index => $('#library-grid [data-index="' + index + '"]');
 const movies = () => Array.from(document.querySelectorAll('button,[role=button],.spottable'))
 	.find(el => el.innerText.trim() === 'Movies' || el.getAttribute('aria-label') === 'Movies');
 
-function press(target, code) {
-	const key = {27: 'Escape', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown'}[code];
+export function press(target, code, key = {13: 'Enter', 27: 'Escape', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown'}[code]) {
 	for (const type of ['keydown', 'keyup']) {
 		target.dispatchEvent(new window.KeyboardEvent(type, {
 			bubbles: true, cancelable: true, key, code: key, keyCode: code, which: code
@@ -17,7 +16,7 @@ function press(target, code) {
 	}
 }
 
-function tap(x, y) {
+export function tap(x, y) {
 	document.dispatchEvent(new window.MouseEvent('click', {bubbles: true, clientX: x, clientY: y}));
 }
 
@@ -81,7 +80,10 @@ function lightning(lab, expected) {
 		if (goal === 'popup') return {focus: s.popup === 'libraries', ready: s.popup === 'libraries'};
 		if (['home','grid','card'].includes(goal)) {
 			const route = goal === 'home' ? 'home' : 'movies';
-			return {focus: s.route === route && s.focused === -1 && s.index === index && !s.details, ready: s.drawn};
+			return {
+				focus: s.route === route && s.focused === -1 && s.index === index && !s.details,
+				ready: s.drawn, bound: s.bound, pending: s.art?.pending
+			};
 		}
 		if (s.route !== 'details') return {focus: false, ready: false};
 		const focus = goal === 'details' || (goal === 'intro' ? !s.section : s.control === goal);
@@ -112,8 +114,9 @@ function lightning(lab, expected) {
 			return s.renderer === 'lightning-shell' && s.phase === 'connected' && s.source === 'TestUser' && !s.video && !s.textureErrors;
 		},
 		checkpoint() {
-			const {style, mode, shader, art, preload, textureErrors} = lab.state();
-			return {style, mode, shader, art, preload, errors: textureErrors, nodes: document.querySelectorAll('*').length, memory: lab.memory()};
+			const {style, mode, shader, art, preload, textureErrors, index, pages} = lab.state();
+			return {style, mode, shader, art, preload, index, pages: pages?.pages,
+				errors: textureErrors, nodes: document.querySelectorAll('*').length, memory: lab.memory()};
 		}
 	};
 }
@@ -122,14 +125,20 @@ export async function compare({testUser, expected, ...options} = {}) {
 	const lab = window.lightningLab;
 	if (lab ? !Number.isInteger(expected) : typeof testUser !== 'function') throw Error('Missing comparison guard');
 	const adapter = lab ? lightning(lab, expected) : enact(testUser);
-	const active = adapter.active;
+	return guardedRoute(running => transitions({...adapter, active: () => running() && adapter.active()}, options));
+}
+
+export async function guardedRoute(run) {
 	let interrupted = false;
-	const guard = event => { if (event.isTrusted) interrupted = true; };
+	const cancel = () => { interrupted = true; };
+	const guard = event => { if (event.isTrusted) cancel(); };
 	const events = ['keydown', 'pointerdown', 'wheel', 'visibilitychange'];
 	for (const type of events) document.addEventListener(type, guard, true);
+	window.addEventListener('lightning-lab-interrupt', cancel);
 	try {
-		return await transitions({...adapter, active: () => !interrupted && !$('video') && active()}, options);
+		return await run(() => !interrupted && !$('video'));
 	} finally {
 		for (const type of events) document.removeEventListener(type, guard, true);
+		window.removeEventListener('lightning-lab-interrupt', cancel);
 	}
 }

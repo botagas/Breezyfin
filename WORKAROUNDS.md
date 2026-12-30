@@ -501,13 +501,38 @@ package files under `file:`. Successful image requests and browser decodes do
 not prove that the renderer received the image.
 
 **Implementation:** The [lab platform](scripts/benchmarks/lightning/platform.mjs)
-passes object URLs directly to the renderer fetch and bitmap decoder. The
-standard platform handles all other sources. Keep the adapter local to the lab.
+passes unknown object URLs directly to the renderer fetch and bitmap decoder.
+The [combined shell](docs/lightning-shell.md#bitmap-handoff) can supply a
+matching prepared bitmap or the original image blob for a pool-owned URL.
+The [artwork experiment](docs/lightning-shell.md#artwork-turnover) can use
+a private `bf-art:` key instead. The adapter must reject an expired key.
+It must not pass the key to a network or package loader. The standard
+platform handles all other sources. Keep the adapter local to the lab.
 
 **Removal condition:** Remove the adapter when the unmodified platform handles
-object URLs from a packaged webOS app, or when the experiment ends.
+packaged object URLs and the lab no longer uses direct handoff or private
+keys, or when the experiment ends.
 
 **Validation:** Run the [artwork tests](scripts/benchmarks/lightning/artwork.test.mjs).
 Use the [live TV procedure](docs/lightning-lab.md) to check texture acknowledgements
 and visible artwork after card recycling. An HTTP development server alone
 cannot reproduce the package URL resolution.
+
+## WA-017: Space measurement in Lightning labels
+
+**Status:** Experiment only. The Enact application does not use this workaround.
+
+**Constraint:** The Lightning Renderer 3.14.0 canvas text path can measure
+consecutive spaces as one space but paint the full string. The resulting
+texture can clip the end of a track name.
+
+**Implementation:** The [shell text adapter](scripts/benchmarks/lightning/movie-text.mjs)
+collapses repeated ASCII spaces before layout and painting of plain labels.
+The adapter does not change rich text, server metadata or subtitle files.
+
+**Removal condition:** Remove the normalization when the renderer measures
+and paints the same space advances, or when the experiment ends.
+
+**Validation:** Run the [text tests](scripts/benchmarks/lightning/movie-text.test.mjs)
+and the [browser track check](docs/lightning-panels.md#browser-checks).
+Compare the painted width and allocated texture width.

@@ -24,6 +24,18 @@ test('paging coalesces, advances past repeated rows and stops at the actual tota
 	assert.equal(pages.status().exhausted, true);
 });
 
+test('a zero count cannot truncate a full page when Next Up omits totals', async () => {
+	const pages = pager(async cursor => ({
+		Items: (cursor ? ['c'] : ['a', 'b']).map(movie), TotalRecordCount: 0
+	}), () => {}, 2);
+	await pages.next();
+	assert.equal(pages.status().total, null);
+	assert.equal(pages.status().exhausted, false);
+	await pages.near(0);
+	assert.deepEqual(pages.items.map(item => item.id), ['a', 'b', 'c']);
+	assert.ok(pages.status().exhausted);
+});
+
 test('failure allows manual retry without an automatic request loop; stale page cannot publish', async () => {
 	let requests = 0, renders = 0;
 	const pages = pager(async () => {
@@ -54,6 +66,21 @@ test('card presentation matches primary, backdrop and untagged fallback order', 
 	]);
 	assert.equal(card(item).meta, '2001');
 	assert.equal(card({...item, UserData: {Played: true}}).badge, 'Watched');
+});
+
+test('episodes without artwork use their series before the untagged episode fallback', () => {
+	const episode = {Id: 'ep', Name: 'Opening', Type: 'Episode', SeriesId: 'series/id', SeriesPrimaryImageTag: 's',
+		ParentBackdropItemId: 'parent', ParentBackdropImageTags: ['b']};
+	const entry = card(episode);
+	assert.equal(entry.id, 'ep');
+	assert.deepEqual(entry.paths, [
+		'/Items/series%2Fid/Images/Primary?width=400&tag=s&quality=78',
+		'/Items/parent/Images/Backdrop/0?width=400&tag=b&quality=78',
+		'/Items/ep/Images/Primary?width=400&quality=78'
+	]);
+	assert.match(artworkPaths({...episode, PrimaryImageTag: 'e'})[0], /^\/Items\/ep\/Images\/Primary\?width=400&tag=e/);
+	assert.equal(artworkPaths({...episode, SeriesPrimaryImageTag: undefined})[0],
+		'/Items/series%2Fid/Images/Primary?width=400&quality=78');
 });
 
 test('Home preserves horizontal focus across rows, boundaries and Back', () => {

@@ -14,7 +14,7 @@ function deferred() {
 	return {promise, resolve};
 }
 
-function setup(t) {
+function setup(t, config) {
 	const nodes = [], exits = [], view = {};
 	const revoked = t.mock.method(URL, 'revokeObjectURL', () => {});
 	t.mock.method(URL, 'createObjectURL', () => 'blob:lab');
@@ -38,7 +38,7 @@ function setup(t) {
 		userId: 'user', json: async () => data, mediaUrl: path => path,
 		blob: async () => new Blob(['WEBVTT'])
 	};
-	const probe = videoProbe(view, reason => exits.push(reason));
+	const probe = videoProbe(view, reason => exits.push(reason), config);
 	t.after(() => { probe.stop(); delete globalThis.document; });
 	return {probe, session, view, nodes, exits, revoked};
 }
@@ -108,4 +108,64 @@ test('a late subtitle response or error cannot change the active video', async t
 	nodes[1].dispatchEvent(new Event('ended'));
 	assert.deepEqual(exits, [undefined, 'Ended']);
 	assert.equal(probe.active, false);
+});
+
+test('Off cancels only the current caption request and never reattaches old cues', async t => {
+	const {probe, session, view, nodes, revoked} = setup(t);
+	const pending = deferred();
+	let signal;
+	const blob = async (path, owner) => {
+		assert.ok(path.endsWith('/4/Stream.vtt'));
+		if (signal) return new Blob(['WEBVTT']);
+		signal = owner;
+		return pending.promise;
+	};
+	await probe.start({...session, blob}, item, {subtitle: 4});
+	assert.equal(probe.select(1, -1), true);
+	assert.equal(signal.aborted, true);
+	assert.equal(probe.select(1, 4), true);
+	await flush();
+	const [video] = nodes;
+	const old = video.caption;
+	pending.resolve(new Blob(['WEBVTT']));
+	await flush();
+	assert.equal(video.caption, old);
+	assert.ok(probe.select(1, -1));
+	assert.equal(view.caption, '');
+	assert.equal(video.caption, undefined);
+	assert.equal(revoked.mock.callCount(), 1);
+	old.track.activeCues = [{getCueAsHTML: () => ({textContent: 'Late'})}];
+	old.track.dispatchEvent(new Event('cuechange'));
+	assert.equal(view.caption, '');
+	assert.equal(video.loads, 0);
+	assert.ok(video.muted);
+});
+
+test('native matching receives the selected stream index and prepared seeks stay within duration', async t => {
+	const match = t.mock.fn(() => ({applied: true}));
+	const {probe, session, nodes} = setup(t, {selectNative: match});
+	const metadata = deferred();
+	const start = probe.start({...session, json: () => metadata.promise}, item, {audio: 7, seconds: 30});
+	const [video] = nodes;
+	video.readyState = 0;
+	video.duration = 90;
+	assert.ok(probe.seek(44));
+	assert.ok(probe.select(0, 9));
+	const streams = [{Type: 'Audio', Index: 7}, {Type: 'Audio', Index: 9}];
+	metadata.resolve({MediaSources: [{Id: 'source', Protocol: 'File', MediaStreams: streams}]});
+	await start;
+	video.readyState = 1;
+	video.dispatchEvent(new Event('loadedmetadata'));
+	assert.equal(video.currentTime, 44);
+	assert.deepEqual(match.mock.calls[0].arguments[0], {video, mediaTracks: streams, selectedTrackIndex: 9});
+	assert.equal(probe.state().audioStatus, 'applied');
+	assert.equal(probe.select(1, 5), false);
+	assert.ok(probe.seek(99));
+	assert.equal(video.currentTime, 90);
+	assert.ok(probe.seek(-5));
+	assert.equal(video.currentTime, 0);
+	assert.ok(video.muted);
+	probe.stop();
+	assert.equal(probe.select(0, 9), false);
+	assert.equal(probe.seek(9), false);
 });

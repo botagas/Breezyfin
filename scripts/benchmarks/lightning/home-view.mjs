@@ -59,7 +59,7 @@ const row = ring => `
 </Element>`;
 
 const template = surface => `<Element w="1920" h="1080">
-	<Element ref="scene" w="1920" h="1080" rtt="true" color="#ffffffff" :shader="$glass">
+	<Element ref="scene" w="1920" h="1080" rtt="true" color="#ffffffff" :shader="$glass" :alpha="$sceneOpacity">
 		<Element w="1920" h="1080" color="#0b121e"/>
 		<Element ref="background" w="1920" h="1080" fit="cover" shader="homeBackdrop" :src="$backdrop" @error="$failed"/>
 		${windows.map(r => `<HomeRow ref="row${r}" rail="${r}"/>`).join('')}
@@ -84,7 +84,7 @@ const template = surface => `<Element w="1920" h="1080">
 </Element>`;
 
 function state(shell) {
-	const s = {shell, header: 1, glass: 'homeGlass', backdrop: '', heading: 'Home', modal: 0, message: '', hint: ''};
+	const s = {shell, header: 1, sceneOpacity: 1, glass: 'homeGlass', backdrop: '', heading: 'Home', modal: 0, message: '', hint: ''};
 	toolbar.forEach((_,i)=>{ s['ink'+i] = i < menu.length ? '#f4f9fff2' : '#ffffff'; s['nav'+i] = '#00000000'; });
 	iconPaths.forEach((path,i)=>{ s['icon'+i] = icon(path); });
 	return s;
@@ -129,7 +129,13 @@ export function launch(textures, mount, extend) {
 	Blits.Launch(app, document.body, {
 		w: home.width, h: home.height, pixelRatio: 1, renderMode: 'webgl', shaders: surface.shaders ? [...shaders, ...surface.shaders] : shaders,
 		webWorkersLimit: 0, viewportMargin: viewport(),
-		rendererPlatform: artworkPlatform(WebPlatform, read => { textures.memory = read; }),
+		advanced: surface.fontEngines ? {fontEngines: surface.fontEngines} : {},
+		rendererPlatform: artworkPlatform(WebPlatform, (read, events, request) => {
+			textures.memory = read;
+			textures.events = events;
+			textures.request = request;
+		},
+			(url, compatible) => textures.handoff?.take(url, compatible)),
 		gpuMemory: {max: 96, target: 0.7, cleanupInterval: 3000}
 	});
 }

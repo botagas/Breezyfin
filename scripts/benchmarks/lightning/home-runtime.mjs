@@ -11,6 +11,8 @@ export function runLab({create = browseHome, renderer = 'lightning-glass', surfa
 	const textures = textureTracker();
 	const form = document.getElementById('server');
 	const address = document.getElementById('address');
+	const submit = document.getElementById('connect'), cancel = document.getElementById('cancel');
+	if (surface) document.body.classList.add('shell');
 
 	function sampleRows() {
 		const data = samples();
@@ -39,7 +41,7 @@ export function runLab({create = browseHome, renderer = 'lightning-glass', surfa
 			view.modal = text ? 1 : 0;
 		}
 		function closeForm() {
-			address.blur();
+			if (form.contains(document.activeElement)) document.activeElement.blur();
 			form.hidden = true;
 			address.value = '';
 		}
@@ -102,7 +104,12 @@ export function runLab({create = browseHome, renderer = 'lightning-glass', surfa
 			const back = keyCode === 27 || keyCode === 461;
 			if (!form.hidden) {
 				if (back) closeForm();
-				return back;
+				else if (keyCode === 38) address.focus();
+				else if (keyCode === 40) submit.focus();
+				else if (document.activeElement !== address && keyCode === 37) submit.focus();
+				else if (document.activeElement !== address && keyCode === 39) cancel.focus();
+				else return false;
+				return true;
 			}
 			if (busy()) {
 				if (back) reset();
@@ -120,7 +127,11 @@ export function runLab({create = browseHome, renderer = 'lightning-glass', surfa
 			return true;
 		}
 		window.addEventListener('keydown', e => {
-			if ([13, 27, 37, 38, 39, 40, 461].includes(e.keyCode) && navigate(e.keyCode)) {
+			// A handled key stops here, before the document-level test guard.
+			if (surface && e.isTrusted) window.dispatchEvent(new window.Event('lightning-lab-interrupt'));
+			const typed = form.hidden && !view.modal && !busy() && !e.ctrlKey && !e.metaKey && !e.altKey &&
+				browse.type?.(e.key);
+			if (typed || ([13, 27, 37, 38, 39, 40, 461].includes(e.keyCode) && navigate(e.keyCode))) {
 				e.preventDefault();
 				e.stopImmediatePropagation();
 			}
@@ -151,7 +162,7 @@ export function runLab({create = browseHome, renderer = 'lightning-glass', surfa
 			e.preventDefault();
 			void connect(address.value.trim());
 		};
-		document.getElementById('cancel').onclick = closeForm;
+		cancel.onclick = closeForm;
 		document.addEventListener('visibilitychange', () => {
 			if (!document.hidden) return;
 			browse.suspend();

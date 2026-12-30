@@ -6,6 +6,14 @@ import {bounded, checkAbort, deviceIdentifier} from './request-compat.mjs';
 import {catalog, routeRequest} from './shell-data.mjs';
 import {transitions} from './transitions.mjs';
 import {movieOrder} from './comparison.mjs';
+import {retentionJourney} from './retention-journey.mjs';
+
+test('label replay rejects missing guards and unmeasured input budgets before touching the page', async () => {
+	const valid = {home: 123, expected: 456, enabled: true};
+	for (const params of [{home: null}, {expected: undefined}, {enabled: 0}, {depth: 37}, {depth: 192}, {pace: 0}, {pace: 500}]) {
+		await assert.rejects(retentionJourney({...valid, ...params}), /Invalid retention route/);
+	}
+});
 
 test('route comparison requires three movie identities in the same order', () => {
 	assert.throws(() => movieOrder(['a','b']), /movie order/);
@@ -118,7 +126,7 @@ test('A cancelled first Movies fetch cannot replace a grid in the next visit', a
 });
 
 test('Invalid navigation workloads fail before input', async () => {
-	for (const params of [{pace: 2}, {depth: 13}, {depth: 0}, {cycles: 13}, {cycles: 1.5}]) {
+	for (const params of [{pace: 2}, {depth: 37}, {depth: 36, cycles: 5}, {depth: 0}, {cycles: 13}, {cycles: 1.5}]) {
 		await assert.rejects(transitions({}, params), /bounds/);
 	}
 });

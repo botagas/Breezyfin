@@ -13,14 +13,44 @@ form{position:absolute;z-index:2;inset:0;background:#101821f7;padding:15vh 16vw}
 input,button{box-sizing:border-box;font:inherit;color:inherit;background:#20313e;border:2px solid #536a79;padding:24px;border-radius:16px}
 input{display:block;width:100%;margin:30px 0}
 :focus{outline:4px solid #8de5cc}
+.shell form {
+	--ink: #f4f9ff;
+	--muted: #c7d7ea;
+	--glass: #d8edff18;
+	background: radial-gradient(ellipse at 75% 12%,#253c5380,transparent 58%),#040b19be;
+	color: var(--ink);
+	padding: 0;
+}
+.shell form:not([hidden]) {display:flex;align-items:center;justify-content:center}
+.shell fieldset {
+	box-sizing:border-box;width:64vw;min-width:0;margin:0;padding:3.3vw 4.4vw;
+	border:2px solid #cce4ff54;border-radius:3vw;
+	background:linear-gradient(148deg,#213349f7,#0a1422f5);
+	box-shadow:inset 0 2px 3px #ffffff26,0 30px 90px #00000052
+}
+.shell h1 {margin:0 0 2vw;font-size:2.55vw;letter-spacing:-.04vw}
+.shell label,.shell p {font-size:1.4vw;color:var(--muted)}
+.shell p {margin:1.8vw 0 0;line-height:1.4}
+.shell input,.shell button {
+	color:var(--ink);font-size:1.6vw;border:2px solid #d8edff26;background:var(--glass);
+	border-radius:2.4vw;padding:1.2vw 2.2vw
+}
+.shell input {margin:.65vw 0 1.8vw;font-size:1.75vw}
+.shell input::placeholder {color:var(--muted)}
+.shell button {margin-right:.5vw;font-weight:600}
+.shell input:focus {outline:3px solid var(--ink)}
+.shell button:focus,.shell button:hover {outline:none;background:var(--ink);color:#101a29}
 </style>
 </head>
 <body>
 <form id="server" hidden>
-<label for="address">Quick Connect · TestUser only</label>
-<input id="address" type="url" autocomplete="off" placeholder="Jellyfin server URL" required>
-<button type="submit">Connect</button> <button type="button" id="cancel">Cancel</button>
-<p>The lab keeps the login in memory. Use Sign out before leaving.</p>
+<fieldset>
+<h1>Quick Connect</h1>
+<label for="address">Jellyfin server address</label>
+<input id="address" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://server.example" required>
+<button type="submit" id="connect">Connect</button> <button type="button" id="cancel">Cancel</button>
+<p>Use TestUser only. The lab keeps your session in memory. Sign out before you leave.</p>
+</fieldset>
 </form>
 <script src="lab.js"></script>
 </body>

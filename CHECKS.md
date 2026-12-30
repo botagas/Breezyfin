@@ -189,8 +189,40 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   presses after a fresh start. The grid must show the focused poster at
   index 30 after the second page arrives. Reverse to index 0. Open Details,
   visit Cast and return. Check focus, artwork, cancellation and sign-out.
-  Run the same route at both cache limits. Report cold and warm visits
-  separately. Test the physical remote and inspect glass over bright art.
+  Verify the signed-in defaults: adaptive lens, one-row Movies preload and
+  84 entries. Check the [bitmap handoff](docs/lightning-shell.md#bitmap-handoff)
+  before and after recycling. Compare an empty pool with handoff on and off.
+  Verify the waiting limits and sign-out cleanup. Record the first authenticated
+  load separately. Run the same route at both cache limits. Cross 36 rows and
+  reverse. Check eviction, poster readiness, focus and memory pressure.
+  Report first visits and repeats separately. Test the physical remote
+  and inspect glass over bright art.
+  On idle Home, use the [Movies controls](docs/lightning-shell.md#movies-update-controls)
+  to compare all three changes off and on. Reverse the order. Include a
+  delayed response after a reversal. Check the scroll target and poster
+  identity. A poster completion must not rebuild the grid with slot updates
+  enabled. Layout entries must stay at or below 192 and clear on sign-out.
+  Compare synchronous dispatch, first observed focus, poster readiness and
+  callback gaps separately.
+- For [artwork turnover](docs/lightning-shell.md#artwork-turnover), run the
+  shell smoke test with `--artwork`. Compare the three card interiors before
+  and after a reversal. Test stale keys, decode and canvas failures, route
+  exit, hidden grids and sign-out. On TV, compare the same 96 rows in both
+  directions. Separate the first visit from warm repeats and detailed traces.
+  Record frame gaps, late posters, reloads, upload volume and memory. Check
+  pointer takeover and poster position with the remote before changing defaults.
+- For [label retention](docs/lightning-shell.md#bounded-label-retention),
+  run the [36-row and 96-row replay](docs/lightning-shell.md#replay-label-retention).
+  Compare both orders with the same warm pages. Cross the 84-image limit
+  and the 4 MiB label budget. Check that the retained count never exceeds
+  192. Test a failed cleanup, context loss, Back, suspension and sign-out.
+  No label protection may survive exit. Record cold misses separately.
+  In Chrome, add `--pressure` to the retention replay to check release
+  and recovery with oversized posters. Exclude that pass from timings.
+- Run the [expanded panel checks](docs/lightning-panels.md#browser-checks)
+  with normal and masked APIs. Verify empty and unavailable feeds,
+  cancellation, nested Back, settings reset and the muted synthetic clip.
+  Keep the comparison drivers and test media outside both app packages.
 - For WebGL2, check wide and tall crops, a scaled image and an exact-size
   image. Recycle a slot during decode. Force context loss and recovery in
   a test browser. Only current posters may return. Verify that sign-out

@@ -1,5 +1,6 @@
 import {getItemDetails, getLibraryChildItems, getLatestMediaItems, getNextUpItems, getRecentlyAddedItems, getResumeMediaItems} from '../../../src/services/jellyfin/libraryApi.js';
 import {card} from './catalog.mjs';
+import {browseApi} from './browse-api.mjs';
 
 // The production query builders accept a service-shaped transport. Keep the
 // session and response envelope local, without importing React or saved accounts.
@@ -7,24 +8,27 @@ export function queries(session) {
 	const userId = session.userId;
 	const service = (signal, envelope = false) => ({
 		serverUrl: '', userId,
+		_request: path => session.json(path, signal),
 		async _fetchItems(path) {
 			const result = await session.json(path, signal);
+			if (!Array.isArray(result?.Items)) throw Error('Invalid item list');
 			return envelope ? result : result.Items;
 		}
 	});
 	return {
+		...browseApi(session, service),
 		details(id, signal) {
 			return getItemDetails({
 				userId, _request: path => session.json(path, signal)
 			}, encodeURIComponent(id));
 		},
-		async movies(signal) {
+		async movies(signal, filters) {
 			const {Items} = await session.json('/Users/' + userId + '/Views', signal);
 			const movies = Items.filter(item => item.CollectionType === 'movies');
 			const library = movies.find(item => item.Name === 'Movies') || movies[0];
 			if (!library) throw Error('No Movies library');
 			return (cursor, size, abort) => getLibraryChildItems(
-				service(abort, true), library.Id, ['Movie'], size, cursor, {throwOnError: true}
+				service(abort, true), library.Id, ['Movie'], size, cursor, {throwOnError: true, filters}
 			);
 		},
 		async homePreview(signal, count) {

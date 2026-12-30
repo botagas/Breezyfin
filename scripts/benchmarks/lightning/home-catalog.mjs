@@ -26,7 +26,7 @@ export function homeCard(item) {
 	const meta = episode && [IndexNumber, ParentIndexNumber].every(n => Number.isInteger(n) && n >= 0)
 		? 'S' + ParentIndexNumber + ':E' + IndexNumber : '';
 	return {
-		id, paths: [...new Set(paths)], progress, badge: count > 0 ? String(count) : '',
+		id, type: item.Type, paths: [...new Set(paths)], progress, badge: count > 0 ? String(count) : '',
 		title: String(episode && item.SeriesName || item.Name || '').slice(0, 160), meta,
 		backdrop: {id: 'background:' + id, paths: [
 			image(id, 'Backdrop/0', tag, true),

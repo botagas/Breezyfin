@@ -82,7 +82,7 @@ export function createSession(address, {request = fetch, wait = pause, deviceId 
 		throw Error('Quick Connect expired');
 	}
 	return {
-		authenticate, get userId() { return userId; },
+		authenticate, get userId() { return userId; }, serverUrl: server,
 		json: (path, signal) => send(path, {signal}),
 		blob: (path, signal) => send(path, {signal, binary: true}),
 		// Native media elements cannot send a custom Authorization header.
