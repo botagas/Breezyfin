@@ -143,7 +143,9 @@ describe('integrated linking', () => {
 		global.TextEncoder = encoder;
 		localStorage.clear();
 	});
-	it.each(['success', 'partial', 'unchecked', 'revoked', 'changed', 'altered', 'expired', 'subset', 'mismatch', 'paired'])('applies only signed saved approvals, %s', async (mode) => {
+	it.each([
+		'success', 'partial', 'unchecked', 'revoked', 'changed', 'altered', 'expired', 'subset', 'mismatch', 'paired', 'evicted'
+	])('applies only signed saved approvals, %s', async (mode) => {
 		Object.defineProperty(window.crypto, 'subtle', {configurable: true, value: webcrypto.subtle});
 		global.TextEncoder = Encoder;
 		const keys = await webcrypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign', 'verify']);
@@ -193,6 +195,11 @@ describe('integrated linking', () => {
 			document.dispatchEvent(new Event('visibilitychange'));
 		});
 		visibility(true);
+		if (mode === 'evicted') {
+			view.unmount();
+			inbox = createHomeLaunchInbox();
+			renderHook(() => useHomePlaybackLaunch({...options, inbox}));
+		}
 		act(() => inbox.receive({breezyfinProfileLink: receipt}));
 		expect(launch).toHaveBeenCalledTimes(1);
 		visibility(false);
@@ -200,6 +207,11 @@ describe('integrated linking', () => {
 		const expected = ['success', 'paired'].includes(mode) ? [userId, second] :
 			mode === 'partial' ? [userId] : mode === 'subset' ? [second] : [];
 		expect(grants().sort()).toEqual(expected.sort());
+		const reply = launch.mock.calls[1]?.[1].params.breezyfinProfileLink;
+		expect(reply).toEqual(mode === 'expired' ? undefined : {
+			version: 3, action: 'switchingResults', requestId: id, serverId,
+			slots: pairs.filter(([, user]) => expected.includes(user)).map(([slot]) => slot)
+		});
 		expect(serverManager.getActiveServer().activeUser.userId).toBe(userId);
 		expect(options.onPlay).not.toHaveBeenCalled();
 		expect(jellyfinService.getItem).not.toHaveBeenCalled();
