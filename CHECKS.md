@@ -431,6 +431,11 @@ Test native SyncPlay independently. Use a configured JellyWatchParty server for 
 
 ### Optional Breezyfin Home companion
 
+The development build at `e7acc86` and Home 0.5.23 passed the five
+[batch authorization checks](#batch-authorization-on-the-tv) on the C2.
+The version string 0.2.3 alone does not identify a compatible client.
+Confirm playback v2, one-use intents v1 and profile linking v3 before testing.
+
 Use the separate companion app or launch fixtures from [HOME_LAUNCH.md](./HOME_LAUNCH.md).
 These checks do not apply to ordinary built-in Home rows.
 
@@ -438,8 +443,8 @@ These checks do not apply to ordinary built-in Home rows.
   item is not restarted. Confirm Player Back returns to Details, then Breezyfin Home.
 - Compare Home and in-app playback for resume, multiple audio languages, subtitles Off,
   forced/preferred subtitles, source versions and HDR/DV or subtitle consent.
-- Use mismatched server/user sessions and expired credentials. Confirm Choose account closes
-  the popup before sign-in; matching sign-in continues playback. Cancel and Back must abandon it.
+- Use mismatched server/user sessions and expired credentials. Verify the popup closes
+  before manual sign-in. Matching sign-in continues playback. Cancel and Back must abandon it.
 - Delay server/item requests, then cancel, hide the app, change account or launch a newer card.
   Confirm stale results cannot open Player. Repeat with an existing SyncPlay group and preserve
   its normal queue-replacement decision.
@@ -457,3 +462,165 @@ These checks do not apply to ordinary built-in Home rows.
 - Recover from a crash with missing or expired saved credentials. Complete manual sign-in,
   then activate a fresh Home card. The old crash action must not block playback or restore
   another account's navigation. Repeat with an unavailable user lookup and Return Home recovery.
+
+## Home profile link v1
+
+Use a test account and a compatible Home helper. Follow [the handoff](PROFILE_LINK.md).
+Check cold and warm starts with the pointer and 5-way input. Confirm that Cancel
+has focus before approval. Test Back, stale codes, duplicate launches, a different
+server, sign-out, session replacement, hiding and active playback. No rejected
+request may authorize a new session. Check an in-flight cancellation separately
+because the server may already have approved the code. Verify that only Home
+changes profile after confirmation. Then launch a normal media card and check
+Player Back, Details focus and Home. Keep secrets and codes out of test reports.
+
+## Batch linking
+
+Check v1 compatibility and v2 with three saved accounts on one server. Test
+Classic and Elegant, 5-way and pointer. Verify separate focus and selection,
+Back from review, active-only preselection, Select all and stop confirmation.
+Check inactive, expired, removed and different-server accounts. Confirm that
+Home receives partial results and the active client session remains unchanged.
+Test actual webOS backgrounding, resumption, timeout and normal media playback
+after save or cancellation. Use disposable accounts for revocation tests.
+
+## Home launch remote navigation
+
+Cold-launch and relaunch from Home in both themes. With the pointer hidden,
+move across profiles, skip expired cards, move down to actions and back up,
+then review and return. Change from pointer to remote during review. Confirm
+that the shelf beneath never moves. With a different playback account, move
+between Switch account and Cancel. Verify Back, cancellation and restored focus. Check normal playback and Player Back.
+
+On the link selection, review and account mismatch screens, navigate with
+arrows for longer than the idle delay. The screensaver must stay off.
+Then wait for idle. Press one arrow to wake. Check that focus and selection
+stay on the same control and that the next arrow moves focus. Repeat with
+Back, OK and a pointer click. The wake event must not dismiss the view or
+approve a link. Verify the Active and Selected badges independently.
+
+### Local Home authorization storage
+
+Run `npm run test -- --watch=false --runInBand homeAuthorization serverManager`.
+Check legacy migration, session replacement, transient outages, confirmed
+expiry, cache retention, isolation, failed writes and cancellation during grant.
+On a TV with saved logins, update the client and verify the active account and
+other saved profiles survive restart. Switch away and back. Verify that Home
+still asks on mismatch and that Cancel and Back leave the account unchanged.
+Check Quick Connect separately. Use a disposable account for sign-out and
+reauthentication. Do not copy tokens or raw saved records into test reports.
+
+### Home permission controls on TV
+
+Compare focus traversal on Info and Integrations with the same accounts,
+theme and animation settings. On Integrations, focus the three account actions
+and Revoke all, then return in reverse order without activating them. Check
+that permission badges have no backdrop filter. Record frame intervals and
+compare with the previous build on the same TV.
+
+1. Test Classic and Elegant with pointer and directional input. In Settings →
+   Integrations, check helper status and the Automatic switching Off button.
+   Confirm that the tabs and account controls remain reachable with long names.
+2. Select Allow on the active profile. Check initial Cancel focus. Press and
+   release Back once. Settings must stay open with focus on Allow. Confirm
+   Allow. Restart the client and verify the saved badge.
+   Switch to another account. Verify that revocation needs no account change.
+3. With automatic switching off, launch a Home card for a different account
+   without saved permission. Check initial Switch account focus. Press OK once.
+   The account must switch without saving permission. Return to the original
+   profile and relaunch the card. Use Up, OK and Down to select consent.
+   Cancel or Back must discard the draft. Retry and confirm with consent.
+   Check playback and the saved badge. With automatic switching still off,
+   the next mismatch must require confirmation.
+4. Verify single and bulk revocation, failed persistence and unavailable helper
+   states. Hide the app during verification. Check that stale work cannot grant.
+   Check receiver audio, Player Back, screensaver wake and SyncPlay guards.
+5. Use disposable profiles to check expiry, replacement, sign-out and removal.
+   Preserve the validated Home 0.5.19 installation for this client-only trial.
+
+### Signed Home switching
+
+1. Install the matching helper, Home 0.5.21 and client. Use two disposable
+   accounts. Check the full Switch account label in both themes with pointer
+   and 5-way input. Verify Cancel focus, Back and return focus on pairing.
+2. Compare the Home Media and Breezyfin Integrations codes. Enable only on
+   a match. Restart each app. Verify an allowed target switches directly,
+   resumes its own item and returns to Details. Check audio and subtitles.
+3. Disable pairing or revoke the target permission. Expect confirmation.
+   Repeat with a changed key, expired proof, missing Web Crypto and an
+   interrupted write. A rejected helper intent must stop playback.
+4. Hide the client during lookup. Repeat with a replacement request, session
+   expiry, active Player and a group on a second client. Check SyncPlay and
+   JellyWatchParty separately. Group membership and playback must not change.
+5. Verify the ask policy always prompts on mismatch. Check unpairing, key
+   replacement and pairing again after clearing disposable Home storage.
+
+### Private Home playback v2
+
+Use a real Home registration for positive checks. Direct launch fixtures without
+registration must fail before sign-in or playback. With a fresh request ID for each
+case, test changed item, user, server and URL, helper restart, expiry at 30 seconds,
+missing bridge and a reply after four seconds. Check that the account stays unchanged.
+Test replay at the helper independently of the inbox. Verify one consumption through
+a matching login or confirmed switch. Hide or replace the request during verification
+and check that a late response cannot open a prompt or Player.
+
+Install the matching trial pair. Follow the caller checks in Home CHECKS.md.
+Exercise a cold launch and a warm relaunch with the same account, then a different
+account. Verify the account prompt and Cancel. A v1 message, an extra nested caller
+claim or a reserved policy must fail before item lookup. Verify ordinary tile
+launches and Quick Connect independently. Do not log request bodies or tokens.
+
+### Confirmed Home account switch (Home 0.5.17)
+
+1. Save accounts A and B on one server with different progress for the same item.
+   Start on A in Breezyfin. Request B from Home on cold and warm starts.
+2. Check both portraits, initials on image failure, names and Current/Requested
+   badges in both themes. Verify initial focus on Switch account, directional
+   navigation, pointer input, first screensaver wake, Cancel and Back.
+3. Confirm once. Verify no account picker appears. Check B's resume position,
+   audio, subtitles, playback reports, Details and Home. Reopen Breezyfin and
+   verify B persists. Check A's history stays unchanged. Repeat B to A.
+4. Cancel during slow validation. Test a newer card, network loss, target
+   removal, expired credentials and a different server. Verify Retry, Sign in
+   again and Choose server where applicable. Do not remove real accounts for
+   failure tests. Use disposable profiles.
+5. Check active Player, SyncPlay and JellyWatchParty individually. A mismatch
+   must leave the session intact. Stop playback or leave the group manually
+   and retry. Confirm a denied item after switching keeps B active.
+6. Recheck linking with the permission checkbox clear and ordinary app
+   launches. Neither action may add a permission. Test batch consent separately.
+
+### Batch linking v3
+
+Use disposable profiles on one server. Test three selected accounts and a
+subset, an empty Home and renewals. Compare the first pairing code. Verify
+Back focus on review, pointer and directional input, and screensaver wake.
+Press and release Back once during review. The selection screen must stay open.
+Cancel at Home Save and verify no new grant. Leave the checkbox clear and
+verify existing grants survive. Repeat with consent. Confirm Home returns
+after the signed receipt and displays the actual results. Test an expired
+account, revocation during handoff, a mismatched key, failed storage, and
+client eviction. Check the original active account, playback and group
+membership before and after linking. Repeat a normal card launch.
+
+## Batch authorization on the TV
+
+Use three disposable profiles on one server. Keep the existing pairing.
+Record the active account and permissions before each check.
+
+1. Revoke the three grants. Link all three with automatic switching selected.
+   Save in Home. Verify the brief return to Breezyfin and three **Automatic** badges.
+2. Launch a card from each Home profile. Verify the matching playback account
+   and watch history without an account prompt.
+3. Revoke one grant. Repeat with consent and cancel before saving in Home.
+   The revoked account must still require confirmation. The other grants must remain.
+4. Renew all three with the option clear. Verify the same permission split
+   and confirm that the revoked account still prompts on playback.
+5. Check the approval text, codes, result badges and focus on **Done**.
+   Test Back, directional keys and the pointer across both app transitions.
+
+The five checks passed on the C2 with Home 0.5.23 and Breezyfin development
+commit `e7acc86`. The extra transition after Save was acceptable. This result
+covers the paired flow. Test first pairing, interrupted saves, partial failures
+and the full HDMI, audio and power sequence separately before release.

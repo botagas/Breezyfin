@@ -54,7 +54,7 @@ SyncPlay without any of these integrations.
 
 | Integration | Additional functionality | Availability |
 | --- | --- | --- |
-| Breezyfin Home | Launch playback from a separate companion app | Not yet public |
+| Breezyfin Home | [Link profiles](PROFILE_LINK.md) and [start playback](HOME_LAUNCH.md) with confirmation or optional automatic account switching | Not yet public |
 | Breezyfin Jellyfin Plugin | Additional Home sections, Watchlist insights, Discovery, and Calendar | Not yet public |
 | JellyWatchParty | Watch-party rooms | Requires a compatible server integration |
 
@@ -211,3 +211,47 @@ and packaged assets remain under their respective licenses, listed in
 Nowadays, I use AI assistance for a significant part of Breezyfin's development. I created the initial versions myself, but the project's scope and complexity eventually exceeded the time that I could give to manual implementation. I now direct the work, review the code, and test the resulting behavior on the webOS Simulator and real TVs.
 
 I have experience with Python and basic HTML/CSS, but I do not claim expert knowledge of every system in this project. Breezyfin remains primarily a personal project that aims to provide a responsive Jellyfin client for webOS. As such, I'm often finding myself guiding the AI, verifying and testing the changes, and trying to prevent it from conquering the world. Reports, reviews, and specific improvement suggestions are welcome.
+
+### Playback from Breezyfin Home
+
+Install the matching Home app and helper. Each card needs a one-use playback request.
+If verification fails, return to Home and select the card again.
+
+Open **Settings → Integrations** to manage Breezyfin Home playback permissions
+on this TV. Select **Allow** for the active account or opt in when confirming
+a switch. **Revoke** removes one permission. **Revoke all permissions** covers
+all saved servers. Automatic switching defaults to Off. Linking alone does not grant permission.
+
+To enable automatic switches, select Breezyfin in Home → Settings → Media.
+Note the pairing code. In Breezyfin → Settings → Integrations, select
+**Automatic switching Off**. Choose **Enable** only if the codes match.
+Anyone using paired Home can play as an allowed profile and change its watch
+history. Disable automatic switching to ask again without deleting permissions.
+If Home storage changes, disable the old pairing and compare the new code.
+
+When Breezyfin asks to switch saved profiles on the same server, check the two
+portraits and select **Switch account**. Breezyfin opens the item with that
+profile's watch history and keeps the profile active. **Cancel** or Back
+keeps your original account. Stop playback and leave group sessions before
+switching. Missing or expired sign-ins require manual authentication.
+
+### Experimental Home profile linking
+
+Sign in to the desired account and stop playback. In Breezyfin Home, open
+**Home profiles → Link from Breezyfin**. Compare the code before you approve.
+Home receives its own sign-in. Anyone with the TV remote can use a saved Home
+profile. See [the profile linking contract](PROFILE_LINK.md).
+
+A v2-capable Home can request up to three saved accounts from the active
+server in one visit. Select profiles, choose **Review**, compare the numbered
+codes with Home and approve. Home saves only verified sessions after confirmation.
+The active Breezyfin account stays selected. See [batch linking](PROFILE_LINK.md#batch-profile-link-v2).
+
+With [batch linking v3](PROFILE_LINK.md#batch-link-and-permission-confirmation-v3),
+select **Allow automatic playback switching for selected profiles** to opt in.
+Compare the pairing code if prompted. Review the selected accounts and choose
+**Approve and allow**. Choose **Save profiles** in Home. Breezyfin opens briefly
+to verify the saved accounts. Home then displays each result. Leave the option
+clear to keep existing permissions unchanged. Cancelling before Save adds no
+permissions. If Home shows **Unconfirmed**, check **Settings → Integrations**
+before retrying. The linked profile remains saved in Home.

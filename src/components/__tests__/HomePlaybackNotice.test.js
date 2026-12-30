@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import HomePlaybackNotice from '../HomePlaybackNotice';
+import {useAppScreensaver} from '../../App/hooks/useAppScreensaver';
 
 let mockHide;
 jest.mock('@enact/sandstone/Popup', () => function TestPopup({children, open, onHide}) {
@@ -33,4 +34,73 @@ describe('Home account notice', () => {
 		expect(cancel).toHaveBeenCalledTimes(1);
 		expect(choose).toHaveBeenCalledTimes(1);
 	});
+});
+
+it('moves between account choice and Cancel and releases arrow handling on hide', () => {
+	const props = {onChooseAccount: jest.fn(), onCancel: jest.fn(), onShown: jest.fn(), onHidden: jest.fn()};
+	const view = render(<HomePlaybackNotice notice={{account: true, message: 'Account mismatch'}} {...props} />);
+	const [choose, cancel] = screen.getAllByRole('button');
+	[choose, cancel].forEach((node, i) => {
+		node.getClientRects = () => [{}];
+		node.getBoundingClientRect = () => ({left: i * 120, top: 0, width: 100, height: 60});
+	});
+	choose.focus();
+	fireEvent.keyDown(choose, {key: 'ArrowRight'});
+	expect(document.activeElement).toBe(cancel);
+	fireEvent.keyDown(cancel, {key: 'ArrowLeft'});
+	expect(document.activeElement).toBe(choose);
+	expect(props.onChooseAccount).not.toHaveBeenCalled();
+	view.rerender(<HomePlaybackNotice notice={null} {...props} />);
+	expect(fireEvent.keyDown(document.body, {key: 'ArrowLeft'})).toBe(true);
+});
+
+it('counts navigation as activity and consumes the first arrow on wake', () => {
+	jest.useFakeTimers();
+	const spotlight = {pause: jest.fn(), resume: jest.fn()};
+	const notice = {account: true, title: 'Switch accounts to play?', message: 'Different account'};
+	const noop = jest.fn();
+	const Harness = () => {
+		const {active} = useAppScreensaver({authenticated: true, currentView: 'home', spotlight});
+		return <>
+			<HomePlaybackNotice notice={notice} onChooseAccount={noop} onCancel={noop} onShown={noop} onHidden={noop} />
+			{active && <div>Idle</div>}
+		</>;
+	};
+	try {
+		render(<Harness />);
+		expect(screen.getByRole('heading').textContent).toBe(notice.title);
+		const [choose, cancel] = screen.getAllByRole('button');
+		[choose, cancel].forEach((node, i) => {
+			node.getClientRects = () => [{}];
+			node.getBoundingClientRect = () => ({left: i * 120, top: 0, width: 100, height: 60});
+		});
+		choose.focus();
+		act(() => jest.advanceTimersByTime(45000));
+		fireEvent.keyDown(choose, {key: 'ArrowRight'});
+		act(() => jest.advanceTimersByTime(30000));
+		expect(screen.queryByText('Idle')).toBeNull();
+		act(() => jest.advanceTimersByTime(30000));
+		expect(screen.getByText('Idle')).toBeTruthy();
+		fireEvent.keyDown(cancel, {key: 'ArrowLeft'});
+		act(() => jest.advanceTimersByTime(300));
+		expect(screen.queryByText('Idle')).toBeNull();
+		expect(document.activeElement).toBe(cancel);
+		fireEvent.keyDown(cancel, {key: 'ArrowLeft'});
+		expect(document.activeElement).toBe(choose);
+	} finally {
+		jest.useRealTimers();
+	}
+});
+
+it('presents two local profiles and switches directly without opening the account picker', () => {
+	const action = jest.fn(), choose = jest.fn(), cancel = jest.fn();
+	const notice = {profiles: {from: {name: 'Sam'}, to: {name: 'Alex'}}, label: 'Switch account', action};
+	render(<HomePlaybackNotice notice={notice} onChooseAccount={choose} onCancel={cancel} onShown={jest.fn()} onHidden={jest.fn()} />);
+	for (const text of ['Sam', 'Alex', 'Current', 'Requested']) expect(screen.getByText(text)).toBeTruthy();
+	const [confirm, back] = screen.getAllByRole('button');
+	expect(confirm.textContent).toBe('Switch account');
+	expect(back.textContent).toBe('Cancel');
+	fireEvent.click(confirm);
+	expect(action).toHaveBeenCalledTimes(1);
+	expect(choose).not.toHaveBeenCalled();
 });

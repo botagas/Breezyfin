@@ -145,6 +145,7 @@ export const useSettingsSystemHandlers = ({
 	]);
 
 	return {
+		handleSwitchServer,
 		handleSwitchServerClick,
 		handleForgetServerClick,
 		handleLogoutConfirm,

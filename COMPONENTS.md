@@ -4,7 +4,7 @@ This guide covers shared UI components in `src/components/`.
 
 `src/components/HomePlaybackNotice.js` presents Home launch progress, account mismatch and
 failure states. It reuses the shared popup shell, action buttons and initial-focus hook.
-Account navigation starts after the popup finishes hiding.
+The link dialog focuses Cancel before Approve link. Account navigation starts after the popup finishes hiding.
 
 ## Component expectations
 
@@ -184,3 +184,22 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
 - [`DEVELOPING.md`](./DEVELOPING.md)
 - [`VIEWS.md`](./VIEWS.md)
 - [`CHECKS.md`](./CHECKS.md)
+
+For batch linking, HomePlaybackNotice displays ProfileLinkPanel. The panel
+owns selection, review and stop confirmation. The shared notice continues
+to handle single-account linking and errors.
+
+HomePlaybackNotice keeps one full-screen Sandstone container across loading,
+profile selection and account mismatch. It releases focus on hide before
+opening the saved-account picker. The action area uses the login page background.
+
+HomePlaybackNotice distinguishes sign-in, user mismatch and server mismatch.
+Switch account confirms the verified target directly. Sign in, Sign in again
+and Choose server use the existing account screen. HomeProfilePortrait shares
+the initials and image fallback between the confirmation and linking cards.
+Switch account is the Spotlight default when the popup opens. Up reaches
+the optional consent checkbox. A saved permission replaces the checkbox
+with a status badge.
+HomeProfilePortrait also supplies the avatars in Settings → Integrations.
+ProfileLinkPanel uses separate status badges for the current client session
+and the profiles selected for linking.

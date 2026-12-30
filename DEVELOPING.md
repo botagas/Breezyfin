@@ -33,6 +33,22 @@ External Home playback follows [HOME_LAUNCH.md](HOME_LAUNCH.md). The early launc
 initializes before React mounts. App-local launch coordination stages Details before using
 the normal playback entry point. Keep request parsing and asynchronous ownership outside
 the App orchestrator. Playback preparation must use the active authenticated session.
+The Home launch hook must verify the helper intent before playback account resolution.
+Profile linking never starts playback. Only explicit batch consent and a signed save receipt can authorize a linked inactive session. Verification grants no account-switch permission.
+
+Home consent belongs to the saved login on this installation. The local
+`sessionId` survives activation changes. The runtime `sessionGeneration` changes
+with the active session and guards asynchronous work. A new authentication
+must replace the saved session ID even if Jellyfin returns the same token.
+The versioned grant lives inside the saved user record in `breezyfin_servers`.
+Do not copy it to account settings sync, launch parameters or Quick Connect.
+Settings and the Home switch prompt can save explicit consent. The switch
+prompt must wait until the target session is active. Bind the pending grant
+to the exact verified request and cancel on hide, replacement or session
+change. Only a signed `match-home` request from the pinned Home installation
+can use a grant without confirmation. Keep pairing local to the TV.
+The `ask` policy must always require confirmation on mismatch.
+
 App-local session restoration owns the recovery attempt lifetime. Once the active attempt
 finishes, a failed restore must not leave Home launches disabled. Explicit login discards
 stale crash navigation instead of applying a snapshot from a previous account.
@@ -768,3 +784,12 @@ PGS teardown safety for libbitsub is applied through the version-guarded asset p
 step, not through delayed Player teardown or global exception suppression. Keep the
 libbitsub pin, source-hash guards, packaged-chunk validation, and WA-011 removal condition
 aligned when updating the dependency.
+
+### Confirmed Home session transition
+
+Only a confirmed switch can advance the pending Home request to the exact
+new runtime session. Recheck the local saved account and current request
+before activation. Use the existing service activation path to replace
+real-time connections. Reset session state and remount the panel tree
+before preparing Details for the new user. Keep the launch notice outside
+the keyed tree so the popup can finish hiding before playback.

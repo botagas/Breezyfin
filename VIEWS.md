@@ -120,6 +120,18 @@ of the moved dialogue cue.
 - [`COMPONENTS.md`](./COMPONENTS.md)
 - [`CHECKS.md`](./CHECKS.md)
 
+## Settings integrations
+
+`SettingsIntegrations` displays the local helper status and saved permissions.
+Use the active account to grant consent. Inactive accounts can switch through
+the existing Settings handler after saved-session validation. An expired
+session offers Sign in again through the login panel. Users can revoke an
+inactive grant without activation.
+The shared Settings disclosure map owns Back. The permission dialog uses
+`SettingsPopupFrame` with immediate focus on Cancel and restores the trigger
+after closing. Automatic switching defaults to Off. The same popup confirms pairing
+and unpairing independently of the profile grants.
+
 ## Technical Settings Help
 
 `SettingsScroller` owns tab selection and section scheduling. The scroller must
@@ -145,3 +157,14 @@ Player skip prompts share one effective visibility policy. Loading, incomplete s
 errors, playback decisions, inactive panels, and audio transitions suppress the prompt
 without clearing segment dismissal state. Suppression cancels pending skip-focus work
 and must not reveal or focus transport controls beneath a blocking surface.
+
+## ProfileLinkPanel
+
+`src/views/ProfileLinkPanel.js` uses a full-screen Sandstone popup during v2 and v3
+linking. The existing Home launch notice owns presentation. The panel registers
+its Back handler with the request, preserves selection during review and lets
+the user stop remaining approvals. Profile validation stays in the service.
+
+ProfileLinkPanel supplies content inside the shared Home launch surface.
+Each step owns its controls. A direction key can restore focus from an
+underlying panel without activating that panel. Back still follows step order.

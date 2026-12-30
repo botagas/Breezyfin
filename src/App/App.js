@@ -134,7 +134,6 @@ const App = (props) => {
 		timeoutMinutes: screensaverTimeoutMinutes,
 		spotlight: Spotlight
 	});
-	const handleBackRef = useRef(null);
 	const homeLaunchRef = useRef(null);
 	const crashRecoveryPendingRef = useRef(Boolean(peekCrashRecoveryAction()));
 	const {
@@ -472,12 +471,12 @@ const App = (props) => {
 	}, [runtimeDataAttributes]);
 
 	const handleBack = useCallback(() => {
-		if (homeLaunchRef.current?.pending || homeLaunchRef.current?.notice) {
-			homeLaunchRef.current.cancel();
-			return true;
-		}
 		if (screensaverActive) {
 			dismissScreensaver();
+			return true;
+		}
+		if (homeLaunchRef.current?.pending || homeLaunchRef.current?.notice) {
+			homeLaunchRef.current.cancel();
 			return true;
 		}
 		if (debugErrorMenuOpen) {
@@ -550,27 +549,7 @@ const App = (props) => {
 			watchPartyBackHandlerRef
 		]);
 
-	useEffect(() => {
-		handleBackRef.current = handleBack;
-	}, [handleBack]);
-
 	useAppBackKeys(handleBack);
-
-	useEffect(() => {
-		const handlePopState = (e) => {
-			const handled = handleBackRef.current?.();
-			if (handled) {
-				e.preventDefault?.();
-				window.history.pushState({breezyfin: true}, document.title);
-			}
-		};
-		const state = window.history.state || {};
-		if (!state.breezyfin) {
-			window.history.pushState({breezyfin: true}, document.title);
-		}
-		window.addEventListener('popstate', handlePopState);
-		return () => window.removeEventListener('popstate', handlePopState);
-	}, []);
 
 	const handleLogin = useCallback(() => {
 		discardPendingCrashRecovery();
@@ -606,6 +585,16 @@ const App = (props) => {
 		setCurrentView('login');
 	}, [resetSessionState]);
 
+	const [homeAccountRevision, setHomeAccountRevision] = useState(0);
+	const handleHomeAccountSwitch = useCallback(() => {
+		resetSessionState();
+		setHomeAccountRevision((value) => value + 1);
+		handleLogin();
+	}, [resetSessionState, handleLogin]);
+	const chooseHomeAccount = useCallback((key) => {
+		handleSwitchUser();
+		if (key) setLoginReauthenticationKey(key);
+	}, [handleSwitchUser]);
 	const prepareHomePlayback = useCallback((item) => {
 		clearPanelHistory();
 		setDetailsReturnView('home');
@@ -622,7 +611,8 @@ const App = (props) => {
 		crashRecoveryPending: crashRecoveryPendingRef.current,
 		onPrepare: prepareHomePlayback,
 		onPlay: handlePlay,
-		onChooseAccount: handleSwitchUser,
+		onChooseAccount: chooseHomeAccount,
+		onSwitched: handleHomeAccountSwitch,
 		onWake: dismissScreensaver,
 		onRevealPlayer: () => setPlayerControlsVisible(true)
 	});
@@ -926,6 +916,7 @@ const App = (props) => {
 			itemSelect: handleItemSelect,
 			navigate: handleNavigate,
 			switchUser: handleSwitchUser,
+			reauthenticate: chooseHomeAccount,
 			logout: handleLogout,
 			signOut: handleSignOut,
 			exit: handleExit,
@@ -973,6 +964,7 @@ const App = (props) => {
 				{...props}
 			>
 				<Panels
+					key={homeAccountRevision}
 					index={getPanelIndexForView(currentView)}
 					onBack={handleBack}
 					noAnimation

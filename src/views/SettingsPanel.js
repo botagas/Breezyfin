@@ -56,6 +56,7 @@ const SHOW_NON_STABLE_DEBUG_OPTIONS = isNonStableBuild();
 const SettingsPanel = ({
 	onNavigate,
 	onSwitchUser,
+	onReauthenticate,
 	onLogout,
 	onSignOut,
 	onExit,
@@ -236,6 +237,7 @@ const SettingsPanel = ({
 	}, []);
 
 	const {
+		handleSwitchServer,
 		handleSwitchServerClick,
 		handleForgetServerClick,
 		handleLogoutConfirm,
@@ -404,6 +406,7 @@ const SettingsPanel = ({
 					onScroll={handleSettingsScrollMemory}
 					onScrollStop={handleSettingsScrollMemoryStop}
 					help={settingsHelp}
+					homePermissions={{onSwitch: handleSwitchServer, isActive, onReauthenticate, disclosures, openDisclosure, closeDisclosure, refreshSavedServers}}
 					openNativeHlsStartupTimeoutPopup={openNativeHlsStartupTimeoutPopup}
 					loading={loading}
 					serverInfo={serverInfo}

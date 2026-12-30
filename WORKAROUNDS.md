@@ -437,17 +437,20 @@ on the TV. A working main-thread fallback does not verify worker startup.
 
 ## WA-014: Sandstone Back release after panel navigation
 
-**Constraint:** App handles Back on keydown. Sandstone Panels can issue a
-second cancellation on keyup after the destination panel has mounted.
+**Constraint:** webOS can send `popstate` instead of `keydown` for Back.
+Sandstone Panels can issue a second cancellation when `keyup` reaches the
+restored panel.
 
-**Implementation:** `src/App/hooks/useAppBackKeys.js` consumes the matching
-release only if App handled the press. Blur clears pending keys.
+**Implementation:** `src/App/hooks/useAppBackKeys.js` tracks handled presses
+from either event. A handled `popstate` owns the next Back release (`461`).
+A new press replaces the pending release for that key. Blur clears pending keys.
 
 **Removal condition:** Remove release handling when a single input owner
 routes both phases without duplicate navigation.
 
 **Validation:** Open a movie on an appended Library page. Press and release
-Back. Focus must remain on that movie. Repeat with an open popup.
+Back. Focus must remain on that movie. In Settings, press and release Back
+on a permission dialog. The dialog must close and Settings must stay open.
 
 ## WA-015: Overlapping Library key presses
 

@@ -182,6 +182,7 @@ export const createPanelChildren = ({
 		/>,
 		<SettingsPanel
 			key="settings"
+			onReauthenticate={actions.reauthenticate}
 			isActive={currentView === 'settings'}
 			onNavigate={handleNavigate}
 			onSwitchUser={handleSwitchUser}

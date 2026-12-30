@@ -1,30 +1,10 @@
-const SERVERS_KEY = 'breezyfin_servers';
+import {blockAllAuthorizations, invalidateAuthorization, newSessionId, readServers, saveServers} from './savedSessionStore';
+
 const ACTIVE_SERVER_KEY = 'breezyfin_active_server';
 const ACTIVE_USER_KEY = 'breezyfin_active_user';
 let fallbackIdSequence = 0;
 
-const safeJsonParse = (value, fallback) => {
-	try {
-		return JSON.parse(value);
-	} catch (err) {
-		console.warn('[serverManager] Failed to parse persisted servers:', err);
-		return fallback;
-	}
-};
-
-const loadServers = () => {
-	const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SERVERS_KEY) : null;
-	return raw ? safeJsonParse(raw, {}) : {};
-};
-
-const saveServers = (servers) => {
-	if (typeof localStorage === 'undefined') return;
-	try {
-		localStorage.setItem(SERVERS_KEY, JSON.stringify(servers));
-	} catch (err) {
-		console.warn('[serverManager] Failed to persist servers:', err);
-	}
-};
+const loadServers = () => readServers() || {};
 
 const persistActive = (serverId, userId) => {
 	if (typeof localStorage === 'undefined') return;
@@ -79,7 +59,8 @@ const addServer = ({ serverUrl, serverName, userId, username, accessToken, avata
 		return null;
 	}
 
-	const servers = loadServers();
+	const servers = readServers();
+	if (!servers) { blockAllAuthorizations(); return null; }
 
 	let serverId = Object.keys(servers).find((key) => servers[key].url === serverUrl) || null;
 	if (!serverId) {
@@ -93,7 +74,10 @@ const addServer = ({ serverUrl, serverName, userId, username, accessToken, avata
 		};
 	}
 
+	const previous = servers[serverId].users?.[userId];
+	if (previous) invalidateAuthorization(previous.sessionId);
 	const userEntry = {
+		sessionId: newSessionId(),
 		userId,
 		username: username || 'User',
 		accessToken,
@@ -106,21 +90,26 @@ const addServer = ({ serverUrl, serverName, userId, username, accessToken, avata
 	servers[serverId].users = servers[serverId].users || {};
 	servers[serverId].users[userId] = userEntry;
 
-	saveServers(servers);
-	return { serverId, userId };
+	return saveServers(servers) ? { serverId, userId } : null;
 };
 
 const updateUser = (serverId, userId, patch = {}) => {
-	const servers = loadServers();
+	const servers = readServers();
+	if (!servers) { blockAllAuthorizations(); return false; }
 	if (!servers[serverId] || !servers[serverId].users[userId]) return false;
 
-	servers[serverId].users[userId] = {
-		...servers[serverId].users[userId],
-		...patch,
-		lastConnected: new Date().toISOString()
-	};
-	saveServers(servers);
-	return true;
+	const user = servers[serverId].users[userId];
+	for (const key of ['username', 'avatarTag']) {
+		if (Object.prototype.hasOwnProperty.call(patch, key)) user[key] = patch[key];
+	}
+	if (Object.prototype.hasOwnProperty.call(patch, 'accessToken') && patch.accessToken !== user.accessToken) {
+		invalidateAuthorization(user.sessionId);
+		delete user.homeAuthorization;
+		user.sessionId = newSessionId();
+		user.accessToken = patch.accessToken;
+	}
+	user.lastConnected = new Date().toISOString();
+	return saveServers(servers);
 };
 
 const setActiveServer = (serverId, userId) => {
@@ -139,19 +128,22 @@ const clearActive = () => {
 };
 
 const removeUser = (serverId, userId) => {
-	const servers = loadServers();
-	if (!servers[serverId] || !servers[serverId].users[userId]) return;
+	const servers = readServers();
+	if (!servers) { blockAllAuthorizations(); return false; }
+	if (!servers[serverId] || !servers[serverId].users[userId]) return false;
 
+	invalidateAuthorization(servers[serverId].users[userId].sessionId);
 	delete servers[serverId].users[userId];
 	if (Object.keys(servers[serverId].users).length === 0) {
 		delete servers[serverId];
 	}
-	saveServers(servers);
+	const removed = saveServers(servers);
 
 	const { serverId: activeId, userId: activeUserId } = getActiveIds();
 	if (activeId === serverId && activeUserId === userId) {
 		clearActive();
 	}
+	return removed;
 };
 
 const listServers = () => {
@@ -165,6 +157,7 @@ const listServers = () => {
 			const user = server.users[uid];
 				result.push({
 					serverId: sid,
+					sessionId: user.sessionId,
 					serverName: server.name,
 					url: server.url,
 					userId: uid,

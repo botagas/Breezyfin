@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect, useLayoutEffect} from 'react';
 import {KeyCodes} from '../utils/keyCodes';
 
 const DEFAULT_POPUP_FOCUS_SELECTOR = [
@@ -79,10 +79,17 @@ const consumeDomEvent = (event) => {
 export const usePopupInitialFocus = (open, popupContentRef, options = {}) => {
 	const {
 		selector = DEFAULT_POPUP_FOCUS_SELECTOR,
+		focusOnMount = false,
 		retryDelayMs = 60,
 		maxAttempts = 24,
 		stabilizeForMs = 1400
 	} = options;
+
+	useLayoutEffect(() => {
+		if (open && focusOnMount && !hasFocusInsidePopup(popupContentRef.current)) {
+			focusFirstPopupNode(popupContentRef.current, selector);
+		}
+	}, [open, focusOnMount, popupContentRef, selector]);
 
 	useEffect(() => {
 		if (!open) return undefined;

@@ -15,12 +15,14 @@ import {
 } from '../utils/settingsViewModel';
 import {SettingsItem as Item, SettingsSwitchItem as SwitchItem} from './SettingsStaticItems';
 import css from '../../SettingsPanel.module.less';
+import SettingsIntegrations from './SettingsIntegrations';
 import SettingsHelpRow from './SettingsHelpRow';
 
 const SETTINGS_PANEL_TABS = SETTINGS_TABS.map((tab) => ({id: tab.key, label: tab.label}));
 
 const SettingsSections = ({
 	contentRef,
+	homePermissions,
 	help,
 	openNativeHlsStartupTimeoutPopup,
 	loading,
@@ -140,6 +142,11 @@ const SettingsSections = ({
 				spotlightIdPrefix="settings-tab"
 				tabs={SETTINGS_PANEL_TABS}
 			/>
+
+			{shouldRenderSection('integrations') ? (
+				<SettingsIntegrations {...homePermissions} savedServers={savedServers} serverInfo={serverInfo}
+					loading={loading} switching={switchingServerId} />
+			) : null}
 
 			{shouldRenderSection('serverInfo') ? (
 				<section className={css.section}>

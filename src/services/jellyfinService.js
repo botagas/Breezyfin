@@ -1,3 +1,8 @@
+import {grantHomeAuthorization} from './jellyfin/homeAuthorization';
+import {inspectSavedProfile, profileAvatar} from './jellyfin/savedProfile';
+import {expireActiveHomeAuthorization} from './homeAuthorizationStore';
+import {resolvePlaybackAccount} from './jellyfin/homePlaybackAccount';
+import {prepareProfileAccounts} from './jellyfin/homeProfileLinkApi';
 import {Jellyfin} from '@jellyfin/sdk';
 import {getAppVersion, loadAppVersion} from '../utils/appInfo';
 import {getDeviceId} from '../utils/deviceIdentity';
@@ -17,6 +22,7 @@ import {
 	switchUserSession
 } from './jellyfin/sessionApi';
 import {
+	approveHomeCode,
 	authenticateWithQuickConnect,
 	getQuickConnectEnabled,
 	getQuickConnectState,
@@ -178,6 +184,7 @@ class JellyfinService {
 			requestServerUrl &&
 			requestServerUrl === activeServerUrl
 		) {
+			expireActiveHomeAuthorization(this);
 			this._notifySessionExpired();
 			return true;
 		}
@@ -267,6 +274,34 @@ class JellyfinService {
 		const user = await authenticateWithServer(this, username, password);
 		if (this.accessToken) startJellyfinWebSocket(this);
 		return user;
+	}
+
+	grantHomeAuthorization(entry, serverId, signal) {
+		return grantHomeAuthorization(this, entry, serverId, signal, () => !document.hidden);
+	}
+
+	inspectSavedProfile(entry, signal) {
+		return inspectSavedProfile(entry, signal);
+	}
+
+	getSavedProfileAvatar(entry) {
+		return profileAvatar(entry, entry.avatarTag);
+	}
+
+	resolvePlaybackAccount(identity, userId) {
+		return resolvePlaybackAccount(identity, userId);
+	}
+
+	prepareProfileAccounts(signal) {
+		return prepareProfileAccounts(this.serverUrl, signal);
+	}
+
+	async getHomeLinkUser(signal) {
+		return this._request('/Users/Me', {signal, context: 'getHomeLinkUser', suppressAuthHandling: true});
+	}
+
+	async approveHomeCode(identity, code, signal) {
+		return approveHomeCode(identity, code, signal);
 	}
 
 	async getQuickConnectEnabled(options = {}) {

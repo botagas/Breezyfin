@@ -126,7 +126,7 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Render a shared Sandstone-selected option with the persistent Selected marker | `SelectionOptionButton` |
 | Reusable image fallback behavior, including ordered URL candidates | `useImageErrorFallback` |
 | Manage App-level panel history snapshots | `usePanelHistory` |
-| Pair handled Back presses with releases across panel changes | `useAppBackKeys` |
+| Pair handled Back keys and browser history events with releases across panel changes | `useAppBackKeys` |
 | Store bounded Library snapshots without rendering App on page append | `useLibraryPanelCache` |
 | Register and run App-level panel back handlers | `usePanelBackHandlerRegistry` |
 | Run authenticated non-player inactivity handling while preserving Spotlight ownership | `useAppScreensaver` |
@@ -439,7 +439,8 @@ usePanelToolbarActions({
 
 ### App input and Library restoration
 
-- `src/App/hooks/useAppBackKeys.js` owns handled key pairs across navigation.
+- `src/App/hooks/useAppBackKeys.js` routes Back from `keydown` or `popstate`.
+  If the app handles the event, the hook consumes the matching key release.
   Leave unhandled keys and editable Backspace input to the current target.
 - `src/App/hooks/useLibraryPanelCache.js` stores keyed snapshots for navigation.
   Clear one key on explicit library entry and all keys on session reset or invalidation.
@@ -1513,3 +1514,74 @@ The existing animation-frame measurement uses that stage for first-cue containme
 - The asset preparation script patches only reviewed libbitsub 1.10.1 PGS source.
   Pristine and patched hashes reject source drift. Runtime guards prevent deferred
   parsing and load notifications after disposal. See WA-011 in `WORKAROUNDS.md`.
+
+## Home profile linking
+
+`src/App/hooks/useHomeProfileLink.js` validates the active account with the existing
+runtime session identity helpers. It owns explicit approval, cancellation and expiry.
+`src/App/utils/homeProfileLink.js` parses the request and returns the result to the
+fixed Home app. `approveHomeCode` in `src/services/jellyfin/quickConnectApi.js`
+uses the authenticated server only. See [the v1 contract](PROFILE_LINK.md).
+
+For v2, `src/services/jellyfin/homeProfileLinkApi.js` validates saved credentials
+without switching the runtime session. Use `jellyfinService.prepareProfileAccounts`
+to obtain sanitized cards and the scoped approval function.
+`src/App/utils/authorizeProfileBatch.js` orders approvals and isolates failures.
+
+`src/hooks/useHomeLaunchFocus.js` combines popup initial focus and the shared
+directional grid helper for Home launch actions. Only the visible step owns
+arrow keys. Mark each focusable control with `data-home-action`.
+Use `focusOnMount: true` in `usePopupInitialFocus` for a step that replaces
+an already visible control group. This option sets focus before paint and
+retains the normal retry behavior for delayed layouts.
+
+`useAppScreensaver` registers its activity handler at window capture during
+layout, before Home step navigation registers in a passive effect. Keep the
+listener mounted across idle transitions. The first input wakes the screen
+and restores focus before the next navigation event.
+
+The Home inbox accepts only the playback v2 allowlist with `ask` or `match-home`.
+Use `src/services/homeSwitchPolicy.js` for key pinning, signature verification,
+interactive continuation and one-use automatic switch receipts.
+Treat platform launch data as untrusted. See [caller verification](HOME_LAUNCH.md#caller-verification-investigation)
+before adding policies. Quick Connect uses a separate parser.
+
+Use `src/App/utils/homePlaybackIntent.js` to consume the helper intent before account lookup.
+Keep the same parsed object through login and retry. The WeakMap shares one result per object.
+
+- `src/services/jellyfin/homeAuthorization.js` provides `grantHomeAuthorization`,
+  `hasHomeAuthorization`, `revokeHomeAuthorization` and `revokeAllHomeAuthorizations`.
+  Only call grant after explicit consent for an active account. Supply the saved
+  entry, verified normalized Jellyfin server ID and cancellation signal after the
+  service argument. The grant checks the connected server and saved user again.
+  A stored grant alone never authorizes switching. A false write result means
+  the caller cannot report persistence. Retry failed revocations before restart.
+- `src/services/homeAuthorizationStore.js` owns the grant format and invalidation.
+  `src/services/savedSessionStore.js` owns migration, verified writes and runtime
+  blocks for failed revocations. Use serverManager for account changes.
+- `src/utils/jellyfinGuid.js` normalizes compact or canonical Jellyfin GUIDs for
+  launch parsing and server verification. Invalid input returns an empty string.
+
+Use `src/views/settings-panel/hooks/useHomePermissions.js` for the Integrations
+disclosure, helper status and permission operations. `checkHomeHelper` calls
+status without consuming an intent. It cannot authorize a switch.
+`readHomePermissions` reads local choices for all saved accounts in one pass.
+It supports offline revocation across servers. Use the verified server identity
+for grants. The optional ownership callback on `grantHomeAuthorization` must
+remain true through the final asynchronous check for Home launches.
+
+For confirmed Home switches, `src/App/utils/homeAccountPrompt.js` manages
+confirmation, validation and retry. Call `jellyfinService.resolvePlaybackAccount`
+to resolve the exact target. `src/services/jellyfin/homePlaybackAccount.js`
+retains the saved session in a closure. `src/services/jellyfin/savedProfile.js`
+shares the isolated user lookup with profile linking. It rejects redirects
+and limits the lookup to ten seconds. Keep credentials out of view props.
+
+### Linked profile permissions
+
+Use `stageLinkedPermissions` in `src/services/jellyfin/linkedPermissions.js`
+only for explicit v3 batch consent. The in-memory callback accepts one
+signed Home save receipt. Use `verifyHomeData` for Web Crypto verification
+and `sessionAuthorizationRevision` to invalidate pending grants independently.
+A global revocation invalidates all pending sessions. The existing active
+profile grant API remains mandatory outside batch linking.

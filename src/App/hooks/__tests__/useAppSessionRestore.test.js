@@ -6,6 +6,8 @@ import {useAppSessionRestore} from '../useAppSessionRestore';
 import {useHomePlaybackLaunch} from '../useHomePlaybackLaunch';
 import {createHomeLaunchInbox} from '../../utils/homeLaunch';
 
+jest.mock('../../utils/homePlaybackIntent', () => ({consumePlaybackIntent: () => Promise.resolve(true)}));
+
 jest.mock('../../../services/jellyfinService', () => ({__esModule: true, default: {
 	restoreSession: jest.fn(), getCurrentUser: jest.fn(), getPublicServerInfo: jest.fn(), getItem: jest.fn()
 }}));
@@ -119,10 +121,11 @@ describe('session restoration crash-recovery ownership', () => {
 		});
 		await waitFor(() => expect(options.crashRecoveryPendingRef.current).toBe(false));
 		act(() => inbox.receive({breezyfinHome: {
-			version: 1, action: 'play', requestId: 'after-failed-recovery', itemId, serverId, userId, serverUrl: jellyfinService.serverUrl
+			version: 2, action: 'play', profilePolicy: 'ask', requestId: 'after-failed-recovery', itemId, serverId, userId, serverUrl: jellyfinService.serverUrl
 		}}));
 		await waitFor(() => expect(view.result.current.home.notice?.account).toBe(true));
 		act(() => {
+			view.result.current.home.chooseAccount({hideOnly: true});
 			view.result.current.home.chooseAccount();
 			jellyfinService.userId = userId;
 			jellyfinService.sessionGeneration += 1;
