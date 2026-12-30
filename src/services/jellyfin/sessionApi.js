@@ -2,6 +2,11 @@ import serverManager from '../serverManager';
 import {getAppVersion} from '../../utils/appInfo';
 import {getDeviceId} from '../../utils/deviceIdentity';
 import {buildClientAuthHeaders} from '../../utils/auth';
+import {
+	captureRuntimeSessionIdentity,
+	getMatchingSavedServerId,
+	isRuntimeSessionIdentityCurrent
+} from '../../utils/savedSessionIdentity';
 import {createJellyfinRequestError} from './requestErrors';
 
 const LEGACY_AUTH_KEY = 'jellyfinAuth';
@@ -265,18 +270,22 @@ export const forgetServiceServer = (service, serverId, userId) => {
 };
 
 export const getCurrentServiceUser = async (service) => {
-	if (!service.userId) return null;
+	const identity = captureRuntimeSessionIdentity(service);
+	if (!identity) return null;
 	try {
-		const user = await service._request(`/Users/${service.userId}`, {
+		const serverId = getMatchingSavedServerId(identity, serverManager.getActiveServer());
+		const user = await service._request(`/Users/${identity.userId}`, {
 			context: 'getCurrentUser'
 		});
+		if (!isRuntimeSessionIdentityCurrent(identity, service)) return null;
+		if (!serverId) return user;
+
 		const active = serverManager.getActiveServer();
-		if (active?.id && active?.activeUser?.userId) {
-			serverManager.updateUser(active.id, active.activeUser.userId, {
-				username: user?.Name || active.activeUser.username || 'User',
-				avatarTag: user?.PrimaryImageTag || null
-			});
-		}
+		if (getMatchingSavedServerId(identity, active) !== serverId) return null;
+		serverManager.updateUser(serverId, identity.userId, {
+			username: user?.Name || active.activeUser.username || 'User',
+			avatarTag: user?.PrimaryImageTag || null
+		});
 		return user;
 	} catch (err) {
 		console.error('Failed to get current user:', err);

@@ -271,6 +271,10 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 
 ### Login and account recovery
 
+- Delay the profile response for account A. Switch to B, switch back to A or
+  sign out before the response arrives. Neither saved name nor avatar may
+  change. A new request for the active account must still update its profile.
+
 - Resume an expired saved account, then return from credentials with Back. Verify the
   saved account no longer shows `Opening...`.
 

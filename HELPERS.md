@@ -1108,7 +1108,10 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - expires an operation after five minutes and requires a new code on Retry.
 - `src/utils/savedSessionIdentity.js`
   - resolves the active saved `serverId:userId` key before runtime session teardown;
-  - allows Login to route only the expired saved account through credential recovery.
+  - allows Login to route only the expired saved account through credential recovery;
+  - `getMatchingSavedServerId` matches the server URL, user and token to the
+    captured runtime identity. A profile refresh may update the saved name and
+    avatar only if the session generation and saved owner still match.
 
 ### Player panel local components
 - `src/views/player-panel/components/PlayerErrorPopup.js`
