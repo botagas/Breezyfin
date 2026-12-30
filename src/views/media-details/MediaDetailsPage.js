@@ -402,7 +402,7 @@ const MediaDetailsContent = ({
                                         </div>
                                     </div>
                                 )}
-                                <CastSection cast={cast}/>
+                                <CastSection cast={cast} revealed={revealed} restore={navigation.restoreContent}/>
                                 {isSeries && seasons.length > 0 && (
                                     <div className={css.seriesContent}>
                                         <SeasonsSection

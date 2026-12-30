@@ -165,6 +165,7 @@ const PlayerPanel = ({
 	const [currentAudioTrack, setCurrentAudioTrack] = useState(null);
 	const [currentSubtitleTrack, setCurrentSubtitleTrack] = useState(null);
 	const {
+		selector,
 		showAudioPopup,
 		showSubtitlePopup,
 		openAudioPopup,
@@ -217,7 +218,9 @@ const PlayerPanel = ({
 		return handler(payload);
 	}, []);
 
-	useBreezyfinSettingsSync((settings) => {
+	const promptSettingsRef = useRef({});
+	const syncPlayerSettings = useCallback((settings) => {
+		promptSettingsRef.current = settings;
 		playbackSettingsRef.current = {
 			...playbackSettingsRef.current,
 			...(settings || {})
@@ -226,7 +229,8 @@ const PlayerPanel = ({
 		setPausedScreensaverTimeoutMinutes(
 			normalizeScreensaverTimeoutMinutes(settings?.screensaverTimeoutMinutes)
 		);
-	}, {enabled: true, applyOnMount: true});
+	}, []);
+	useBreezyfinSettingsSync(syncPlayerSettings);
 
 	useEffect(() => {
 		setDebugOverlayVisible(playerDiagnosticsEnabled);
@@ -713,7 +717,9 @@ const PlayerPanel = ({
 	]);
 
 	const {
-		subtitleCues,
+		activeSubtitle,
+		subtitleAnimation,
+		drawingDocument,
 		subtitleRendererPolicy,
 		subtitleRendererState,
 		requestSubtitleRendererFallback
@@ -869,6 +875,7 @@ const PlayerPanel = ({
 		handleSkipSegment,
 		handleDismissSkipOverlay
 	} = usePlayerSkipOverlayState({
+		promptSettingsRef,
 		mediaSegments,
 		duration,
 		nextEpisodeData,
@@ -1223,10 +1230,14 @@ const PlayerPanel = ({
 			externalSubtitleLayerRef,
 			controlsRef,
 			showControls,
-			subtitleCues,
+			activeSubtitle,
+			subtitleAnimation,
+			seekOffsetRef,
+			drawingDocument,
 			mediaSourceData,
 			playbackSettings: playbackSettingsRef.current,
-			diagnosticsEnabled
+			diagnosticsEnabled,
+			appendPlaybackDiagnostic: appendPlayerDiagnostic
 		},
 		errorPopup: {
 			open: Boolean(error),
@@ -1287,6 +1298,7 @@ const PlayerPanel = ({
 		controls: {
 			state: {
 				show: showControls,
+				trackPopupOpen: selector.open,
 				loading,
 				error,
 				item,
@@ -1320,17 +1332,22 @@ const PlayerPanel = ({
 			},
 			refs: {controlsRef, playPauseButtonRef}
 		},
-		trackPopups: {
-			audioOpen: showAudioPopup,
-			onAudioClose: closeAudioPopup,
-			audioTracks,
-			currentAudioTrack,
-			onAudioTrackClick: handleAudioTrackItemClick,
-			subtitleOpen: showSubtitlePopup,
-			onSubtitleClose: closeSubtitlePopup,
-			subtitleTracks,
-			currentSubtitleTrack,
-			onSubtitleTrackClick: handleSubtitleTrackItemClick,
+		trackPopup: {
+			open: selector.open,
+			...(selector.kind === 'subtitle' ? {
+				title: 'Subtitles',
+				includeOffOption: true,
+				onClose: closeSubtitlePopup,
+				tracks: subtitleTracks,
+				currentTrack: currentSubtitleTrack,
+				onTrackClick: handleSubtitleTrackItemClick
+			} : {
+				title: 'Audio Track',
+				onClose: closeAudioPopup,
+				tracks: audioTracks,
+				currentTrack: currentAudioTrack,
+				onTrackClick: handleAudioTrackItemClick
+			}),
 			getTrackLabel: getPlayerTrackLabel
 		},
 		syncPlay: groupSessions.syncPlayPopup,

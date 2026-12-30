@@ -467,17 +467,18 @@ export const useMediaDetailsNavigation = ({
         if (document.activeElement !== focusTarget) focusNode(focusTarget);
     }, [containerRef, isActive, isLocked, pickerOpen]);
 
+    const restoreContent = hasSecondarySection && initialScrollTop > SNAP_TOLERANCE_PX;
     const seedFocus = useCallback(() => {
         const container = containerRef.current;
         if (!container) return;
         if (seededRef.current && container.contains(document.activeElement)) return;
-        const restoresContent = hasSecondarySection && !seededRef.current && initialScrollTop > 0;
+        const restoresContent = restoreContent && !seededRef.current;
         seededRef.current = true;
         if (restoresContent && focusSectionTwo()) return;
         if (focusIntroControls()) return;
         if (isSeries && (focusEpisodeSelector() || focusEpisode(0))) return;
         focusNode(introNode('back'));
-    }, [containerRef, focusEpisode, focusEpisodeSelector, focusIntroControls, focusSectionTwo, hasSecondarySection, initialScrollTop, introNode, isSeries]);
+    }, [containerRef, focusEpisode, focusEpisodeSelector, focusIntroControls, focusSectionTwo, introNode, isSeries, restoreContent]);
 
     useEffect(() => {
         if (!isActive || !ready || pickerOpen) return undefined;
@@ -492,6 +493,7 @@ export const useMediaDetailsNavigation = ({
     }, [cancelIntroFocus, unlock]);
 
     return {
+        restoreContent,
         firstSectionRef,
         contentSectionRef,
         containerHandlers: {

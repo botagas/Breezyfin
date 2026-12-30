@@ -75,6 +75,27 @@ const getRendererChunkTranspiler = () => {
 	}
 };
 
+// Enact injects a page-only iLib runtime into worker entries. Build this asset
+// independently with the same toolchain and legacy syntax transforms.
+const buildDrawingWorker = () => {
+	const webpack = require(resolveEnactCliModule('webpack'));
+	const filename = 'breezyfin-drawing-worker.js';
+	webpack({
+		mode: 'production',
+		target: 'webworker',
+		devtool: false,
+		entry: path.join(projectRoot, 'src/views/player-panel/utils/subtitleDrawing.worker.js'),
+		output: {path: outputDir, filename}
+	}, (error, stats) => {
+		if (error) throw error;
+		if (stats.hasErrors()) throw new Error(stats.toString({all: false, errors: true}));
+		const workerPath = path.join(outputDir, filename);
+		const source = getRendererChunkTranspiler()(fs.readFileSync(workerPath, 'utf8'));
+		fs.writeFileSync(workerPath, source);
+		console.log(`Built standalone ${filename}`);
+	});
+};
+
 const transpileExperimentalRendererChunks = () => {
 	if (!fs.existsSync(outputDir)) return 0;
 	const chunkPattern = /^chunk\.(?:ass-renderer-(?:assjs|jassub)|subtitle-renderer-(?:libbitsub|libpgs))\..*\.js$/;
@@ -203,6 +224,7 @@ for (const assetName of LIBASS_ASSET_NAMES) {
 
 const copiedJassubAssetGroups = copyJassubStaticAssets();
 const copiedBitmapSubtitleAssets = copyBitmapSubtitleAssets();
+buildDrawingWorker();
 const transpiledRendererChunks = transpileExperimentalRendererChunks();
 if (transpiledRendererChunks > 0) {
 	console.log(`Transpiled ${transpiledRendererChunks} experimental subtitle renderer chunks for webOS packaging`);

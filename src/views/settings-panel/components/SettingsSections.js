@@ -10,7 +10,6 @@ import {
 	getBitmapSubtitleRendererControlState,
 	getSettingsSectionKeys,
 	getSubtitleBurnInFormatsControlState,
-	isSettingsTabKey,
 	isSmartSubtitleHandlingEnabled,
 	SETTINGS_TABS
 } from '../utils/settingsViewModel';
@@ -21,6 +20,7 @@ import SettingsHelpRow from './SettingsHelpRow';
 const SETTINGS_PANEL_TABS = SETTINGS_TABS.map((tab) => ({id: tab.key, label: tab.label}));
 
 const SettingsSections = ({
+	contentRef,
 	help,
 	openNativeHlsStartupTimeoutPopup,
 	loading,
@@ -103,8 +103,9 @@ const SettingsSections = ({
 	openWipeCacheConfirm,
 	openWipeCacheKeepLoginConfirm,
                               isNonStableBuild = false,
-                              activeTabKey = DEFAULT_SETTINGS_TAB_KEY,
-                              onActiveTabChange
+	activeTabKey = DEFAULT_SETTINGS_TAB_KEY,
+	firstSectionOnly = false,
+	onActiveTabChange
 }) => {
 	const [expandedCapabilityRows, setExpandedCapabilityRows] = useState({
 		videoCodecs: false,
@@ -117,15 +118,9 @@ const SettingsSections = ({
 	const bitmapSubtitleRendererControl = getBitmapSubtitleRendererControlState(settings, bitmapSubtitleRendererLabel);
 	const subtitleBurnInFormatsControl = getSubtitleBurnInFormatsControlState(settings, subtitleBurnInTextCodecsLabel);
 
-	const handleTabClick = useCallback((tabKey) => {
-		if (!tabKey || !isSettingsTabKey(tabKey)) return;
-        onActiveTabChange(tabKey);
-    }, [onActiveTabChange]);
-
-	const shouldRenderSection = useCallback(
-		(sectionKey) => activeSectionKeys.includes(sectionKey),
-		[activeSectionKeys]
-	);
+	const shouldRenderSection = sectionKey => firstSectionOnly
+		? activeSectionKeys[0] === sectionKey
+		: activeSectionKeys.includes(sectionKey);
 
 	const toggleCapabilityRow = useCallback((key) => {
 		setExpandedCapabilityRows((current) => ({
@@ -137,11 +132,11 @@ const SettingsSections = ({
 	const handleToggleAudioCodecs = useCallback(() => toggleCapabilityRow('audioCodecs'), [toggleCapabilityRow]);
 
 	return (
-		<div className={css.content} data-settings-content>
+		<div ref={contentRef} className={css.content} data-settings-content>
 			<PanelTabNavigation
 				activeId={activeTabKey}
 				ariaLabel="Settings categories"
-				onSelect={handleTabClick}
+				onSelect={onActiveTabChange}
 				spotlightIdPrefix="settings-tab"
 				tabs={SETTINGS_PANEL_TABS}
 			/>

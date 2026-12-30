@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import Popup from '@enact/sandstone/Popup';
+import Popup from '../../../components/BreezyPopup';
 import BodyText from '@enact/sandstone/BodyText';
 import Input from '@enact/sandstone/Input';
 import PanelActionButton from '../../../components/PanelActionButton';

@@ -10,7 +10,7 @@ import DebugErrorMenu from '../components/DebugErrorMenu';
 import ScreensaverOverlay from '../components/ScreensaverOverlay';
 import HomePlaybackNotice from '../components/HomePlaybackNotice';
 import jellyfinService from '../services/jellyfinService';
-import {isBackKey} from '../utils/keyCodes';
+import {useAppBackKeys} from './hooks/useAppBackKeys';
 import {useBreezyfinSettingsSync} from '../hooks/useBreezyfinSettingsSync';
 import {useInputMode} from '../hooks/useInputMode';
 import {RuntimeDiagnosticsProvider} from '../hooks/useRuntimeDiagnostics';
@@ -33,6 +33,7 @@ import {clearKeyedPanelState, normalizePanelStatePayload, upsertKeyedPanelState}
 import {getPanelIndexForView} from './utils/panelIndex';
 import {createPanelChildren} from './utils/createPanelChildren';
 import {buildRuntimeDataAttributes} from './utils/runtimeDataAttributes';
+import {useLibraryPanelCache} from './hooks/useLibraryPanelCache';
 import {usePanelHistory} from './hooks/usePanelHistory';
 import {usePanelBackHandlerRegistry} from './hooks/usePanelBackHandlerRegistry';
 import {useAppScreensaver} from './hooks/useAppScreensaver';
@@ -42,7 +43,7 @@ import {useHomePlaybackLaunch} from './hooks/useHomePlaybackLaunch';
 import {useAppSessionRestore} from './hooks/useAppSessionRestore';
 import {SyncPlayProvider} from '../contexts/SyncPlayContext';
 import SyncPlayGlobalOverlays from '../components/SyncPlayGlobalOverlays';
-import {emitAppDebugEvent, isEditableTarget} from './utils/appInput';
+import {emitAppDebugEvent} from './utils/appInput';
 import {resolveExpiredSavedSessionKey} from '../utils/savedSessionIdentity';
 
 import css from './App.module.less';
@@ -84,7 +85,7 @@ const App = (props) => {
 	const [previousItem, setPreviousItem] = useState(null);
 	const [homePanelState, setHomePanelState] = useState(null);
 	const [homeSectionPanelStateById, setHomeSectionPanelStateById] = useState({});
-	const [libraryPanelStateById, setLibraryPanelStateById] = useState({});
+	const libraryCache = useLibraryPanelCache();
 	const [searchPanelState, setSearchPanelState] = useState(null);
 	const [favoritesPanelState, setFavoritesPanelState] = useState(null);
 	const [homeResetToken, setHomeResetToken] = useState(0);
@@ -113,11 +114,11 @@ const App = (props) => {
 	const handleUserDataInvalidated = useCallback(() => {
 		setHomePanelState(null);
 		setHomeSectionPanelStateById({});
-		setLibraryPanelStateById({});
+		libraryCache.clear();
 		setFavoritesPanelState(null);
 		setFavoritesResetToken((token) => token + 1);
 		setDetailsPanelStateByItemId({});
-	}, []);
+	}, [libraryCache]);
 	const {
 		cacheState: integrationPanelState,
 		cacheActions: integrationPanelActions,
@@ -201,7 +202,7 @@ const App = (props) => {
 		setPreviousItem(null);
 		setHomePanelState(null);
 		setHomeSectionPanelStateById({});
-		setLibraryPanelStateById({});
+		libraryCache.clear();
 		setSearchPanelState(null);
 		setFavoritesPanelState(null);
 		setSettingsPanelState(null);
@@ -211,7 +212,7 @@ const App = (props) => {
 		setPlayerControlsVisible(true);
 		clearPanelHistory();
 		clearCrashPlaybackContext();
-	}, [clearPanelHistory, resetIntegrationPanelState]);
+	}, [clearPanelHistory, libraryCache, resetIntegrationPanelState]);
 
 	const clearPanelSelection = useCallback((options = {}) => {
 		const {clearLibrary = true, clearHomeSection = true} = options;
@@ -553,25 +554,7 @@ const App = (props) => {
 		handleBackRef.current = handleBack;
 	}, [handleBack]);
 
-	useEffect(() => {
-		const handleGlobalKeyDown = (e) => {
-			const code = e.keyCode || e.which;
-			const isBackspaceDelete = code === 8 || e.key === 'Backspace';
-			if (isBackspaceDelete && isEditableTarget(e.target)) {
-				return;
-			}
-			if (isBackKey(code)) {
-				const handled = handleBack();
-				if (handled) {
-					e.preventDefault();
-					e.stopPropagation();
-					e.stopImmediatePropagation?.();
-				}
-			}
-		};
-		document.addEventListener('keydown', handleGlobalKeyDown, true);
-		return () => document.removeEventListener('keydown', handleGlobalKeyDown, true);
-	}, [handleBack]);
+	useAppBackKeys(handleBack);
 
 	useEffect(() => {
 		const handlePopState = (e) => {
@@ -740,8 +723,10 @@ const App = (props) => {
 		clearIntegrationPanelState(section);
 		switch (section) {
 			case 'home':
-				setHomePanelState(null);
-				setHomeResetToken((token) => token + 1);
+				if (currentView === 'home') {
+					setHomePanelState(null);
+					setHomeResetToken((token) => token + 1);
+				}
 				break;
 			case 'homeSection':
 				if (nextHomeSectionId) {
@@ -751,11 +736,7 @@ const App = (props) => {
 				}
 				break;
 			case 'library':
-				if (nextLibraryId) {
-					setLibraryPanelStateById((previousState) => clearKeyedPanelState(previousState, nextLibraryId));
-				} else {
-					setLibraryPanelStateById({});
-				}
+				libraryCache.clear(nextLibraryId);
 				break;
 			case 'search':
 				setSearchPanelState(null);
@@ -809,7 +790,7 @@ const App = (props) => {
 			default:
 				break;
 		}
-	}, [clearIntegrationPanelState, currentView, pushPanelHistory, selectedHomeSection?.id, selectedLibrary?.Id]);
+	}, [clearIntegrationPanelState, currentView, libraryCache, pushPanelHistory, selectedHomeSection?.id, selectedLibrary?.Id]);
 
 	const handleExit = useCallback(() => {
 		if (typeof window !== 'undefined' && window.close) {
@@ -836,10 +817,8 @@ const App = (props) => {
 
 	const handleLibraryPanelStateChange = useCallback((libraryId, nextState) => {
 		if (!libraryId || !hasActiveServiceSession()) return;
-		setLibraryPanelStateById((previousState) => (
-			upsertKeyedPanelState(previousState, libraryId, nextState)
-		));
-	}, []);
+		libraryCache.save(libraryId, nextState);
+	}, [libraryCache]);
 
 	const handleFavoritesPanelStateChange = useCallback((nextState) => {
 		if (!hasActiveServiceSession()) return;
@@ -930,7 +909,7 @@ const App = (props) => {
 		cacheState: {
 			home: homePanelState,
 			homeSectionsById: homeSectionPanelStateById,
-			librariesById: libraryPanelStateById,
+			librariesById: libraryCache.read(),
 			search: searchPanelState,
 			favorites: favoritesPanelState,
 			settings: settingsPanelState,

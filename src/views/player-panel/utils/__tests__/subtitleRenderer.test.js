@@ -27,6 +27,7 @@ describe('subtitleRenderer utilities', () => {
 				alignment: null,
 				placement: 'bottom',
 				horizontalAlign: 'center',
+				cueId: expect.any(String),
 				hasAssOverrides: false
 			},
 			{
@@ -39,6 +40,7 @@ describe('subtitleRenderer utilities', () => {
 				alignment: null,
 				placement: 'bottom',
 				horizontalAlign: 'center',
+				cueId: expect.any(String),
 				hasAssOverrides: false
 			}
 		]);
@@ -67,6 +69,7 @@ describe('subtitleRenderer utilities', () => {
 				alignment: 'center',
 				placement: 'bottom',
 				horizontalAlign: 'center',
+				cueId: expect.any(String),
 				hasAssOverrides: false
 			}
 		]);

@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef} from 'react';
-import {getAssCoordinatePlane, getAssCueContainment, getAssCueContainmentPolicy, getSubtitleControlsOffset, isSubtitleDialogueCue} from '../utils/subtitleRendererAssStage';
+import {formatAssPlane, getAssCoordinatePlane, getAssCueContainment, getAssCueContainmentPolicy, getSubtitleControlsOffset, isSubtitleDialogueCue} from '../utils/subtitleRendererAssStage';
 
 const updateCueFitDiagnostics = (node, enabled, containment, plane) => {
 	if (!node) return;
@@ -11,7 +11,7 @@ const updateCueFitDiagnostics = (node, enabled, containment, plane) => {
 	}
 	node.dataset.assFitScale = containment.scale.toFixed(3);
 	node.dataset.assFitReason = containment.reason;
-	node.dataset.assPlane = `${plane.playResX}x${plane.playResY}:${plane.scaleX.toFixed(3)}x${plane.scaleY.toFixed(3)}`;
+	node.dataset.assPlane = formatAssPlane(plane);
 };
 
 const useSubtitleCueFit = ({cue, cueTextStyle, diagnosticsEnabled, stageGeometry, stageRef, textRef, signature, controlsVisible = false, controlsRef, controlsOffsetKey = ''}) => {

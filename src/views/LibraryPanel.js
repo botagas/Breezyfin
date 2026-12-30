@@ -8,14 +8,18 @@ import BreezyLoadingOverlay from '../components/BreezyLoadingOverlay';
 import MediaPanelBackdrop from '../components/MediaPanelBackdrop';
 import BodyText from '@enact/sandstone/BodyText';
 import {useMapById} from '../hooks/useMapById';
+import {useCommittedCallback} from '../hooks/useCommittedCallback';
 import {usePanelToolbarActions} from '../hooks/usePanelToolbarActions';
 import {useMediaFilterState} from '../hooks/useMediaFilterState';
 import {useCollapsibleBrowseSearch} from '../hooks/useCollapsibleBrowseSearch';
 import {useLibraryPagination} from './library-panel/hooks/useLibraryPagination';
+import {useLibraryImageLayers} from './library-panel/hooks/useLibraryImageLayers';
+import {getLibraryGridProfile} from './library-panel/utils/libraryGridProfile';
 import {focusSpotlightTarget} from '../utils/gridFocus';
 import {MEDIA_FILTER_OPTIONS} from '../utils/mediaFilters';
 import {MEDIA_GRID_PAGE_SIZE} from '../constants/pagination';
 import {buildGridQuerySignature} from '../utils/gridScrollRestore';
+import {getRuntimePlatformCapabilities} from '../utils/platformCapabilities';
 
 import css from './LibraryPanel.module.less';
 import browseCss from '../components/MediaBrowseControls.module.less';
@@ -41,7 +45,7 @@ const LibraryPanel = ({
 	latestCachedStateRef.current = cachedState;
 	const activeLibraryId = library?.Id || null;
 	const activeLibraryCollectionType = library?.CollectionType || null;
-	const handleAppliedSearchChange = useCallback(() => {
+	const resetResultFocus = useCallback(() => {
 		lastFocusedCardIdRef.current = null;
 		focusResultsAfterFilterRef.current = true;
 	}, []);
@@ -56,12 +60,8 @@ const LibraryPanel = ({
 	} = useCollapsibleBrowseSearch({
 		initialValue: cachedState?.searchTerm,
 		spotlightId: 'library-search-input',
-		onApplySearch: handleAppliedSearchChange
+		onApplySearch: resetResultFocus
 	});
-	const handleFilterApply = useCallback(() => {
-		lastFocusedCardIdRef.current = null;
-		focusResultsAfterFilterRef.current = true;
-	}, []);
 	const {
 		activeFilterIds,
 		draftFilterIds,
@@ -79,7 +79,7 @@ const LibraryPanel = ({
 		resetKey: activeLibraryId,
 		onCacheState,
 		triggerSpotlightId: 'library-filter-trigger',
-		onApplyFilters: handleFilterApply
+		onApplyFilters: resetResultFocus
 	});
 	const cacheBrowseState = useCallback((cacheKey, nextState) => {
 		if (typeof onCacheState !== 'function' || !cacheKey) return;
@@ -148,14 +148,14 @@ const LibraryPanel = ({
 		return MEDIA_FILTER_OPTIONS;
 	}, [library?.CollectionType]);
 	const itemsById = useMapById(items);
-	const handleGridCardClick = useCallback((event) => {
+	const handleGridCardClick = useCommittedCallback((event) => {
 		const itemId = event.currentTarget.dataset.itemId;
 		lastFocusedCardIdRef.current = itemId || null;
 		cacheBrowseState(activeLibraryId, {focusedItemId: lastFocusedCardIdRef.current});
 		const selectedItem = itemsById.get(itemId);
 		if (!selectedItem) return;
 		onItemSelect(selectedItem);
-	}, [activeLibraryId, cacheBrowseState, itemsById, onItemSelect]);
+	});
 
 	const gridItemRendererProps = useMemo(() => ({
 		onItemClick: handleGridCardClick,
@@ -164,6 +164,11 @@ const LibraryPanel = ({
 	}), [handleGridCardClick]);
 	const handleToolbarNavigateDown = useCallback(() => focusSpotlightTarget('library-search-input'), []);
 	const querySignature = buildGridQuerySignature(activeLibraryId, [appliedSearchTerm, ...activeFilterIds]);
+	const gridProfile = useMemo(() => getLibraryGridProfile(
+		getRuntimePlatformCapabilities(), typeof navigator === 'undefined' ? undefined : navigator.deviceMemory
+	), []);
+	const browsing = isActive && !loading && !filterPopupOpen;
+	const imageLayerRef = useLibraryImageLayers(browsing && gridProfile.layered);
 
 	const topToolbar = (
 		<Toolbar
@@ -176,7 +181,7 @@ const LibraryPanel = ({
 	);
 
 	return (
-		<Panel {...rest}>
+		<Panel {...rest} data-bf-library-surface={gridProfile.optimized ? 'static' : undefined}>
 			<Header title={library?.Name || 'Library'} />
 			{topToolbar}
 			<div
@@ -185,31 +190,31 @@ const LibraryPanel = ({
 			>
 				<MediaPanelBackdrop item={items[0] || null} />
 				<MediaBrowseOverlay compact expanded={searchExpanded} actionCount={2}>
-								<MediaFilterControls
-									title="Library"
-									triggerSpotlightId="library-filter-trigger"
-									activeFilterCount={activeFilterCount}
-									filterPopupOpen={filterPopupOpen}
-									filterPopupContentRef={filterPopupContentRef}
-									draftFilterIds={draftFilterIds}
-									filterOptions={filteredOptions}
-									searchVisible
-									searchExpanded={searchExpanded}
-									searchValue={searchTerm}
-									searchPlaceholder={`Search ${library?.Name || 'library'}...`}
-									searchSpotlightId="library-search-input"
-									onSearchReveal={handleSearchReveal}
-									onSearchChange={handleSearchChange}
-									onSearchBlur={handleSearchBlur}
-									onTrigger={openFilterPopup}
-									onClose={closeFilterPopup}
-									onHide={handleFilterPopupHide}
-									onReset={resetDraftFilters}
-									onApply={applyDraftFilters}
-									onDraftSelect={selectDraftFilter}
-								/>
+					<MediaFilterControls
+						title="Library"
+						triggerSpotlightId="library-filter-trigger"
+						activeFilterCount={activeFilterCount}
+						filterPopupOpen={filterPopupOpen}
+						filterPopupContentRef={filterPopupContentRef}
+						draftFilterIds={draftFilterIds}
+						filterOptions={filteredOptions}
+						searchVisible
+						searchExpanded={searchExpanded}
+						searchValue={searchTerm}
+						searchPlaceholder={`Search ${library?.Name || 'library'}...`}
+						searchSpotlightId="library-search-input"
+						onSearchReveal={handleSearchReveal}
+						onSearchChange={handleSearchChange}
+						onSearchBlur={handleSearchBlur}
+						onTrigger={openFilterPopup}
+						onClose={closeFilterPopup}
+						onHide={handleFilterPopupHide}
+						onReset={resetDraftFilters}
+						onApply={applyDraftFilters}
+						onDraftSelect={selectDraftFilter}
+					/>
 				</MediaBrowseOverlay>
-				<div className={`${css.virtualGridViewport} ${browseCss.panelResultsOffset}`}>
+				<div ref={imageLayerRef} className={`${css.virtualGridViewport} ${browseCss.panelResultsOffset}`}>
 					{loading ? <div className={css.loading}><BreezyLoadingOverlay /></div> : null}
 					{!loading && items.length === 0 ? <div className={css.emptyState}><BodyText>No items found.</BodyText></div> : null}
 					<PanelLandscapeVirtualGrid
@@ -222,6 +227,8 @@ const LibraryPanel = ({
 						hasMore={!loading && hasMore}
 						loadingMore={loadingMore}
 						onLoadMore={loadNextPage}
+						overhang={gridProfile.layered ? 2 : undefined}
+						trackVerticalDestination={gridProfile.optimized && browsing}
 						disableFocusScale
 						focusedItemIdRef={lastFocusedCardIdRef}
 						focusFirstItemRef={focusResultsAfterFilterRef}

@@ -6,6 +6,33 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
 
 ### Lightweight Subtitle Layout
 
+- `normalizeSubtitleEvents` assigns a document-scoped `cueId` before sorting.
+  Treat the timeline as immutable. Preserve IDs and drawing references across
+  seeks. `findActiveSubtitleEvents` returns event references and native ticks.
+  Use `findActiveSubtitleCues` for fully styled cues.
+- `partitionSubtitleCues` groups cues by layout and placement in paint order.
+  `formatAssPlane` supplies the diagnostic label.
+- In `src/views/player-panel/utils/`, `subtitleDrawingCanvas.js` batches a
+  contiguous run of at least 32 compatible drawings. `paintDrawingBatch` limits
+  the buffer to 1920 x 1080 and retains up to 256 paths per document.
+  `splitDrawingFrame` isolates numeric motion only for a complete eligible layer.
+  Keep SVG for unsupported cues and preserve paint order for mixed content.
+- `subtitleDrawingMotion.js` and the full evaluator share `getAssTransformProgress`.
+  Use compiled operations for numeric motion and resolve the full style only on demand.
+- `src/views/player-panel/hooks/useDrawingQueue.js` manages the worker for the
+  active Lightweight document.
+  `subtitleDrawingQueue.js` keeps one request in flight and replaces pending work.
+  Only forward playback with unchanged drawings, order and geometry may present
+  a frame up to 250 ms behind the current sample. A seek invalidates old work.
+- `subtitleDrawingTransfer.js` preserves transform order. `subtitleDrawing.worker.js`
+  builds paths and closes its warm-up bitmap without displaying it.
+  `subtitleDrawingMeasurements.js` counts successful paints separately from replies
+  when Diagnostics is on.
+- `src/views/player-panel/hooks/useSubtitleAnimation.js` may add one sample
+  between advancing native ticks.
+  Use the playback rate and stream offset. Cancel on interruption, suspension
+  or document replacement. Never extrapolate from an estimate.
+
 - `src/views/player-panel/utils/subtitleRendererAssSyntax.js` supplies shared override
   boundaries, recognized tags, balanced transform parameters, and top-level argument
   splitting. Its output is consumed during normalization, not on playback ticks.
@@ -99,6 +126,8 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Render a shared Sandstone-selected option with the persistent Selected marker | `SelectionOptionButton` |
 | Reusable image fallback behavior, including ordered URL candidates | `useImageErrorFallback` |
 | Manage App-level panel history snapshots | `usePanelHistory` |
+| Pair handled Back presses with releases across panel changes | `useAppBackKeys` |
+| Store bounded Library snapshots without rendering App on page append | `useLibraryPanelCache` |
 | Register and run App-level panel back handlers | `usePanelBackHandlerRegistry` |
 | Run authenticated non-player inactivity handling while preserving Spotlight ownership | `useAppScreensaver` |
 | Run paused-player inactivity handling with wake/resume semantics | `usePlayerPausedScreensaver` |
@@ -184,7 +213,7 @@ usePanelScrollState({
   - panel must persist scroll before leaving, e.g. Back/item navigation can happen before `onScrollStop`.
 - Sandstone note: normal `onScroll`/`onScrollStop` commits never schedule another restore. Restore completion is reported only after the measured scroller position reaches the cached target, or after bounded retries establish the reachable clamped position.
 - Do not wrap `MediaVirtualGrid` with this hook merely to duplicate Enact virtualization behavior. Uniform grids cache query, filters, loaded pages, pagination cursors, and focused item ID while `MediaVirtualGrid` owns rendered-item virtualization and focus restoration.
-- `MediaVirtualGrid` disables Sandstone boundary overscroll and focus zoom by default. It uses two overhang rows in Normal mode and one in Performance/Performance+; override either behavior only for a measured panel-specific requirement. Focus restoration is captured only when a query becomes active, so focus changes observed during scrolling or pagination cannot become late restore commands.
+- `MediaVirtualGrid` disables Sandstone boundary overscroll and focus zoom by default. It uses two overhang rows in Normal mode and one in Performance/Performance+. Search defers its extra row until focus or scroll and enables it immediately for restoration. Focus and scroll-stop listeners use the latest committed active state, item count and pagination callback. Panels must prevent concurrent requests for the same cursor. Focus restoration is captured only when a query becomes active, so focus changes observed during scrolling or pagination cannot become late restore commands.
 - Example:
 ```js
 const {
@@ -249,6 +278,46 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
   The hook clears pending timers when disabled or unmounted.
 - `MediaRow` uses the hook for Home, Watchlist, and Calendar. Media Details uses the same hook for sideways episodes.
 
+### `useGridDestination`
+
+- File: `src/hooks/useGridDestination.js`
+- Enable only for the [optimized Library profile](#getlibrarygridprofile).
+  Track one pending destination for separate vertical presses. Use confirmed
+  native row strides, not a diagonal move to the last card. Sandstone owns
+  held keys, focus and selection.
+- Pass `registerItem` as `onVirtualItemMount`. Match the mounted index and
+  item ID before an instant scroll. Defer an unmounted target by one frame.
+  A stable append preserves the destination. A reversal starts at actual focus.
+- Cancel on pointer takeover, unhandled boundaries, blur, resize, panel exit,
+  query or identity changes. Never block OK after an unhandled direction.
+  See [WA-015](WORKAROUNDS.md#wa-015-overlapping-library-key-presses) for
+  alignment and pointer handoff.
+
+### `useHomeToolbarMotion`
+
+- File: `src/views/home-panel/hooks/useHomeToolbarMotion.js`
+- Attach `onScrollCapture` to Home. Descendant scroll events set
+  `data-bf-browse-motion` on that panel until 580 ms after the last scroll.
+  A reset, inactivity or unmount must clear the attribute and timer.
+  Classic, Performance+ and engines without backdrop filters do not start a timer.
+
+### `getLibraryGridProfile`
+
+- File: `src/views/library-panel/utils/libraryGridProfile.js`
+- Read runtime capabilities once per Library mount. webOS 25+ with Chromium
+  120+ enables static surfaces, instant poster reveal and [destination tracking](#usegriddestination).
+- A finite `navigator.deviceMemory` value of at least 2 also enables two rows
+  of overhang and [image hints](#uselibraryimagelayers). Lower or missing
+  values keep the mode's default overhang without hints. The reported value
+  is not free memory. Do not change saved settings or request extra images.
+
+### `useLibraryImageLayers`
+
+- File: `src/views/library-panel/hooks/useLibraryImageLayers.js`
+- Attach the ref to the stable results container, not each card. Enable image
+  hints only while the layered grid is active, visible and focused. Handle
+  blur separately from visibility changes.
+
 ### `useLibraryPagination`
 - File: `src/views/library-panel/hooks/useLibraryPagination.js`
 - Purpose: panel-local pagination flow for Library:
@@ -262,11 +331,12 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
 ### `useMediaFilterState`
 - File: `src/hooks/useMediaFilterState.js`
 - Purpose: shared state controller for Library-like media filters:
-  - cached active filter ids
-  - popup draft filter ids
-	  - popup first focus
-	  - staged apply/reset/close behavior, committing changed filters only after Popup `onHide`
-	  - cached-state wrapping for panels that persist filters with scroll state
+  - cached active filter IDs
+  - popup draft filter IDs
+  - popup first focus
+  - apply, reset and close behavior. Commit changed filters only on popup
+    `onHide`, including the immediate Performance+ path.
+  - cache snapshots for panels that persist filters with scroll state
 - Use with:
   - `MediaFilterControls` for the trigger/popup UI.
   - `MEDIA_FILTER_OPTIONS` and `mediaItemMatchesFilters` for shared filter semantics.
@@ -283,6 +353,15 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
 - Use when:
   - a panel needs consistent `All`, `Unplayed`, `Played`, `Favorites`, or `My Requests` filtering.
   - filter state must be normalized before caching or comparison.
+
+### Home Panel Hooks
+
+- `src/views/home-panel/hooks/useHomeContent.js` owns the session snapshot,
+  built-in requests, provider selection, settings changes and cache invalidation.
+- `src/views/home-panel/hooks/useServerHomeRows.js` starts visible server rows,
+  rejects obsolete batches and resets individual rows for retry.
+- `src/views/home-panel/hooks/useHomeEpisodeProgress.js` shares a bounded series
+  progress cache between Continue Watching and Next Up for one Home mount.
 
 ### Home Section Paging Utilities
 - Files:
@@ -357,6 +436,13 @@ usePanelToolbarActions({
 - Use when:
   - adding a new top-level panel with local layered back behavior.
   - changing App back-routing behavior.
+
+### App input and Library restoration
+
+- `src/App/hooks/useAppBackKeys.js` owns handled key pairs across navigation.
+  Leave unhandled keys and editable Backspace input to the current target.
+- `src/App/hooks/useLibraryPanelCache.js` stores keyed snapshots for navigation.
+  Clear one key on explicit library entry and all keys on session reset or invalidation.
 
 ### `useIntegrationPanelCache`
 
@@ -686,7 +772,20 @@ usePlayerInteractionReveal({
   - `buildPlaybackOptions()`
   - `getPlaybackSessionContext()`
 
+### `useCommittedCallback`
+- File: `src/hooks/useCommittedCallback.js`
+- Use only for UI listeners that must retain identity across renders while calling
+  the latest committed handler. Do not use it to hide effect dependencies.
+
+### `useSearchPages`
+- File: `src/views/search-panel/hooks/useSearchPages.js`
+- Keep the committed term, filters, items and next offset together. Only the current
+  request can publish results. New input cancels the 350 ms timer and aborts active
+  transport where supported. The optional fifth argument of `searchPage` is an AbortSignal.
+
 ### `usePlayerSkipOverlayState`
+- The Player supplies `promptSettingsRef` from its settings subscription. Media ticks
+  read the latest snapshot without polling storage.
 - File: `src/views/player-panel/hooks/usePlayerSkipOverlayState.js`
 - Purpose: encapsulate Player skip-intro/credits + next-episode prompt state transitions and dismiss/skip handlers.
 - Returns:
@@ -1077,6 +1176,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/utils/subtitleRendererAssTransform.js`
   - Parses ASS `\t(...)` timing/acceleration payloads, strips transform target tags from baseline inline styling, and interpolates active numeric/color transform state for scale, rotation, skew, border, shadow, blur, spacing, and font size.
 - `src/views/player-panel/utils/subtitleOverlaySettings.js`
+  - `getSubtitleRunMetrics` derives stage height and optional unscaled border
+    metrics once per line. Pass those metrics to `getSubtitleCueRunStyle`.
   - `isStyledSubtitleCue` groups authored ASS cues in one opt-in offset layer. Ordinary
     text keeps bottom-only offsets. Styled cues retain shared drawing and clip geometry.
   - `getSubtitleOverlayAttributes(settings, controlsVisible)` normalizes subtitle appearance settings into overlay `data-*` attributes.
@@ -1117,7 +1218,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/components/PlayerErrorPopup.js`
   - shared playback error popup surface/actions.
 - `src/views/player-panel/components/PlayerTrackPopup.js`
-  - shared audio/subtitle popup list shell.
+  - one audio/subtitle shell with a list keyed by track kind. The selector uses
+    `usePerformanceMode` and the shared initial focus and Popup lifecycle helpers.
 - `src/views/player-panel/components/PlayerLoadingOverlay.js`
   - player wrapper around shared `src/components/BreezyLoadingOverlay.js`.
 - `src/views/player-panel/components/PlayerSeekFeedback.js`
@@ -1135,6 +1237,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - lightweight player toast shell.
 - `src/views/player-panel/components/PlayerControlsOverlay.js`
   - top/bottom player controls shell (back, progress, transport, tracks, volume).
+  - Mount the contents on first reveal. Keep one hidden tree per item and skip
+    hidden timeline updates. A reveal must apply the latest actions and state.
 - `src/views/player-panel/components/PlayerSyncPlayPopup.js`
   - native SyncPlay participants, connection, and group status surface.
 - `src/views/player-panel/components/PlayerWatchPartyPopup.js`
@@ -1146,6 +1250,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
     precedence, layered popup Back handling, controls state, and popup props.
 - `src/views/player-panel/hooks/usePlayerKeyboardShortcuts.js`
   - centralizes player keyboard/media key handling with seek/context guards.
+  - On a paused directional reveal with focus on the document body, focus the
+    primary transport button inside the visible controls. Do not steal popup focus.
 - `src/views/player-panel/hooks/usePlayerVisibilitySync.js`
   - centralizes external/internal controls-visibility synchronization effects.
 - `src/views/player-panel/hooks/usePlayerInteractionReveal.js`
@@ -1188,7 +1294,8 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
 - `src/views/player-panel/hooks/usePlayerBackNavigation.js`
   - centralizes layered PlayerPanel back handling (track popups -> skip overlay -> controls).
 - `src/views/player-panel/hooks/usePlayerDisclosures.js`
-  - centralizes PlayerPanel audio/subtitle popup disclosure state + handlers.
+  - uses `useDisclosureHandlers` with one exclusive selector. Keep the last kind
+    during dismissal. A delayed close for the other kind must not dismiss the active menu.
 - `src/views/player-panel/hooks/usePlayerEpisodeProgress.js`
   - centralizes adjacent-episode availability checks and playback-progress reporting interval orchestration.
 - `src/views/player-panel/hooks/usePlayerMediaEventHandlers.js`
@@ -1273,6 +1380,10 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - DOM-based image load/fallback handlers.
 - `src/views/media-details/sections/`
   - memoized `IntroSection`, `CastSection`, `SeasonsSection`, `SeriesControls`, `EpisodesSection`, `PlaybackControls`.
+  - `CastSection` mounts eight cards first and schedules the remaining cards after
+    reveal. Focus and pointer entry expand the row immediately. Navigation uses
+    the same snap tolerance for initial focus and full cast restoration. Offsets
+    within 8 px of the top must keep the overview active.
 - `src/views/media-details-panel/hooks/useMediaDetailsTrackOptions.js`
   - centralizes audio/subtitle option lists and summary labels.
 - `src/views/media-details-panel/hooks/useMediaCredits.js`
@@ -1293,6 +1404,12 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - `writeTrackPreferences(preferences)`
   - `createAudioPreference(index, stream)`
   - `createSubtitlePreference(index, stream)`
+- `src/views/settings-panel/hooks/useSettingsTab.js`
+  - Reveal the second section of Playback, Diagnostics and Subtitles when
+    the last row becomes visible or focus reaches either of the last two rows.
+    If the runtime lacks IntersectionObserver, defer the reveal by two frames.
+    Cancel pending work on replacement, suspension or unmount. Keep state above
+    the scroller so it measures the final scroll bounds.
 - `src/views/settings-panel/hooks/useRuntimeCapabilityLabels.js`
   - derives UI-ready settings labels from runtime playback capabilities.
 - `src/views/settings-panel/hooks/useSettingsBootstrap.js`
@@ -1332,6 +1449,9 @@ useToastMessage({ durationMs = 2000, fadeOutMs = 0, stack = false, maxVisible = 
   - `applyPreferredImageFormatToParams(searchParams, options?)`
   - `stripPreferredImageFormatFromUrl(url)`
   - `applyImageFormatFallbackFromEvent(event)`
+  - URL builders share the preferred format until the next microtask. Explicit
+    formats and disabled preference bypass the lookup. A later batch reads the
+    current runtime capabilities. No image URL or authentication data is cached.
 
 ---
 

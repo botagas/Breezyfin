@@ -4,6 +4,13 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 
 Player subtitle presentation separates authored ASS stage layout from managed captions.
 `src/views/player-panel/hooks/useSubtitleCueFit.js` owns the managed measurement lifecycle.
+`SubtitleDrawingBatch` owns the Canvas surface and SVG fallback.
+[Lightweight helpers](HELPERS.md#lightweight-subtitle-layout) prepare drawing
+frames outside PlayerPanel. Use the local painter during worker startup or
+failure. After a 600 ms timeout, allow one replacement worker after 500 ms
+without drawings. Only a new document resets the retry budget. Invalidate
+pending frames on seek, resize, layer change or clear. Reuse lyric spans
+during motion and fades. Refresh them when karaoke runs or sizing change.
 The overlay remains presentational; parsing, markup normalization, and coordinate
 derivation remain in Player-local utilities. Authored cues retain the styled-layer
 offset opt-in and do not inherit ordinary caption safe-area insets.
@@ -34,6 +41,10 @@ of the moved dialogue cue.
 - `src/views/HomePanel.js` treats enabled HSS descriptors as authoritative. Ordinary
   descriptors load Jellyfin items; Discovery descriptors load the named provider feed,
   preserve HSS ordering/layout, and use the shared linked/external activation path.
+  HomePanel stages rows through the saved focus target and preserves focus on
+  late inserts. [Home hooks](HELPERS.md#home-panel-hooks) in `src/views/home-panel/`
+  cache successful requests for the current session. Back reuses fresh content.
+  Selecting Home while already there forces a refresh.
 - `src/views/WatchlistPanel.js` provides the native Likes Watchlist plus plugin-backed
   Series Progress, Completed Series, Movie History, and Statistics views. Discovery
   feeds render only as enabled server-provided HSS Home sections. Its advanced result
@@ -57,13 +68,26 @@ of the moved dialogue cue.
   Jellyfin groups. App-level coordination owns queue/navigation state while Player owns
   timing against the currently attached video.
 - `src/views/WatchPartyPanel.js` browses, creates, and password-joins authenticated rooms before playback.
-- `src/views/library-panel/` (`hooks/`)
+- `src/views/library-panel/` (`hooks/`, `utils/`)
+  - The [Library profile](HELPERS.md#getlibrarygridprofile) controls rendering
+    and navigation. Suspend destination tracking and image hints during filtering.
+    Keep the results container across appends. Cards own loading and fallback.
+    Let the browser decode mounted images without a second queue.
+- `src/views/favorites-panel/` mounts actions on first focus or pointer entry.
+  Keep actions available while a button has focus. Recycled cards must use the current item ID.
+- `src/views/search-panel/` keeps the last results during a new [request](HELPERS.md#usesearchpages).
+  Block selection and pagination until completion. Back restores committed results.
+  An initial failure shows an error. A failed append keeps the items and retry offset.
 - `src/views/login-panel/` (`components/`, `hooks/`, `utils/`)
   - Expired saved accounts open the credential step with the saved username and password
     focus. Connected credential steps may start Quick Connect when the server advertises
     support. Login owns layered Back navigation and cancels Quick Connect before leaving
     its waiting step.
-- `src/views/player-panel/`
+- `src/views/player-panel/` shares a track popup across audio and subtitles.
+  Reset the list when its kind changes. At 20 options including Off, use Sandstone
+  VirtualList and map list positions to source indices. Only the covered progress
+  display may pause. Keep playback, reporting, subtitles and segment checks active.
+  Hidden controls must not receive focus or pointer input.
 - `src/views/media-details/` owns the current Media Details page, presentational
   `sections/`, data loading, request caching, and delegated navigation.
   `src/views/media-details/MediaDetailsPage.js` provides the panel entry point.
@@ -97,6 +121,9 @@ of the moved dialogue cue.
 - [`CHECKS.md`](./CHECKS.md)
 
 ## Technical Settings Help
+
+`SettingsScroller` owns tab selection and section scheduling. The scroller must
+measure the completed tab. Keep popups outside the tab update path.
 
 Settings technical controls use sibling help actions rather than nested buttons.
 `SettingsHelpRow` owns directional transfer between the primary control and help.

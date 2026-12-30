@@ -1,6 +1,5 @@
 import {useCallback} from 'react';
 import {JELLYFIN_TICKS_PER_SECOND} from '../../../constants/time';
-import {readBreezyfinSettings} from '../../../utils/settingsStorage';
 
 const isOutroSegmentType = (type) => type === 'Outro' || type === 'Credits';
 
@@ -28,6 +27,7 @@ const pickActiveSkipSegment = (mediaSegments, positionTicks) => {
 };
 
 export const usePlayerSkipOverlayState = ({
+	promptSettingsRef,
 	mediaSegments,
 	duration,
 	nextEpisodeData,
@@ -74,21 +74,10 @@ export const usePlayerSkipOverlayState = ({
 
 	const checkSkipSegments = useCallback((positionSeconds) => {
 		if (!Number.isFinite(positionSeconds)) return;
-		let skipSegmentPromptsEnabled = true;
-		let playNextPromptEnabled = true;
-		let playNextPromptMode = 'segmentsOrLast60';
-
-		try {
-			const settings = readBreezyfinSettings();
-			skipSegmentPromptsEnabled = settings.skipIntro !== false;
-			playNextPromptEnabled = settings.showPlayNextPrompt !== false;
-			if (settings.playNextPromptMode === 'segmentsOnly' || settings.playNextPromptMode === 'segmentsOrLast60') {
-				playNextPromptMode = settings.playNextPromptMode;
-			}
-		} catch (_) {
-			// ignore parse issues
-		}
-
+		const settings = promptSettingsRef.current;
+		const skipSegmentPromptsEnabled = settings.skipIntro !== false;
+		const playNextPromptEnabled = settings.showPlayNextPrompt !== false;
+		const playNextPromptMode = settings.playNextPromptMode === 'segmentsOnly' ? 'segmentsOnly' : 'segmentsOrLast60';
 		const positionTicks = positionSeconds * JELLYFIN_TICKS_PER_SECOND;
 		const activeSegment = pickActiveSkipSegment(mediaSegments, positionTicks);
 
@@ -167,6 +156,7 @@ export const usePlayerSkipOverlayState = ({
 		currentSkipSegment,
 		dismissedSkipSegmentId,
 		duration,
+		promptSettingsRef,
 		mediaSegments,
 		nextEpisodeData,
 		nextEpisodePromptDismissed,

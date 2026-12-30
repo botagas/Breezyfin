@@ -1,3 +1,4 @@
+import {memo} from 'react';
 import {ItemBase as SandstoneItemBase} from '@enact/sandstone/Item';
 import {SwitchBase as SandstoneSwitchBase} from '@enact/sandstone/Switch';
 import Skinnable from '@enact/sandstone/Skinnable';
@@ -7,9 +8,9 @@ import {ItemDecorator as UiItemDecorator} from '@enact/ui/Item';
 const StaticItem = UiItemDecorator(Spottable(Skinnable(SandstoneItemBase)));
 const StaticSwitch = Skinnable(SandstoneSwitchBase);
 
-export const SettingsItem = StaticItem;
+export const SettingsItem = memo(StaticItem);
 
-export const SettingsSwitchItem = ({
+export const SettingsSwitchItem = memo(({
 	children,
 	disabled = false,
 	onToggle,
@@ -34,4 +35,4 @@ export const SettingsSwitchItem = ({
 	>
 		{children}
 	</StaticItem>
-);
+));

@@ -15,6 +15,26 @@ Format: Layer, Start, End, Style, Text
 Dialogue: 0,0:00:00.00,0:00:10.00,Default,{\\pos(320,300)\\clip(0,0,640,360)}Positioned sign
 Dialogue: 0,0:00:00.00,0:00:10.00,Default,Styled dialogue`;
 
+it('reuses unchanged lyric runs across fades and refreshes geometry and karaoke styles', () => {
+	const read = jest.fn(() => '4vh');
+	const style = {get fontSize () { return read(); }, '--bf-player-subtitle-current-outline-size': '1px'};
+	const cue = {...findActiveSubtitleCues(normalizeSubtitleText(assDocument, 'ass'), 2).cues[1],
+		runLines: [[{text: 'Lyric', style}]]};
+	const show = (item, width) => <PlayerSubtitleOverlay cues={[item]} videoElement={{
+		clientWidth: width, clientHeight: 720, videoWidth: 1280, videoHeight: 720
+	}} />;
+	const view = render(show(cue, 1280));
+	expect(screen.getAllByText('Lyric')).toHaveLength(2);
+	expect(read).toHaveBeenCalledTimes(1);
+	view.rerender(show({...cue, opacity: 0.4}, 1280));
+	expect(read).toHaveBeenCalledTimes(1);
+	view.rerender(show(cue, 640));
+	expect(read).toHaveBeenCalledTimes(2);
+	const run = {text: 'Lyric', karaoke: {active: true}, style: {color: 'red'}};
+	view.rerender(show({...cue, runLines: [[run]]}, 640));
+	expect(screen.getByText('Lyric').style.color).toBe('red');
+});
+
 const getCues = () => [
 	...findActiveSubtitleCues(normalizeSubtitleText(assDocument, 'ass'), 2).cues,
 	{lines: ['Plain caption'], placement: 'bottom', horizontalAlign: 'center'},
@@ -42,7 +62,7 @@ describe('styled subtitle offset ownership', () => {
 
 	it('uses the same opt-in setting for external and lightweight renderer layers', () => {
 		const externalSubtitleLayerRef = {current: null};
-		render(<PlayerMediaSurface videoRef={{current: metrics}} externalSubtitleLayerRef={externalSubtitleLayerRef} subtitleCues={getCues()} playbackSettings={{subtitleOverlayOffsetXPx: '40', subtitleOverlayOffsetYPx: '80', subtitleOverlayOffsetStyled: true}} />);
+		render(<PlayerMediaSurface videoRef={{current: metrics}} externalSubtitleLayerRef={externalSubtitleLayerRef} activeSubtitle={{events: getCues(), currentTicks: 20000000}} playbackSettings={{subtitleOverlayOffsetXPx: '40', subtitleOverlayOffsetYPx: '80', subtitleOverlayOffsetStyled: true}} />);
 		const external = externalSubtitleLayerRef.current;
 		const lightweight = screen.getByText('Positioned sign').closest('.subtitleStyledLayer');
 		expect(external.dataset.offsetStyled).toBe(lightweight.dataset.offsetStyled);

@@ -1,9 +1,11 @@
-import {useCallback, useEffect, useMemo, useRef} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Spinner from '@enact/sandstone/Spinner';
 import {VirtualGridList} from '@enact/sandstone/VirtualList';
 import ri from '@enact/ui/resolution';
 
 import {SCROLLER_OVERSCROLL_EFFECT_OFF} from '../constants/scroller';
+import {useCommittedCallback} from '../hooks/useCommittedCallback';
+import {useGridDestination} from '../hooks/useGridDestination';
 import {usePerformanceMode} from '../hooks/usePerformanceMode';
 import {useWheelScrollSpotlightPause} from '../hooks/useWheelScrollSpotlightPause';
 import {useRuntimeDiagnosticsEnabled} from '../hooks/useRuntimeDiagnostics';
@@ -11,6 +13,19 @@ import {getVirtualGridOverhang} from '../utils/performanceMode';
 import {resolveGridFocusRestoreTarget, updateGridFocusRestoreCycle} from '../utils/gridScrollRestore';
 import {registerMediaGridProfile, unregisterMediaGridProfile} from '../utils/mediaPerformanceMetrics';
 import css from './MediaVirtualGrid.module.less';
+
+const AppendSpinner = () => {
+	const [visible, setVisible] = useState(false);
+	useEffect(() => {
+		const timer = window.setTimeout(() => setVisible(true), 180);
+		return () => window.clearTimeout(timer);
+	}, []);
+	return visible ? (
+		<div className={css.loadingMore} aria-hidden="true">
+			<Spinner size="small" />
+		</div>
+	) : null;
+};
 
 export const MEDIA_VIRTUAL_GRID_VARIANTS = Object.freeze({
 	POSTER: 'poster-grid',
@@ -54,6 +69,8 @@ const MediaVirtualGrid = ({
 	itemRendererProps = EMPTY_ITEM_RENDERER_PROPS,
 	disableFocusScale = true,
 	overhang,
+	deferOverhang = false,
+	trackVerticalDestination = false,
 	overscrollEffectOn = SCROLLER_OVERSCROLL_EFFECT_OFF,
 	cbScrollTo,
 	...rest
@@ -63,21 +80,35 @@ const MediaVirtualGrid = ({
 	const metricTokenRef = useRef(Symbol('media-virtual-grid'));
 	const performanceMode = usePerformanceMode();
 	const diagnosticsEnabled = useRuntimeDiagnosticsEnabled();
-	const resolvedOverhang = Number.isFinite(overhang)
+	const [engagedQuery, setEngagedQuery] = useState(null);
+	const deferRows = deferOverhang && !restoreItemId && !focusFirstItem && engagedQuery !== queryKey;
+	const engage = useCommittedCallback(() => {
+		if (deferRows && isActive && items.length) setEngagedQuery(queryKey);
+	});
+	const requestedOverhang = Number.isFinite(overhang)
 		? Math.max(0, Math.trunc(overhang))
 		: getVirtualGridOverhang(performanceMode);
+	const resolvedOverhang = deferRows ? 0 : requestedOverhang;
+	const {registerItem, handlers: destination} = useGridDestination({
+		enabled: trackVerticalDestination && isActive,
+		centerJumps: variant === MEDIA_VIRTUAL_GRID_VARIANTS.LANDSCAPE && resolvedOverhang === 1,
+		items, getItemId, queryKey, scrollToRef
+	});
 	const metrics = useMemo(() => getMediaVirtualGridMetrics(variant), [variant]);
-	const requestLoadMore = useCallback((lastVisibleIndex) => {
-		if (!hasMore || loadingMore || typeof onLoadMore !== 'function') return;
-		if (!Number.isInteger(lastVisibleIndex)) return;
+	// Sandstone can retain a scroll listener across page and query changes.
+	const requestLoadMore = useCommittedCallback((lastVisibleIndex) => {
+		if (!isActive || !hasMore || loadingMore || typeof onLoadMore !== 'function') return;
+		if (!Number.isInteger(lastVisibleIndex) || lastVisibleIndex < 0 || lastVisibleIndex >= items.length) return;
 		if (items.length - lastVisibleIndex - 1 <= loadMoreThreshold) onLoadMore();
-	}, [hasMore, items.length, loadMoreThreshold, loadingMore, onLoadMore]);
-	const handleItemFocus = useCallback((index, event) => {
+	});
+	const handleItemFocus = useCommittedCallback((index, event) => {
+		if (!isActive || index < 0 || index >= items.length) return;
+		engage();
 		if (focusedItemIdRef) focusedItemIdRef.current = getItemId(items[index]) || null;
 		if (focusFirstItemRef) focusFirstItemRef.current = false;
 		onItemFocus?.(index, event);
 		requestLoadMore(index);
-	}, [focusFirstItemRef, focusedItemIdRef, getItemId, items, onItemFocus, requestLoadMore]);
+	});
 	const handleItemFocusEvent = useCallback((event) => {
 		const index = Number(event?.currentTarget?.dataset?.index);
 		if (Number.isInteger(index)) handleItemFocus(index, event);
@@ -85,8 +116,9 @@ const MediaVirtualGrid = ({
 	const childProps = useMemo(() => ({
 		...itemRendererProps,
 		items,
+		...(registerItem && {onVirtualItemMount: registerItem}),
 		onVirtualItemFocusEvent: handleItemFocusEvent
-	}), [handleItemFocusEvent, itemRendererProps, items]);
+	}), [handleItemFocusEvent, itemRendererProps, items, registerItem]);
 	const captureScrollTo = useCallback((scrollTo) => {
 		scrollToRef.current = scrollTo;
 		cbScrollTo?.(scrollTo);
@@ -95,6 +127,7 @@ const MediaVirtualGrid = ({
 		requestLoadMore(moreInfo?.lastVisibleIndex);
 	}, [requestLoadMore]);
 	const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({
+		onScrollStart: engage,
 		onScrollStop: handleLoadMoreOnScrollStop
 	});
 
@@ -134,6 +167,7 @@ const MediaVirtualGrid = ({
 
 	return (
 		<div
+			{...destination}
 			className={`${css.container} ${disableFocusScale ? css.disableFocusScale : ''}`}
 			data-bf-grid-overhang={resolvedOverhang}
 		>
@@ -154,11 +188,7 @@ const MediaVirtualGrid = ({
 				overscrollEffectOn={overscrollEffectOn}
 				snapToCenter={false}
 			/>
-			{loadingMore ? (
-				<div className={css.loadingMore} aria-hidden="true">
-					<Spinner size="small" />
-				</div>
-			) : null}
+			{isActive && loadingMore ? <AppendSpinner key={queryKey} /> : null}
 		</div>
 	);
 };

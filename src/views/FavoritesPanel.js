@@ -1,12 +1,11 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Header, Panel} from '../components/BreezyPanels';
-import Button from '../components/BreezyButton';
 import BodyText from '@enact/sandstone/BodyText';
 import jellyfinService from '../services/jellyfinService';
+import FavoriteGridCard from './favorites-panel/components/FavoriteGridCard';
 import Toolbar from '../components/Toolbar';
 import MediaBrowseOverlay from '../components/MediaBrowseOverlay';
 import MediaFilterControls from '../components/MediaFilterControls';
-import PosterMediaCard from '../components/PosterMediaCard';
 import BreezyLoadingOverlay from '../components/BreezyLoadingOverlay';
 import MediaVirtualGrid from '../components/MediaVirtualGrid';
 import MediaPanelBackdrop from '../components/MediaPanelBackdrop';
@@ -16,8 +15,6 @@ import {usePanelCacheOnUnmount} from '../hooks/usePanelCacheOnUnmount';
 import {useDisclosureMap} from '../hooks/useDisclosureMap';
 import {usePopupInitialFocus} from '../hooks/usePopupInitialFocus';
 import {useCollapsibleBrowseSearch} from '../hooks/useCollapsibleBrowseSearch';
-import {getPosterCardImageUrls} from '../utils/mediaItemUtils';
-import {getMediaCardPresentation} from '../utils/mediaCardPresentation';
 import {MEDIA_GRID_PAGE_SIZE} from '../constants/pagination';
 import {focusSpotlightTarget} from '../utils/gridFocus';
 
@@ -186,9 +183,9 @@ const FavoritesPanel = ({
 			console.error('Failed to load additional favorites:', error);
 		} finally {
 			if (requestId === loadRequestIdRef.current) {
+				loadingMoreRef.current = false;
 				setLoadingMore(false);
 			}
-			loadingMoreRef.current = false;
 		}
 	}, [hasMore, loading]);
 
@@ -340,53 +337,15 @@ const FavoritesPanel = ({
 	const renderFavorite = useCallback(({index, items, onVirtualItemFocusEvent, ...itemProps}) => {
 		const item = items[index];
 		if (!item) return null;
-		const imageCandidates = getPosterCardImageUrls(item);
-		const presentation = getMediaCardPresentation(item);
 		return (
-			<PosterMediaCard
+			<FavoriteGridCard
 				{...itemProps}
-				data-index={index}
-				itemId={item.Id}
-				className={css.favoriteCard}
-				imageCandidates={imageCandidates}
-				title={presentation.title}
-				subtitle={presentation.subtitle}
-				contextBadge={presentation.contextBadge}
-				contextBadgeExtras={(
-					<>
-						<span className={css.favoriteBadge}>{'\u2665'}</span>
-						{item.UserData?.Played === true ? <span className={css.watchedBadge}>{'\u2713'}</span> : null}
-					</>
-				)}
-				ariaLabel={presentation.ariaLabel}
-				placeholderText={item.Name?.charAt(0) || '?'}
-				progressPercent={item.UserData?.PlayedPercentage}
-				onClick={handleFavoriteCardClick}
-				onFocus={onVirtualItemFocusEvent}
-				overlayContent={(
-					<div className={css.favoriteOverlayFrame}>
-						<div className={css.favoriteActionColumn}>
-							<Button
-								className={css.unfavoriteButton}
-								icon="heart"
-								css={{icon: css.favoriteActionIcon}}
-								size="small"
-								data-item-id={item.Id}
-								onClick={handleUnfavoriteClick}
-								title="Remove from favorites"
-							/>
-							<Button
-								className={`${css.watchedToggleButton} ${item.UserData?.Played ? css.watchedToggleButtonActive : ''}`}
-								icon="check"
-								css={{icon: css.watchedActionIcon}}
-								size="small"
-								data-item-id={item.Id}
-								onClick={handleToggleWatchedClick}
-								title={item.UserData?.Played ? 'Mark as unwatched' : 'Mark as watched'}
-							/>
-						</div>
-					</div>
-				)}
+				item={item}
+				index={index}
+				onVirtualItemFocusEvent={onVirtualItemFocusEvent}
+				handleFavoriteCardClick={handleFavoriteCardClick}
+				handleUnfavoriteClick={handleUnfavoriteClick}
+				handleToggleWatchedClick={handleToggleWatchedClick}
 			/>
 		);
 	}, [handleFavoriteCardClick, handleToggleWatchedClick, handleUnfavoriteClick]);

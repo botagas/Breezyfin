@@ -1,5 +1,7 @@
 # Breezyfin Themes Guide
 
+Media card status pills use theme surfaces without per-card backdrop filters.
+
 This guide explains Breezyfin theme ownership and the safe extension process.
 
 ## 1) Overview
@@ -19,6 +21,12 @@ Lightweight subtitles separate authored ASS layout from managed captions. Theme 
 insets, padding, line spacing, and theme-based controls shifts apply only to managed layout.
 Authored ASS margins use the visible video stage and source typography. The existing
 styled-layer offset setting remains the owner of optional offsets for authored cues.
+The Lightweight drawing canvas fills the visible video stage inside the styled layer.
+Dense repeated non-karaoke run styles may use line-scoped CSS rules. Keep the
+theme variables and distinct content and outline layers in both styling paths.
+Run selectors must apply the outline and shadow expressions only where needed.
+Keep the overlay defaults for plain captions. Do not clip authored effects.
+Themes and performance modes must not animate, filter, or reposition it independently.
 While controls are visible, Lightweight may shift unpositioned top or bottom dialogue
 clear of the corresponding measured control bar without changing its authored margins.
 This temporary offset does not
@@ -70,6 +78,18 @@ Version/capability detection is implemented in `src/utils/platformCapabilities.j
 
 - `src/styles/cardStyles.less`
   - Reusable card shells, focus effects, image shells, and shared status badge primitives (default/count, watched, favorite).
+  - Landscape grid images use the theme focus border without a shadow or border transition. The artwork fade remains independent.
+  - All four landscape artwork corners must stay rounded before, during and
+    after focus or hover. The optimized Library clips the artwork and its
+    overlays inside the image border, not the outer shell that includes the
+    title. Use border-box sizing so the border fits the available width.
+  - The static Library surface removes the extra gradient under the bitmap
+    and its opacity transition. The pending image must remain transparent.
+    Keep the loading hint, placeholder, status overlays and focus border.
+  - `data-bf-library-image-layers="on"` requests `will-change: transform`
+    only on mounted landscape images in active Library results. Do not apply
+    the hint to card shells, labels, badges or backdrops. The root suspension
+    attribute disables the hint. The rule must not transform the image.
 - `src/styles/popupStyles.module.less`
   - Shared popup surface skin with Classic/Elegant token usage.
 - `src/styles/popupStyles.js`
@@ -112,6 +132,14 @@ Examples:
 - `src/components/MediaRow.module.less`
 - `src/components/media-row-styles/_media-row-compat-webos6.less`
 
+### Cinematic Home cards
+
+Paint `--bf-theme-card-surface-gradient` on the non-interactive `::before`
+behind the image, not on the border that changes with focus or hover. Match the
+image size and radius. Pad the backing by the border width so the gradient
+continues under the translucent border. Keep explicit legacy sizes in the
+MediaRow compatibility file. The image clips the fade and status overlays.
+
 ## 5) Theme features by mode
 
 ### Classic
@@ -132,6 +160,15 @@ Examples:
 - Keeps readability and key visual structure.
 - Selective blur reductions happen in global and panel-specific shared tails.
 - The compact Elegant header keeps its backdrop blur but disables SVG distortion; Performance+ and webOS 6 use the static non-blurred fallback.
+- During [Home scrolling](HELPERS.md#usehometoolbarmotion), the panel can
+  set `data-bf-browse-motion="on"`. The compact Elegant tabs and action
+  icons omit live glass filters until the scroll ends and the idle timer
+  expires. Use theme surface tokens for contrast. Do not change global
+  performance attributes or focus styles.
+- `data-bf-library-surface="static"` on Library replaces live filters on the
+  Classic toolbar, Elegant compact tabs and actions, and browse controls.
+  Keep these surfaces stable at rest and during motion. Do not change popup
+  glass or apply the Library attribute to the document.
 - The shared three-stroke gust loading indicator remains animated; only Performance+ makes it static.
 
 Semantic tokens define Hero backdrops, media-panel atmosphere, fallback-title contrast,
@@ -149,7 +186,11 @@ the blur and removes the fade. Performance+ keeps the dimming without blur.
 
 ### Performance+ Mode (`data-bf-all-animations='off'`)
 
+- Shared popup surfaces use the opaque panel background token without backdrop blur.
+
 - Disables transitions/animations globally.
+- Media filters use Sandstone's `noAnimation` path. CSS cannot provide the
+  transition-end event that the animated popup needs to restore focus.
 - Forces lower-cost surfaces (often less blur and simpler backgrounds).
 - Used as maximum stability/performance mode.
 
@@ -198,6 +239,10 @@ Relevant settings:
 
 Default theme is Elegant unless settings explicitly switch to Classic.
 
+The Player track selector uses Sandstone's normal popup transition in Normal
+mode. Performance and Performance+ use `noAnimation` on that popup. The
+selector must keep the same theme surface and focus handling in all modes.
+
 Subtitle appearance offsets use shared CSS variables in the Player overlay. Ordinary
 text offsets apply only to the bottom region. Top and middle text retain their positions.
 `Apply Offsets to Entire Styled Layer` is opt-in. The switch translates the complete
@@ -236,6 +281,9 @@ Before merging theme changes, test:
 Also verify:
 
 - Focus/hover states are operational in both pointer and 5-way input.
+- Classic and Elegant toolbar glyphs inherit the action foreground. Pointer hover
+  and remote focus use the button accent. A stationary pointer must not keep
+  an unfocused icon highlighted in 5-way mode. Avatar images retain their colors.
 - Generic button text and icons use the theme accent on hover/focus/active states. Primary,
   warning, danger, and favorite actions keep their semantic foreground overrides.
   The shared behavior is controlled through `--bf-theme-button-fg`,

@@ -51,6 +51,54 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 - Verify idle screensaver activation during browsing, suppression during playback,
   and dismissal with the remote without activating the underlying control.
 
+### Browse performance checks
+
+- Run `node --test scripts/benchmarks/*.test.mjs scripts/benchmarks/*/*.test.mjs`.
+  For TV comparisons, use the same device, profile, content and input intervals.
+  In the inspector, use [matchedRoutes](scripts/benchmarks/measure.mjs) with
+  `control: domControl({active, key})`. Start at card zero in the three-column
+  Movies grid. For Home, add `row: 'Continue Watching'` to the control and
+  `horizontal: true` to the route. Send keydown and keyup to the focused card.
+  The `active` check must confirm the test account, panel, focus and absence
+  of playback. Discard interrupted runs, including remote takeover.
+- Compare first and repeat runs. Record callback gaps separately from focus,
+  artwork readiness and motion after release. Check geometry in a separate pass.
+  A visible card with pending artwork is not an empty viewport.
+- Record the [Library profile](HELPERS.md#getlibrarygridprofile). Test separate
+  presses, a held key, rapid reversals, the wheel and a visible Magic Remote
+  pointer. The pointer must override a pending destination. OK must not open
+  a stale target. Check the last partial row, a single row and all columns.
+- Cross a page boundary and reverse. A slow append must show a spinner, a fast
+  one must not. Stop after a short final page. Switch libraries during a request
+  and check for stale rows. Open an appended card and verify focus after Back.
+- Recycle cards with pending and failed images. Check alternate URLs, loading
+  hints and placeholders. Check all corners, borders, badges and progress on
+  portrait and landscape cards. Old artwork must not appear on a new card.
+- Open Filters in Library, Favorites and Home View More. Back must discard
+  changes and restore focus. Done must apply changes once, even without transitions.
+  Check image layer hints during filtering, suspension and wake. Verify that
+  wake does not move focus or leave an empty grid.
+- Change Search terms and filters during pagination. A late response must not
+  replace current results. Fail the first page, then an append. Check the error,
+  retained results and retry offset. Verify Clear, Back and focus restoration.
+- In Settings, change tabs before the next section loads. Reveal the next section
+  with DOWN and the wheel. Check the first and last controls and scroll bounds.
+- Enter Favorites actions and open Details from different Home rows. Check the
+  current item after card reuse. Verify playback-first focus, section restoration
+  and Back on key release. One Back press must close only the topmost popup.
+
+### Player controls
+
+- Test track lists with 19 and 20 options including Off, paused and playing.
+  Alternate audio and subtitles. Navigate past the viewport, select a track,
+  press Back and reopen. Check long labels, initial focus and immediate DOWN.
+  Verify progress catches up on close and subtitle timing continues.
+- Interrupt a Details picker with Play. Check LEFT and RIGHT in Player, pointer
+  takeover and Back to Details. A removed popup must not block focus.
+- Hide and reveal controls around a seek and episode change. Hidden controls
+  must not receive focus or taps. When paused, UP or DOWN must restore Play
+  if no other action owns focus. A pointer reveal must not force focus.
+
 ### Settings help and pickers
 
 - Open technical setting help with pointer and 5-way input in Classic and Elegant.
@@ -259,6 +307,20 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   nested parameter parentheses, animation boundaries, and repeated seeks. Verify override
   comments and drawing coordinates do not become visible captions. Retain literal braces
   in non-ASS captions. Measure dense-frame rendering on TV before claiming performance parity.
+- Compare dense Lightweight ASS with subtitles Off on the same stream. Check the
+  first burst and a repeat seek. Record long tasks, frame gaps and time to the
+  first presented bitmap, not only drawing requests.
+- Compare Canvas with SVG for clipping, layer order, outlines, rotation, fades,
+  offsets and mixed resolutions. Check lyric alignment across resize and seek.
+  Compare `data-drawing-count` plus remaining SVG drawings with the reference.
+  A static cue, pause or buffering must not drive extra animation frames.
+- Inspect `data-drawing-backend` with a working worker, a blocked worker and
+  an unavailable 2D context. Warm-up must not display a frame. Delay a worker
+  reply past 600 ms. Verify local rendering, one retry after 500 ms without
+  drawings and no retry after a second timeout. Check `subtitle-worker` logs
+  only with Diagnostics on.
+- Seek, suspend, change tracks and select Off. Check that drawings clear between
+  bursts and that stale frames do not return after a track change.
 - Set subtitle X/Y offsets, then toggle `Apply Offsets to Entire Styled Layer`. Compare
   lightweight ASS, an external ASS renderer, and PGS. Verify authored signs and dialogue
   move together only when enabled. Verify clips remain aligned and offsets are not doubled.
@@ -288,6 +350,11 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   Keep the pointer stationary and verify scrolling stops. Leave and re-enter the row, then
   verify another reveal works. Repeat after wheel scrolling and with 5-way LEFT/RIGHT input
   in both themes and all performance modes. Include a legacy TV when available.
+
+- Return to Home through Back, the toolbar and refresh. Toggle cached rows and
+  delay My Requests. Check focus, the empty state and the return of Elegant
+  glass after scrolling. Check loaded, pending and missing posters on light
+  and dark backdrops. The gradient must stay inside the poster on focus and hover.
 
 - Configure more than eight server Home rows. Scroll with the pointer or wheel while
   the cursor stays between cards. Verify pending rows load and later rows appear.

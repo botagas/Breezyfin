@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import {render, screen} from '@testing-library/react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
 import Spotlight from '@enact/spotlight';
 import MediaRow from '../MediaRow';
 import {configureHorizontalPointerRow, horizontalPointerRevealCases} from '../../testUtils/horizontalPointerRevealCases';
@@ -41,6 +41,23 @@ horizontalPointerRevealCases({
     setup,
     setPointerMode: (value) => Spotlight.getPointerMode.mockReturnValue(value),
     focusBehavior: 'auto'
+});
+
+it('keeps the cinematic poster first and routes artwork hover and click to the same card', () => {
+	const {row, cards, hover, onItemClick} = setup({variant: 'cinematic'});
+	const card = cards[2];
+	const artwork = within(card).getByText('Artwork');
+	expect(card.classList.contains('cardCinematic')).toBe(true);
+	expect(card.firstElementChild.classList.contains('cardImage')).toBe(true);
+	expect(artwork.parentElement).toBe(card.firstElementChild);
+	expect(card.firstElementChild.contains(screen.getByText(items[2].Name))).toBe(false);
+
+	hover(artwork);
+	expect(row.scrollTo).toHaveBeenCalledWith({left: 360, behavior: 'smooth'});
+	expect(onItemClick).not.toHaveBeenCalled();
+	fireEvent.click(artwork);
+	expect(onItemClick).toHaveBeenCalledTimes(1);
+	expect(onItemClick).toHaveBeenCalledWith(items[2]);
 });
 
 it.each(['5way', 'paused'])('ignores hover without geometry reads while %s', (mode) => {

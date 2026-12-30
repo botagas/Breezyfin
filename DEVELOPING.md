@@ -72,6 +72,10 @@ A/B performance and navigation tests. Despite its name, `current` identifies the
 comparison path. The flag does not select header geometry; the active theme owns that
 geometry.
 
+Keep inspector drivers in `scripts/benchmarks/`. Do not import benchmark
+code into `src/` or ship test bundles in `dist/`.
+See [Browse performance checks](CHECKS.md#browse-performance-checks) for the TV procedure.
+
 Quick quality audit command:
 
 - `npm run audit` (runs all repository audit scripts)
@@ -183,7 +187,9 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   image-subtitle burn-in fragility, and no-subtitle fallback consent:
   `src/views/player-panel/hooks/usePlayerPlaybackDecision.js`
 - Player layered back navigation decisions: `src/views/player-panel/hooks/usePlayerBackNavigation.js`
-- Player audio/subtitle popup disclosure wiring: `src/views/player-panel/hooks/usePlayerDisclosures.js`
+- Player audio/subtitle popup disclosure wiring: `src/views/player-panel/hooks/usePlayerDisclosures.js`.
+  The two actions share a single selector. Unlike independent disclosure flags,
+  the selector must identify the outgoing list during the close transition.
 - Player adjacent-episode checks and progress ticker: `src/views/player-panel/hooks/usePlayerEpisodeProgress.js`
 - Player optional runtime diagnostic state: `src/views/player-panel/hooks/usePlayerRuntimeDiagnostics.js`
 - Player media event callbacks: `src/views/player-panel/hooks/usePlayerMediaEventHandlers.js`
@@ -342,6 +348,16 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 
 ### Lightweight ASS geometry
 
+- Use stable document and event IDs for animated cues. Keep drawing-only cues
+  out of text fitting. Batch only contiguous compatible drawings in paint order.
+- Pass event references to the overlay. Keep per-frame work out of PlayerPanel.
+  Only the Lightweight overlay may interpolate the native clock. Never use an
+  estimate for seeking, playback state or progress reports.
+- The worker and local Canvas painter must use the same geometry. Keep the
+  visible canvas on the main thread. Discard stale replies and close transferred
+  bitmaps. On Canvas failure, render SVG at the same sample.
+  See [Lightweight subtitle helpers](HELPERS.md#lightweight-subtitle-layout).
+
 - `src/views/player-panel/utils/subtitleRendererAss.js` coordinates focused helpers for
   alignment, color, font size, origin, position, karaoke, clipping, drawings, and
   `\t(...)` transforms.
@@ -463,13 +479,21 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
   `src/components/MediaVirtualGrid.js`.
   - Panels own queries, result paging, loaded-page caches, and the focused item ID.
   - Enact owns rendered-item virtualization and directional grid navigation.
+    The optimized Library [destination tracker](HELPERS.md#usegriddestination)
+    may coalesce rapid, separate vertical presses through `cbScrollTo`.
+    Enact must still own the first move, key repeats, boundaries and actual focus.
   - Do not add panel-specific DOM row calculations, manual pointer/5-way Spotlight
     disabling, app-owned coordinate navigation, or load-more sentinels.
   - Keep the grid mounted and Spotlight-disabled with no items during query or filter
     reloads. This prevents pending Sandstone scroll updates from targeting an unmounted
     scroller.
-  - Keep overhang mode-aware. Treat mounted virtual items as the image-loading window. Do
-    not add native lazy loading to these items.
+  - Library owns live page state. Use `useLibraryPanelCache` for restoration
+    snapshots. Page appends must not trigger an App render to save a snapshot.
+  - Keep the shared overhang mode-aware. Library can pass a different
+    overhang without changing the performance mode or backdrop profile.
+    For compact Library jumps, use Enact's index alignment. Do not measure
+    card bounds or adjust scroll pixels in the key handler.
+    Mounted items define the image-loading window. Do not add native lazy loading.
 - Home View More normalizes both array responses and plugin page envelopes through
   `src/views/home-section-panel/utils/homeSectionPaging.js`. Filtered scans must carry
   the server-provided cursor and `hasMore` state forward; when a bounded scan window has
@@ -490,6 +514,7 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 - Media details image reveal (DOM class based, no re-render per image): `src/views/media-details/imageReveal.js`
 - Settings sync listeners: `src/hooks/useBreezyfinSettingsSync.js`
 - Settings runtime capability label derivation: `src/views/settings-panel/hooks/useRuntimeCapabilityLabels.js`
+- Settings tab activation and deferred sections: `src/views/settings-panel/hooks/useSettingsTab.js`
 - Settings bootstrap loader/effects: `src/views/settings-panel/hooks/useSettingsBootstrap.js`
 - Settings popup disclosure wiring: `src/views/settings-panel/hooks/useSettingsDisclosures.js`
 - Settings home-row toggle/reorder handlers: `src/views/settings-panel/hooks/useSettingsHomeRows.js`
@@ -577,6 +602,10 @@ Other shared utilities:
 
 Library panel decomposition paths:
 - `src/views/library-panel/hooks/` (`useLibraryPagination`)
+
+Favorites panel decomposition paths:
+- `src/views/favorites-panel/components/`: `FavoriteGridCard` mounts actions on first use.
+  The panel owns requests and mutations.
 
 Login panel decomposition paths:
 - `src/views/login-panel/components/`
@@ -698,6 +727,14 @@ service options when the caller must distinguish a failed fetch from a valid emp
 result. Existing callers retain their default array fallback. Home must not cache a
 failed refresh as successful content. Home cache restoration must preserve the original
 fetch time and must not cross authenticated session generations.
+
+Home keeps data loading in `src/views/home-panel/`. The panel owns DOM focus,
+scroll anchoring and progressive mounting. The content hook must reject stale
+responses before switching sources or updating the session cache.
+
+Search keeps its request lifecycle in `src/views/search-panel/`. The hook owns the
+committed query, pagination and cancellation. The panel owns text entry, filters
+and activation. Forward the optional abort signal through the Jellyfin facade.
 
 ## Configurable native-HLS startup policy
 
