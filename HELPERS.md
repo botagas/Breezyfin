@@ -126,7 +126,7 @@ the stale crash action and recovery latch; explicit login uses the same discard 
 | Render a shared Sandstone-selected option with the persistent Selected marker | `SelectionOptionButton` |
 | Reusable image fallback behavior, including ordered URL candidates | `useImageErrorFallback` |
 | Manage App-level panel history snapshots | `usePanelHistory` |
-| Pair handled Back presses with releases across panel changes | `useAppBackKeys` |
+| Pair handled Back keys and browser history events with releases across panel changes | `useAppBackKeys` |
 | Store bounded Library snapshots without rendering App on page append | `useLibraryPanelCache` |
 | Register and run App-level panel back handlers | `usePanelBackHandlerRegistry` |
 | Run authenticated non-player inactivity handling while preserving Spotlight ownership | `useAppScreensaver` |
@@ -439,7 +439,8 @@ usePanelToolbarActions({
 
 ### App input and Library restoration
 
-- `src/App/hooks/useAppBackKeys.js` owns handled key pairs across navigation.
+- `src/App/hooks/useAppBackKeys.js` routes Back from `keydown` or `popstate`.
+  If the app handles the event, the hook consumes the matching key release.
   Leave unhandled keys and editable Backspace input to the current target.
 - `src/App/hooks/useLibraryPanelCache.js` stores keyed snapshots for navigation.
   Clear one key on explicit library entry and all keys on session reset or invalidation.

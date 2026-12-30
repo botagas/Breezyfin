@@ -134,7 +134,6 @@ const App = (props) => {
 		timeoutMinutes: screensaverTimeoutMinutes,
 		spotlight: Spotlight
 	});
-	const handleBackRef = useRef(null);
 	const homeLaunchRef = useRef(null);
 	const crashRecoveryPendingRef = useRef(Boolean(peekCrashRecoveryAction()));
 	const {
@@ -550,27 +549,7 @@ const App = (props) => {
 			watchPartyBackHandlerRef
 		]);
 
-	useEffect(() => {
-		handleBackRef.current = handleBack;
-	}, [handleBack]);
-
 	useAppBackKeys(handleBack);
-
-	useEffect(() => {
-		const handlePopState = (e) => {
-			const handled = handleBackRef.current?.();
-			if (handled) {
-				e.preventDefault?.();
-				window.history.pushState({breezyfin: true}, document.title);
-			}
-		};
-		const state = window.history.state || {};
-		if (!state.breezyfin) {
-			window.history.pushState({breezyfin: true}, document.title);
-		}
-		window.addEventListener('popstate', handlePopState);
-		return () => window.removeEventListener('popstate', handlePopState);
-	}, []);
 
 	const handleLogin = useCallback(() => {
 		discardPendingCrashRecovery();

@@ -521,8 +521,9 @@ compare with the previous build on the same TV.
 1. Test Classic and Elegant with pointer and directional input. In Settings →
    Integrations, check helper status and the Automatic switching Off button.
    Confirm that the tabs and account controls remain reachable with long names.
-2. Select Allow on the active profile. Check initial Cancel focus, Back and
-   return focus. Confirm Allow. Restart the client and verify the saved badge.
+2. Select Allow on the active profile. Check initial Cancel focus. Press and
+   release Back once. Settings must stay open with focus on Allow. Confirm
+   Allow. Restart the client and verify the saved badge.
    Switch to another account. Verify that revocation needs no account change.
 3. With automatic switching off, launch a Home card for a different account
    without saved permission. Check initial Switch account focus. Press OK once.
@@ -595,6 +596,7 @@ launches and Quick Connect independently. Do not log request bodies or tokens.
 Use disposable profiles on one server. Test three selected accounts and a
 subset, an empty Home and renewals. Compare the first pairing code. Verify
 Back focus on review, pointer and directional input, and screensaver wake.
+Press and release Back once during review. The selection screen must stay open.
 Cancel at Home Save and verify no new grant. Leave the checkbox clear and
 verify existing grants survive. Repeat with consent. Confirm Home returns
 after the signed receipt and displays the actual results. Test an expired
