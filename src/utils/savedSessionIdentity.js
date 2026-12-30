@@ -31,6 +31,14 @@ export const isRuntimeSessionIdentityCurrent = (identity, runtime = {}) => {
 		currentIdentity.accessToken === identity.accessToken;
 };
 
+export const getMatchingSavedServerId = (identity, server) => {
+	if (!identity || !server?.id || !server.activeUser) return null;
+	if (normalizeServerUrl(server.url) !== identity.serverUrl ||
+		server.activeUser.userId !== identity.userId ||
+		server.activeUser.accessToken !== identity.accessToken) return null;
+	return server.id;
+};
+
 export const resolveExpiredSavedSessionKey = (entries, runtime = {}) => {
 	const savedEntries = Array.isArray(entries) ? entries : [];
 	const activeEntry = savedEntries.find((entry) => entry?.isActive && getSavedSessionKey(entry));
