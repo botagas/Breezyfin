@@ -45,10 +45,14 @@ const PlayerMediaSurface = ({
 	externalSubtitleLayerRef,
 	controlsRef,
 	showControls,
-	subtitleCues,
+	activeSubtitle,
+	subtitleAnimation,
+	seekOffsetRef,
+	drawingDocument,
 	mediaSourceData,
 	playbackSettings,
-	diagnosticsEnabled = false
+	diagnosticsEnabled = false,
+	appendPlaybackDiagnostic
 }) => {
 	const [backdropIndex, setBackdropIndex] = useState(0);
 	const backdropKey = useMemo(() => backdropUrls.join('|'), [backdropUrls]);
@@ -117,8 +121,12 @@ const PlayerMediaSurface = ({
 			<PlayerSubtitleOverlay
 				controlsRef={controlsRef}
 				controlsVisible={showControls}
-				cues={subtitleCues}
+				activeSubtitle={activeSubtitle}
+				animation={subtitleAnimation}
+				seekOffsetRef={seekOffsetRef}
+				drawingDocument={drawingDocument}
 				diagnosticsEnabled={diagnosticsEnabled}
+				appendPlaybackDiagnostic={appendPlaybackDiagnostic}
 				mediaSource={mediaSourceData}
 				settings={playbackSettings}
 				videoElement={videoRef.current}

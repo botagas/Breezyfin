@@ -1,7 +1,7 @@
 import {useCallback, useMemo, useState} from 'react';
 import {Header, Panel} from '../components/BreezyPanels';
-import Scroller from '../components/AppScroller';
 import jellyfinService from '../services/jellyfinService';
+import SettingsScroller from './settings-panel/components/SettingsScroller';
 import SettingsToolbar from '../components/SettingsToolbar';
 import {useMapById} from '../hooks/useMapById';
 import {usePanelToolbarActions} from '../hooks/usePanelToolbarActions';
@@ -40,12 +40,9 @@ import {useSettingsOptionHandlers} from './settings-panel/hooks/useSettingsOptio
 import {useSettingsSystemHandlers} from './settings-panel/hooks/useSettingsSystemHandlers';
 import {useSettingsToggleHandlers} from './settings-panel/hooks/useSettingsToggleHandlers';
 import {useSettingsDisplayHandlers} from './settings-panel/hooks/useSettingsDisplayHandlers';
-import {DEFAULT_SETTINGS_TAB_KEY} from './settings-panel/utils/settingsViewModel';
 
-import css from './SettingsPanel.module.less';
 import {popupShellCss} from '../styles/popupStyles';
 import {readIntegrationPreferences, writeIntegrationPreferences} from '../utils/integrationPreferences';
-import SettingsSections from './settings-panel/components/SettingsSections';
 import SettingsPopups from './settings-panel/components/SettingsPopups';
 import SettingsHelpPopup from './settings-panel/components/SettingsHelpPopup';
 import {useSettingsHelp} from './settings-panel/hooks/useSettingsHelp';
@@ -72,8 +69,6 @@ const SettingsPanel = ({
 	const [, bumpCapabilitySnapshotVersion] = useState(0);
 	const runtimeCapabilities = getRuntimePlatformCapabilities();
 	const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-	// Owned here so a tab switch re-renders the Scroller, which re-measures its scroll bounds.
-	const [activeTabKey, setActiveTabKey] = useState(DEFAULT_SETTINGS_TAB_KEY);
 	const [integrationPreferences, setIntegrationPreferences] = useState(() => (
 		readIntegrationPreferences(jellyfinService)
 	));
@@ -405,100 +400,95 @@ const SettingsPanel = ({
 					{...toolbarActions}
 				/>
 				<BreezyToast message={toastMessage} severity={toastSeverity} visible={toastVisible} />
-				<Scroller
-					className={css.settingsContainer}
+				<SettingsScroller
+					isActive={isActive}
 					cbScrollTo={captureSettingsScrollRestore}
 					onScroll={handleSettingsScrollMemory}
 					onScrollStop={handleSettingsScrollMemoryStop}
-				>
-					<SettingsSections
-						help={settingsHelp}
-						homePermissions={{onSwitch: handleSwitchServer, isActive, onReauthenticate, disclosures, openDisclosure, closeDisclosure, refreshSavedServers}}
-						openNativeHlsStartupTimeoutPopup={openNativeHlsStartupTimeoutPopup}
-						activeTabKey={activeTabKey}
-						onActiveTabChange={setActiveTabKey}
-						loading={loading}
-						serverInfo={serverInfo}
-						serverUrl={jellyfinService.serverUrl}
-						savedServers={savedServers}
-						switchingServerId={switchingServerId}
-						handleSwitchServerClick={handleSwitchServerClick}
-						handleForgetServerClick={handleForgetServerClick}
-						settings={settings}
-						integrationPreferences={integrationPreferences}
-						handleToggleServerHome={handleToggleServerHome}
-						handleToggleWatchlist={handleToggleWatchlist}
-						homeRowToggleHandlers={homeRowToggleHandlers}
-						moveHomeRowUp={moveHomeRowUp}
-						moveHomeRowDown={moveHomeRowDown}
-						getHomeRowLabel={getHomeRowLabel}
-						userInfo={userInfo}
-						openLogoutConfirm={openLogoutConfirm}
-						settingToggleHandlers={settingToggleHandlers}
-						getPlayNextPromptModeLabel={getPlayNextPromptModeLabel}
-						openPlayNextPromptModePopup={openPlayNextPromptModePopup}
-						getLanguageLabel={getLanguageLabel}
-						openAudioLangPopup={openAudioLangPopup}
-						openSubtitleLangPopup={openSubtitleLangPopup}
-						subtitleBurnInTextCodecsLabel={subtitleBurnInTextCodecsLabel}
-						openSubtitleBurnInTextCodecsPopup={openSubtitleBurnInTextCodecsPopup}
-						assSubtitleRendererLabel={assSubtitleRendererLabel}
-						openAssSubtitleRendererPopup={openAssSubtitleRendererPopup}
-						bitmapSubtitleRendererLabel={bitmapSubtitleRendererLabel}
-						openBitmapSubtitleRendererPopup={openBitmapSubtitleRendererPopup}
-						subtitleOverlayFontSizeLabel={subtitleOverlayFontSizeLabel}
+					help={settingsHelp}
+					homePermissions={{onSwitch: handleSwitchServer, isActive, onReauthenticate, disclosures, openDisclosure, closeDisclosure, refreshSavedServers}}
+					openNativeHlsStartupTimeoutPopup={openNativeHlsStartupTimeoutPopup}
+					loading={loading}
+					serverInfo={serverInfo}
+					serverUrl={jellyfinService.serverUrl}
+					savedServers={savedServers}
+					switchingServerId={switchingServerId}
+					handleSwitchServerClick={handleSwitchServerClick}
+					handleForgetServerClick={handleForgetServerClick}
+					settings={settings}
+					integrationPreferences={integrationPreferences}
+					handleToggleServerHome={handleToggleServerHome}
+					handleToggleWatchlist={handleToggleWatchlist}
+					homeRowToggleHandlers={homeRowToggleHandlers}
+					moveHomeRowUp={moveHomeRowUp}
+					moveHomeRowDown={moveHomeRowDown}
+					getHomeRowLabel={getHomeRowLabel}
+					userInfo={userInfo}
+					openLogoutConfirm={openLogoutConfirm}
+					settingToggleHandlers={settingToggleHandlers}
+					getPlayNextPromptModeLabel={getPlayNextPromptModeLabel}
+					openPlayNextPromptModePopup={openPlayNextPromptModePopup}
+					getLanguageLabel={getLanguageLabel}
+					openAudioLangPopup={openAudioLangPopup}
+					openSubtitleLangPopup={openSubtitleLangPopup}
+					subtitleBurnInTextCodecsLabel={subtitleBurnInTextCodecsLabel}
+					openSubtitleBurnInTextCodecsPopup={openSubtitleBurnInTextCodecsPopup}
+					assSubtitleRendererLabel={assSubtitleRendererLabel}
+					openAssSubtitleRendererPopup={openAssSubtitleRendererPopup}
+					bitmapSubtitleRendererLabel={bitmapSubtitleRendererLabel}
+					openBitmapSubtitleRendererPopup={openBitmapSubtitleRendererPopup}
+					subtitleOverlayFontSizeLabel={subtitleOverlayFontSizeLabel}
                         subtitleOverlayOffsetYLabel={subtitleOverlayOffsetYLabel}
                         subtitleOverlayOffsetXLabel={subtitleOverlayOffsetXLabel}
-						subtitleOverlayBackgroundLabel={subtitleOverlayBackgroundLabel}
-						subtitleOverlayWeightLabel={subtitleOverlayWeightLabel}
-						subtitleOverlayTextColorLabel={subtitleOverlayTextColorLabel}
-						subtitleOverlayBorderStyleLabel={subtitleOverlayBorderStyleLabel}
-						subtitleOverlayBorderColorLabel={subtitleOverlayBorderColorLabel}
-						subtitleOverlayBorderStrengthLabel={subtitleOverlayBorderStrengthLabel}
-						subtitleOverlayOutlineSizeLabel={subtitleOverlayOutlineSizeLabel}
-						subtitleOverlayShadowDistanceLabel={subtitleOverlayShadowDistanceLabel}
-						subtitleOverlayShadowAngleLabel={subtitleOverlayShadowAngleLabel}
-						openSubtitleOverlaySizePopup={openSubtitleOverlaySizePopup}
+					subtitleOverlayBackgroundLabel={subtitleOverlayBackgroundLabel}
+					subtitleOverlayWeightLabel={subtitleOverlayWeightLabel}
+					subtitleOverlayTextColorLabel={subtitleOverlayTextColorLabel}
+					subtitleOverlayBorderStyleLabel={subtitleOverlayBorderStyleLabel}
+					subtitleOverlayBorderColorLabel={subtitleOverlayBorderColorLabel}
+					subtitleOverlayBorderStrengthLabel={subtitleOverlayBorderStrengthLabel}
+					subtitleOverlayOutlineSizeLabel={subtitleOverlayOutlineSizeLabel}
+					subtitleOverlayShadowDistanceLabel={subtitleOverlayShadowDistanceLabel}
+					subtitleOverlayShadowAngleLabel={subtitleOverlayShadowAngleLabel}
+					openSubtitleOverlaySizePopup={openSubtitleOverlaySizePopup}
                         openSubtitleOverlayOffsetYPopup={openSubtitleOverlayOffsetYPopup}
                         openSubtitleOverlayOffsetXPopup={openSubtitleOverlayOffsetXPopup}
-						openSubtitleOverlayBackgroundPopup={openSubtitleOverlayBackgroundPopup}
-						openSubtitleOverlayWeightPopup={openSubtitleOverlayWeightPopup}
-						openSubtitleOverlayTextColorPopup={openSubtitleOverlayTextColorPopup}
-						openSubtitleOverlayBorderStylePopup={openSubtitleOverlayBorderStylePopup}
-						openSubtitleOverlayBorderColorPopup={openSubtitleOverlayBorderColorPopup}
-						openSubtitleOverlayBorderStrengthPopup={openSubtitleOverlayBorderStrengthPopup}
-						openSubtitleOverlayOutlineSizePopup={openSubtitleOverlayOutlineSizePopup}
-						openSubtitleOverlayShadowDistancePopup={openSubtitleOverlayShadowDistancePopup}
-						openSubtitleOverlayShadowAnglePopup={openSubtitleOverlayShadowAnglePopup}
-						getBitrateLabel={getBitrateLabel}
-						openBitratePopup={openBitratePopup}
-						getNavbarThemeLabel={getNavbarThemeLabel}
-						openNavbarThemePopup={openNavbarThemePopup}
-						screensaverTimeoutLabel={screensaverTimeoutLabel}
-						openScreensaverTimeoutPopup={openScreensaverTimeoutPopup}
-						appVersion={appVersion}
-						webosVersionLabel={webosVersionLabel}
-						capabilityProbeLabel={capabilityProbeLabel}
-						getCapabilityProbeRefreshPeriodLabel={getCapabilityProbeRefreshPeriodLabel}
-						openCapabilityProbeRefreshPopup={openCapabilityProbeRefreshPopup}
-						handleRefreshCapabilitiesNow={handleRefreshCapabilitiesNow}
-						dynamicRangeLabel={dynamicRangeLabel}
-						dolbyVisionMkvLabel={dolbyVisionMkvLabel}
-						webpImageDecodeLabel={webpImageDecodeLabel}
-						videoCodecsLabel={videoCodecsLabel}
-						audioCodecsLabel={audioCodecsLabel}
-						atmosLabel={atmosLabel}
-						hdAudioLabel={hdAudioLabel}
-						maxAudioChannelsLabel={maxAudioChannelsLabel}
-						maxStreamingBitrateLabel={maxStreamingBitrateLabel}
-						appLogCount={appLogCount}
-						cacheWipeInProgress={cacheWipeInProgress}
-						openLogsPopup={openLogsPopup}
-						openWipeCacheConfirm={openWipeCacheConfirm}
-						openWipeCacheKeepLoginConfirm={openWipeCacheKeepLoginConfirm}
-						isNonStableBuild={SHOW_NON_STABLE_DEBUG_OPTIONS}
-					/>
-				</Scroller>
+					openSubtitleOverlayBackgroundPopup={openSubtitleOverlayBackgroundPopup}
+					openSubtitleOverlayWeightPopup={openSubtitleOverlayWeightPopup}
+					openSubtitleOverlayTextColorPopup={openSubtitleOverlayTextColorPopup}
+					openSubtitleOverlayBorderStylePopup={openSubtitleOverlayBorderStylePopup}
+					openSubtitleOverlayBorderColorPopup={openSubtitleOverlayBorderColorPopup}
+					openSubtitleOverlayBorderStrengthPopup={openSubtitleOverlayBorderStrengthPopup}
+					openSubtitleOverlayOutlineSizePopup={openSubtitleOverlayOutlineSizePopup}
+					openSubtitleOverlayShadowDistancePopup={openSubtitleOverlayShadowDistancePopup}
+					openSubtitleOverlayShadowAnglePopup={openSubtitleOverlayShadowAnglePopup}
+					getBitrateLabel={getBitrateLabel}
+					openBitratePopup={openBitratePopup}
+					getNavbarThemeLabel={getNavbarThemeLabel}
+					openNavbarThemePopup={openNavbarThemePopup}
+					screensaverTimeoutLabel={screensaverTimeoutLabel}
+					openScreensaverTimeoutPopup={openScreensaverTimeoutPopup}
+					appVersion={appVersion}
+					webosVersionLabel={webosVersionLabel}
+					capabilityProbeLabel={capabilityProbeLabel}
+					getCapabilityProbeRefreshPeriodLabel={getCapabilityProbeRefreshPeriodLabel}
+					openCapabilityProbeRefreshPopup={openCapabilityProbeRefreshPopup}
+					handleRefreshCapabilitiesNow={handleRefreshCapabilitiesNow}
+					dynamicRangeLabel={dynamicRangeLabel}
+					dolbyVisionMkvLabel={dolbyVisionMkvLabel}
+					webpImageDecodeLabel={webpImageDecodeLabel}
+					videoCodecsLabel={videoCodecsLabel}
+					audioCodecsLabel={audioCodecsLabel}
+					atmosLabel={atmosLabel}
+					hdAudioLabel={hdAudioLabel}
+					maxAudioChannelsLabel={maxAudioChannelsLabel}
+					maxStreamingBitrateLabel={maxStreamingBitrateLabel}
+					appLogCount={appLogCount}
+					cacheWipeInProgress={cacheWipeInProgress}
+					openLogsPopup={openLogsPopup}
+					openWipeCacheConfirm={openWipeCacheConfirm}
+					openWipeCacheKeepLoginConfirm={openWipeCacheKeepLoginConfirm}
+					isNonStableBuild={SHOW_NON_STABLE_DEBUG_OPTIONS}
+				/>
 				<SettingsHelpPopup {...settingsHelp} />
 				<SettingsPopups
 					nativeHlsStartupTimeoutPopupOpen={nativeHlsStartupTimeoutPopupOpen}

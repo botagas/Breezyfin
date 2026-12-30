@@ -25,6 +25,22 @@ const buildHookProps = (overrides = {}) => ({
 });
 
 describe('usePlayerKeyboardShortcuts', () => {
+	it('focuses a paused directional reveal only when no other element owns focus', () => {
+		const focus = jest.fn();
+		const props = buildHookProps({controlsRef: {current: {querySelector: () => ({focus})}}});
+		const {rerender} = renderHook(usePlayerKeyboardShortcuts, {initialProps: props});
+		rerender({...props, showControls: true});
+		expect(focus).not.toHaveBeenCalled();
+		rerender(props);
+		fireEvent.keyDown(document, {keyCode: KeyCodes.DOWN});
+		rerender({...props, showControls: true, showAudioPopup: true});
+		expect(focus).not.toHaveBeenCalled();
+		rerender(props);
+		fireEvent.keyDown(document, {keyCode: KeyCodes.UP});
+		rerender({...props, showControls: true});
+		expect(focus).toHaveBeenCalledTimes(1);
+	});
+
 	it('defers wake keys entirely to the paused-player screensaver', () => {
 		const props = buildHookProps({screensaverActive: true});
 		renderHook(() => usePlayerKeyboardShortcuts(props));

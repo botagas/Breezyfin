@@ -87,6 +87,10 @@ export const getSubtitleVideoStageGeometry = ({
 
 const getCueScriptGeometry = (cue = {}) => cue.scriptGeometry || {};
 
+export const formatAssPlane = plane => (
+	`${plane.playResX}x${plane.playResY}:${plane.scaleX.toFixed(3)}x${plane.scaleY.toFixed(3)}`
+);
+
 export const getAssCoordinatePlane = (cue = {}, stageGeometry = {}) => {
 	const scriptGeometry = getCueScriptGeometry(cue);
 	const positionedGeometry = cue.absolutePosition || cue.clip || cue.sourceFontSize || cue.sourceMargins || cue.drawing || {};

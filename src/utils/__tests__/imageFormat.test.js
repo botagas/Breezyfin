@@ -39,6 +39,18 @@ describe('imageFormat utilities', () => {
 		expect(getPreferredImageFormat()).toBe('Webp');
 	});
 
+	it('shares the capability lookup for one synchronous URL batch only', async () => {
+		const build = () => applyPreferredImageFormatToParams(new URLSearchParams());
+		expect(build()).toBeNull();
+		expect(build()).toBeNull();
+		expect(getRuntimePlatformCapabilities).toHaveBeenCalledTimes(1);
+		await Promise.resolve();
+		getRuntimePlatformCapabilities.mockReturnValue({playback: {supportsWebpImage: true}});
+		expect(build()).toBe('Webp');
+		expect(build()).toBe('Webp');
+		expect(getRuntimePlatformCapabilities).toHaveBeenCalledTimes(2);
+	});
+
 	it('applies explicit or preferred image format to request params', () => {
 		const explicitParams = new URLSearchParams();
 		expect(applyPreferredImageFormatToParams(explicitParams, {format: 'Jpg'})).toBe('Jpg');

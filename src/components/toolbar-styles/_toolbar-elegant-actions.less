@@ -29,7 +29,7 @@
 
 .toolbarElegant .iconButton.selected,
 .toolbarElegant .iconButton:focus,
-.toolbarElegant .iconButton:hover {
+:global([data-bf-input-mode='pointer']) .toolbarElegant .iconButton:hover {
 	background: var(--bf-elegant-tab-active-bg) !important;
 	transform: none !important;
 }
@@ -39,7 +39,7 @@
 	font-size: 21px !important;
 	font-weight: 400 !important;
 	opacity: 0.84;
-	color: var(--bf-elegant-text-mid) !important;
+	color: inherit !important;
 }
 
 .toolbarElegant .elegantBackButton {
@@ -51,9 +51,8 @@
 .toolbarElegant .iconButton.selected :global(.icon),
 .toolbarElegant .iconButton:focus :global(.Icon),
 .toolbarElegant .iconButton:focus :global(.icon),
-.toolbarElegant .iconButton:hover :global(.Icon),
-.toolbarElegant .iconButton:hover :global(.icon) {
-	color: var(--bf-elegant-text-bright) !important;
+:global([data-bf-input-mode='pointer']) .toolbarElegant .iconButton:hover :global(.Icon),
+:global([data-bf-input-mode='pointer']) .toolbarElegant .iconButton:hover :global(.icon) {
 	opacity: 1;
 }
 

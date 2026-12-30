@@ -26,6 +26,7 @@ import {
 	connectToServer,
 	forgetServiceServer,
 	getCurrentServiceUser,
+	logoutSession,
 	restoreServiceSession,
 	setActiveServiceServer
 } from '../jellyfin/sessionApi';
@@ -255,28 +256,82 @@ describe('sessionApi', () => {
 		expect(localStorage.getItem('jellyfinAuth')).toBe(null);
 	});
 
-	it('updates active saved user metadata when current profile loads', async () => {
-		const service = createService();
-		service.userId = 'user-1';
-		service._request.mockResolvedValue({
-			Name: 'Alice Updated',
-			PrimaryImageTag: 'avatar-2'
-		});
-		serverManager.getActiveServer.mockReturnValue({
-			id: 'srv-1',
-			activeUser: {
-				userId: 'user-1',
-				username: 'Alice'
-			}
+	describe('current user profile', () => {
+		const account = {userId: 'user-1', username: 'Alice', accessToken: 'token-1'};
+		const saved = {id: 'srv-1', url: 'http://server.local/', activeUser: account};
+		const session = {url: 'http://server.local', ...account};
+		const profile = {Id: account.userId, Name: 'Alice Updated', PrimaryImageTag: 'avatar-2'};
+		let service;
+
+		beforeEach(() => {
+			service = createService();
+			applySessionFromStore(service, session);
+			serverManager.getActiveServer.mockReturnValue(saved);
+			service._request.mockResolvedValue(profile);
 		});
 
-		await expect(getCurrentServiceUser(service)).resolves.toEqual({
-			Name: 'Alice Updated',
-			PrimaryImageTag: 'avatar-2'
+		it('updates the matching saved account when the profile loads', async () => {
+			await expect(getCurrentServiceUser(service)).resolves.toEqual(profile);
+			expect(service._request).toHaveBeenCalledWith('/Users/user-1', {context: 'getCurrentUser'});
+			expect(serverManager.updateUser).toHaveBeenCalledWith('srv-1', 'user-1', {
+				username: profile.Name,
+				avatarTag: profile.PrimaryImageTag
+			});
 		});
-		expect(serverManager.updateUser).toHaveBeenCalledWith('srv-1', 'user-1', {
-			username: 'Alice Updated',
-			avatarTag: 'avatar-2'
+
+		it('returns a valid legacy profile without a saved account', async () => {
+			serverManager.getActiveServer.mockReturnValue(null);
+			await expect(getCurrentServiceUser(service)).resolves.toEqual(profile);
+			expect(serverManager.updateUser).not.toHaveBeenCalled();
+		});
+
+		it('discards a late response after switching accounts', async () => {
+			const pending = getCurrentServiceUser(service);
+			const other = {userId: 'user-2', username: 'Bob', accessToken: 'token-2'};
+			serverManager.getActiveServer.mockReturnValue({...saved, activeUser: other});
+			applySessionFromStore(service, {url: saved.url, ...other});
+
+			await expect(pending).resolves.toBeNull();
+			expect(serverManager.updateUser).not.toHaveBeenCalled();
+		});
+
+		it('discards a response after switching back to the same account and token', async () => {
+			const pending = getCurrentServiceUser(service);
+			applySessionFromStore(service, {...session, userId: 'user-2', accessToken: 'token-2'});
+			applySessionFromStore(service, session);
+
+			await expect(pending).resolves.toBeNull();
+			expect(serverManager.updateUser).not.toHaveBeenCalled();
+		});
+
+		it('discards a response after logout', async () => {
+			const pending = getCurrentServiceUser(service);
+			logoutSession(service);
+
+			await expect(pending).resolves.toBeNull();
+			expect(serverManager.updateUser).not.toHaveBeenCalled();
+		});
+
+		it('discards a response after a runtime token change', async () => {
+			const pending = getCurrentServiceUser(service);
+			service.accessToken = 'new-token';
+
+			await expect(pending).resolves.toBeNull();
+			expect(serverManager.updateUser).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['user', {...saved, activeUser: {...account, userId: 'user-2'}}],
+			['server ID', {...saved, id: 'srv-2'}],
+			['server URL', {...saved, url: 'http://other.local'}],
+			['token', {...saved, activeUser: {...account, accessToken: 'token-2'}}],
+			['active selection', null]
+		])('skips a late response when only the saved %s changes', async (_, next) => {
+			const pending = getCurrentServiceUser(service);
+			serverManager.getActiveServer.mockReturnValue(next);
+
+			await expect(pending).resolves.toBeNull();
+			expect(serverManager.updateUser).not.toHaveBeenCalled();
 		});
 	});
 

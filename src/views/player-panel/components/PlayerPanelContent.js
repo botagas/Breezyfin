@@ -5,7 +5,7 @@ import PlayerMediaSurface from './PlayerMediaSurface';
 import PlayerSkipOverlay from './PlayerSkipOverlay';
 import PlayerPlaybackDecisionPrompt from './PlayerPlaybackDecisionPrompt';
 import PlayerToast from './PlayerToast';
-import PlayerTrackPopups from './PlayerTrackPopups';
+import PlayerTrackPopup from './PlayerTrackPopup';
 import ScreensaverOverlay from '../../../components/ScreensaverOverlay';
 import PlayerSyncPlayPopup from './PlayerSyncPlayPopup';
 import PlayerWatchPartyPopup from './PlayerWatchPartyPopup';
@@ -22,7 +22,7 @@ const PlayerPanelContent = ({
 	startupStatus,
 	playbackDecision,
 	toast,
-	trackPopups,
+	trackPopup,
 	syncPlay,
 	watchParty
 }) => (
@@ -34,7 +34,7 @@ const PlayerPanelContent = ({
 		<PlayerToast {...toast} />
 		<PlayerDebugOverlay {...debugOverlay} />
 		<PlayerControlsOverlay {...controls} />
-		<PlayerTrackPopups {...trackPopups} />
+		<PlayerTrackPopup {...trackPopup} />
 		<PlayerSyncPlayPopup {...syncPlay} />
 		<PlayerWatchPartyPopup {...watchParty} />
 		<ScreensaverOverlay {...pausedScreensaver} />

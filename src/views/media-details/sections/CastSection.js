@@ -1,4 +1,4 @@
-import {memo, useCallback, useState} from 'react';
+import {memo, useCallback, useEffect, useState} from 'react';
 import Heading from '@enact/sandstone/Heading';
 import Icon from '@enact/sandstone/Icon';
 import BodyText from '@enact/sandstone/BodyText';
@@ -46,15 +46,26 @@ const CastCard = memo(({person}) => {
     );
 });
 
-const CastSection = ({cast}) => {
+const INITIAL_CAST_SIZE = 8;
+
+const CastSection = ({cast, revealed, restore}) => {
     const [collapsed, setCollapsed] = useState(false);
+    const [showAll, setShowAll] = useState(restore);
     const toggleCollapsed = useCallback(() => setCollapsed((current) => !current), []);
+    const expand = useCallback(() => setShowAll(true), []);
+    useEffect(() => {
+        if (!revealed || showAll || cast.length <= INITIAL_CAST_SIZE) return undefined;
+        let frame = window.requestAnimationFrame(() => {
+            frame = window.requestAnimationFrame(expand);
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [cast.length, expand, revealed, showAll]);
 
     if (cast.length === 0) return null;
     const toggleLabel = collapsed ? 'Show cast' : 'Hide cast';
 
     return (
-        <div className={css.castSection}>
+        <div className={css.castSection} onFocusCapture={expand} onMouseEnter={expand}>
             <SpottableDiv
                 role="button"
                 className={`${css.sectionHeaderRow} ${css.castToggleRow}`}
@@ -69,7 +80,7 @@ const CastSection = ({cast}) => {
             {!collapsed && (
                 <div className={css.castScroller}>
                     <div className={css.castRow}>
-                        {cast.map((person, index) => (
+                        {(showAll ? cast : cast.slice(0, INITIAL_CAST_SIZE)).map((person, index) => (
                             <CastCard key={buildMediaListItemKey('cast', person, index)} person={person}/>
                         ))}
                     </div>

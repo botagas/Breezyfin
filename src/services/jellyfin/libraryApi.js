@@ -257,7 +257,7 @@ export const getNextUpEpisodeForSeries = async (service, seriesId) => {
 	}
 };
 
-export const searchLibraryItemsPage = async (service, searchTerm, itemTypes = null, limit = 25, startIndex = 0) => {
+export const searchLibraryItemsPage = async (service, searchTerm, itemTypes = null, limit = 25, startIndex = 0, signal) => {
 	try {
 		const safeStartIndex = Math.max(0, Number(startIndex) || 0);
 		let url = `${service.serverUrl}/Users/${service.userId}/Items?searchTerm=${encodeURIComponent(searchTerm)}&limit=${limit}&startIndex=${safeStartIndex}&recursive=true&fields=Overview,PrimaryImageAspectRatio,BackdropImageTags,ImageTags,PrimaryImageTag,SeriesPrimaryImageTag,SeriesName,SeriesId,ParentBackdropItemId,ParentBackdropImageTags,SeasonId,ParentId,ParentIndexNumber,IndexNumber,UserData&imageTypeLimit=1&enableTotalRecordCount=true`;
@@ -267,7 +267,7 @@ export const searchLibraryItemsPage = async (service, searchTerm, itemTypes = nu
 			url += `&includeItemTypes=${types}`;
 		}
 
-		const data = await service._request(url, {context: 'search'});
+		const data = await service._request(url, {context: 'search', signal});
 		const items = Array.isArray(data?.Items) ? data.Items : [];
 		const totalRecordCount = Number(data?.TotalRecordCount);
 		return {
@@ -276,7 +276,7 @@ export const searchLibraryItemsPage = async (service, searchTerm, itemTypes = nu
 			totalRecordCount: Number.isFinite(totalRecordCount) ? totalRecordCount : null
 		};
 	} catch (error) {
-		console.error('search error:', error);
+		if (!signal?.aborted) console.error('search error:', error);
 		return {
 			items: [],
 			startIndex: Math.max(0, Number(startIndex) || 0),

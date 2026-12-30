@@ -1,8 +1,8 @@
 import {BREEZYFIN_USER_DATA_INVALIDATED_EVENT} from '../constants/integrationEvents';
 import {INTEGRATION_PREFERENCES_CHANGED_EVENT} from './integrationPreferences';
 
-// Home is unmounted on every panel switch. Its loaded content is kept here so returning with Back
-// shows it immediately; the Home tab passes a new reset token, which forces a fresh load.
+// Home is unmounted on every panel switch. Its loaded content is kept here so returning from another panel
+// shows it immediately. Selecting Home while already there forces a fresh load.
 // A stale entry is still shown, but Home refreshes it in the background.
 let cachedEntry = null;
 

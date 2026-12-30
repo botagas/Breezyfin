@@ -269,19 +269,23 @@ const applyCompiledUpdate = (state, update, progress, playResY, animated = true)
 	return animated ? interpolateAssStyleState(initial, target, progress, playResY) : {...initial, ...target};
 };
 
+export const getAssTransformProgress = (operation, elapsedMs, event) => {
+	if (operation.kind !== 'transform') return 1;
+	if (elapsedMs < operation.startMs) return null;
+	const endMs = operation.endMs ?? (event.endTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND * 1000;
+	if (endMs <= operation.startMs) return 1;
+	const progress = Math.min(1, (elapsedMs - operation.startMs) / (endMs - operation.startMs));
+	return Math.pow(progress, operation.accel || 1);
+};
+
 export const applyAssTransformsAtTicks = (event, currentTicks, {getAssStyleObjectFromState} = {}) => {
 	const operations = event?.transforms || [];
 	if (!operations.length || typeof getAssStyleObjectFromState !== 'function') return null;
 	const elapsedMs = (currentTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND * 1000;
 	let state = {...operations[0].initialState};
 	for (const operation of operations) {
-		let progress = 1;
-		if (operation.kind === 'transform') {
-			if (elapsedMs < operation.startMs) continue;
-			const endMs = operation.endMs ?? (event.endTicks - event.startTicks) / JELLYFIN_TICKS_PER_SECOND * 1000;
-			progress = endMs <= operation.startMs ? 1 : Math.min(1, Math.max(0, (elapsedMs - operation.startMs) / (endMs - operation.startMs)));
-			progress = Math.pow(progress, operation.accel || 1);
-		}
+		const progress = getAssTransformProgress(operation, elapsedMs, event);
+		if (progress === null) continue;
 		for (const update of operation.updates) {
 			state = applyCompiledUpdate(state, update, progress, operation.playResY, operation.kind === 'transform');
 		}

@@ -29,14 +29,20 @@
 	}
 }
 
+@image-border-width: 1px;
+
+.cardCinematic::before,
 .cardImage {
 	width: 100%;
 	aspect-ratio: 16 / 9;
 	background: var(--bf-theme-card-surface-gradient);
 	border-radius: 1rem;
+}
+
+.cardImage {
 	overflow: hidden;
 	position: relative;
-	border: 1px solid var(--bf-theme-card-border-rest);
+	border: @image-border-width solid var(--bf-theme-card-border-rest);
 	box-shadow: none;
 	transition: none;
 	display: flex;
@@ -72,6 +78,18 @@
 	color: var(--bf-theme-card-title-color);
 }
 
+// Keep the gradient behind the changing focus border. Painting both on one box stalls webOS.
 .cardCinematic {
-	transition: none;
+	&::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 0;
+		padding: @image-border-width;
+		pointer-events: none;
+	}
+
+	.cardImage {
+		background: none;
+	}
 }

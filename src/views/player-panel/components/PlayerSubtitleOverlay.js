@@ -1,12 +1,13 @@
+import SubtitleRunLine from './SubtitleRunLine';
 import useSubtitleCueFit from '../hooks/useSubtitleCueFit';
-import {useRef} from 'react';
+import useSubtitleAnimation from '../hooks/useSubtitleAnimation';
+import SubtitleDrawingBatch from './SubtitleDrawingBatch';
+import {memo, useMemo, useRef} from 'react';
 import css from '../../PlayerPanel.module.less';
 import {
 	getSubtitleClipLayerStyle,
 	getSubtitleAbsolutePositionStyle,
 	getSubtitleCueTextStyle,
-	getSubtitleCueRunEffects,
-	getSubtitleCueRunStyle,
 	getSubtitleDrawingSvgStyle,
 	getSubtitleCueTransformLayerStyle,
 	getSubtitleOverlayAttributes,
@@ -15,26 +16,19 @@ import {
 	groupSubtitleCuesByPlacement,
 	groupSubtitleCuesByLayer,
 	isAbsoluteSubtitleCue,
-	isClippedSubtitleCue,
 	isDrawingSubtitleCue,
-	isStyledSubtitleCue,
+	partitionSubtitleCues,
 	SUBTITLE_ALIGN_KEYS,
 	SUBTITLE_REGION_KEYS
 } from '../utils/subtitleOverlaySettings';
 import {
+	formatAssPlane,
+	getAssCoordinatePlane,
 	getSubtitleVideoMetrics,
 	getSubtitleVideoStageGeometry
 } from '../utils/subtitleRendererAssStage';
 
-const getCueKey = (cue, cueIndex) => ([
-	cue.placement || 'bottom',
-	cue.horizontalAlign || 'center',
-	Number.isFinite(cue.absolutePosition?.xPercent) ? cue.absolutePosition.xPercent.toFixed(2) : 'x',
-	Number.isFinite(cue.absolutePosition?.yPercent) ? cue.absolutePosition.yPercent.toFixed(2) : 'y',
-	Number.isFinite(cue.startTicks) ? cue.startTicks : 'start',
-	Number.isFinite(cue.endTicks) ? cue.endTicks : 'end',
-	cueIndex
-].join('-'));
+const getCueKey = (cue, cueIndex) => cue.cueId ?? 'fallback-' + cueIndex;
 
 const getDrawingPathTransform = (path = {}) => {
 	const baselineOffset = Number(path.baselineOffset);
@@ -50,79 +44,32 @@ const getCueTextSignature = (cue = {}) => {
 	return Array.isArray(cue.lines) ? cue.lines.join('\n') : String(cue.text || '');
 };
 
-const renderSubtitleRun = ({
-	cue,
-	cueKey,
-	effectsLayer,
-	lineIndex,
-	run,
-	runIndex,
-	stageGeometry
-}) => {
-	const effects = getSubtitleCueRunEffects(run);
-	const runStyle = getSubtitleCueRunStyle(run, stageGeometry, cue);
-	const style = effectsLayer ? {
-		...runStyle,
-		background: 'transparent',
-		color: effects.outline
-			? 'var(--bf-player-subtitle-current-border-color)'
-			: 'transparent'
-	} : runStyle;
+const SubtitleDrawing = memo(function SubtitleDrawing({drawing, width, height}) {
 	return (
-		<span
-			className={`${css.subtitleRun}${effectsLayer ? ` ${css.subtitleRunEffect}` : ''}`}
-			data-ass-effects={effects.authored ? 'true' : undefined}
-			data-ass-outline={effects.outline ? 'true' : undefined}
-			data-ass-shadow={effects.shadow ? 'true' : undefined}
-			key={`${cueKey}-${effectsLayer ? 'effects' : 'content'}-${lineIndex}-${runIndex}`}
-			style={style}
+		<svg
+			className={css.subtitleDrawingSvg}
+			focusable="false"
+			viewBox={drawing.viewBox.value}
+			style={{width, height}}
 		>
-			{run.text}
-		</span>
+			<g>
+				{drawing.paths.map((path, pathIndex) => (
+					<path
+						d={path.d}
+						fill={path.fill || 'currentColor'}
+						fillRule="evenodd"
+						key={pathIndex}
+						stroke={path.stroke || 'none'}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						strokeWidth={Number(path.strokeWidth) || 0}
+						transform={getDrawingPathTransform(path)}
+					/>
+				))}
+			</g>
+		</svg>
 	);
-};
-
-const renderSubtitleRunLine = ({cue, cueKey, lineIndex, runs, stageGeometry}) => {
-	const hasEffects = runs.some((run) => {
-		const effects = getSubtitleCueRunEffects(run);
-		return effects.outline || effects.shadow;
-	});
-	return (
-		<div className={css.subtitleRunLine} key={`${cueKey}-${lineIndex}`}>
-			{hasEffects ? (
-				<div
-					aria-hidden
-					className={`${css.subtitleRunLineLayer} ${css.subtitleRunEffects}`}
-					data-ass-layer="effects"
-				>
-					{runs.map((run, runIndex) => renderSubtitleRun({
-						cue,
-						cueKey,
-						effectsLayer: true,
-						lineIndex,
-						run,
-						runIndex,
-						stageGeometry
-					}))}
-				</div>
-			) : null}
-			<div
-				className={`${css.subtitleRunLineLayer} ${css.subtitleRunContent}`}
-				data-ass-layer="content"
-			>
-				{runs.map((run, runIndex) => renderSubtitleRun({
-					cue,
-					cueKey,
-					effectsLayer: false,
-					lineIndex,
-					run,
-					runIndex,
-					stageGeometry
-				}))}
-			</div>
-		</div>
-	);
-};
+});
 
 const SubtitleCue = ({
 	controlsOptions,
@@ -148,38 +95,14 @@ const SubtitleCue = ({
 			ref={textRef}
 			style={cueTextStyle}
 		>
-			{drawing ? (
-				<svg
-					className={css.subtitleDrawingSvg}
-					focusable="false"
-					viewBox={drawing.viewBox.value}
-					style={getSubtitleDrawingSvgStyle(cue, stageGeometry)}
-				>
-					<g>
-						{drawing.paths.map((path, pathIndex) => (
-							<path
-								d={path.d}
-								fill={path.fill || 'currentColor'}
-								fillRule="evenodd"
-								key={`${cueKey}-drawing-${pathIndex}`}
-								stroke={path.stroke || 'none'}
-								strokeLinecap="round"
-								strokeLinejoin="round"
-								strokeWidth={Number(path.strokeWidth) || 0}
-								transform={getDrawingPathTransform(path)}
-							/>
-						))}
-					</g>
-				</svg>
-			) : null}
+			{drawing ? <SubtitleDrawing drawing={drawing} {...getSubtitleDrawingSvgStyle(cue, stageGeometry)} /> : null}
 			{runLines ? (
-				runLines.map((runs, lineIndex) => renderSubtitleRunLine({
-					cue,
-					cueKey,
-					lineIndex,
-					runs,
-					stageGeometry
-				}))
+				runLines.map((runs, lineIndex) => (
+					<SubtitleRunLine key={lineIndex}
+						runs={runs} stageGeometry={stageGeometry} scriptGeometry={cue.scriptGeometry}
+						sourceFontSize={cue.sourceFontSize} sourceMargins={cue.sourceMargins}
+						absolutePosition={cue.absolutePosition} clip={cue.clip} drawing={cue.drawing} />
+				))
 			) : (
 				(cue.lines || []).map((line, lineIndex) => (
 					<div
@@ -202,19 +125,36 @@ const renderCue = (
 	diagnosticsEnabled,
 	controlsOptions,
 	className = css.subtitleText
-) => (
-	<SubtitleCue
-		className={className}
-		controlsOptions={controlsOptions}
-		cue={cue}
-		cueIndex={cueIndex}
-		diagnosticsEnabled={diagnosticsEnabled}
-		key={getCueKey(cue, cueIndex)}
-		stageGeometry={stageGeometry}
-		stageRef={stageRef}
-		textStyle={textStyle}
-	/>
-);
+) => {
+	// Authored drawings never participate in text fitting or controls avoidance.
+	if (isDrawingSubtitleCue(cue) && !cue.lines?.length && !cue.runLines?.length) {
+		return (
+			<div
+				className={className}
+				key={getCueKey(cue, cueIndex)}
+				style={getSubtitleCueTextStyle(textStyle, cue, stageGeometry)}
+				data-ass-fit-scale={diagnosticsEnabled ? '1.000' : undefined}
+				data-ass-fit-reason={diagnosticsEnabled ? (cue.clip ? 'authored-clip' : 'authored-drawing') : undefined}
+				data-ass-plane={diagnosticsEnabled ? formatAssPlane(getAssCoordinatePlane(cue, stageGeometry)) : undefined}
+			>
+				<SubtitleDrawing drawing={cue.drawing} {...getSubtitleDrawingSvgStyle(cue, stageGeometry)} />
+			</div>
+		);
+	}
+	return (
+		<SubtitleCue
+			className={className}
+			controlsOptions={controlsOptions}
+			cue={cue}
+			cueIndex={cueIndex}
+			diagnosticsEnabled={diagnosticsEnabled}
+			key={getCueKey(cue, cueIndex)}
+			stageGeometry={stageGeometry}
+			stageRef={stageRef}
+			textStyle={textStyle}
+		/>
+	);
+};
 
 const renderAbsoluteCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions) => {
 	const cueKey = getCueKey(cue, cueIndex);
@@ -232,7 +172,8 @@ const renderAbsoluteCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, di
 		</div>
 	);
 	const transformLayerStyle = getSubtitleCueTransformLayerStyle(cue, stageGeometry);
-	return Object.keys(transformLayerStyle).length > 0 ? (
+	const animatedOrigin = cue.origin && cue.transforms?.length;
+	return animatedOrigin || transformLayerStyle.transform ? (
 		<div
 			className={css.subtitleTransformLayer}
 			key={`${cueKey}-transform`}
@@ -271,10 +212,11 @@ const renderClippedCue = (cue, cueIndex, textStyle, stageGeometry, stageRef, dia
 	);
 };
 
-const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions) => {
-	const clippedCues = cues.filter(isClippedSubtitleCue);
-	const absoluteCues = cues.filter((cue) => isAbsoluteSubtitleCue(cue) && !isClippedSubtitleCue(cue));
-	const cuesByPlacement = groupSubtitleCuesByPlacement(cues);
+const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions, drawingDocument, frame, report) => {
+	const {clippedCues, absoluteCues, regionCues} = cues;
+	if (!clippedCues.length && !absoluteCues.length && !regionCues.length && !drawingDocument) return null;
+	const cuesByPlacement = groupSubtitleCuesByPlacement(regionCues);
+	const cueArgs = [textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions];
 	return (
 		<>
 			{clippedCues.map((cue, cueIndex) => renderClippedCue(
@@ -286,18 +228,15 @@ const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagno
 				diagnosticsEnabled,
 				controlsOptions
 			))}
-			{absoluteCues.map((cue, cueIndex) => renderAbsoluteCue(
-				cue,
-				cueIndex,
-				textStyle,
-				stageGeometry,
-				stageRef,
-				diagnosticsEnabled,
-				controlsOptions
-			))}
+			{drawingDocument ? (
+				<SubtitleDrawingBatch key={drawingDocument.key} events={drawingDocument.events}
+					report={report}
+					video={drawingDocument.video} cues={absoluteCues} stage={stageGeometry} frame={frame}
+					renderPositioned={renderAbsoluteCue} cueArgs={cueArgs} />
+			) : absoluteCues.map((cue, index) => renderAbsoluteCue(cue, index, ...cueArgs))}
 			{SUBTITLE_REGION_KEYS.map((region) => (
 				SUBTITLE_ALIGN_KEYS.some((align) => cuesByPlacement[region][align].length > 0) ? (
-					<div className={css.subtitleRegion} data-region={region} data-layout={cues[0]?.layoutMode} key={region}>
+					<div className={css.subtitleRegion} data-region={region} data-layout={regionCues[0]?.layoutMode} key={region}>
 						{SUBTITLE_ALIGN_KEYS.map((align) => (
 							cuesByPlacement[region][align].length > 0 ? (
 								<div className={css.subtitleAlignGroup} data-align={align} key={`${region}-${align}`}>
@@ -331,18 +270,23 @@ const renderSubtitleCueGroup = (cues, textStyle, stageGeometry, stageRef, diagno
 	);
 };
 
-const renderSubtitleCues = (cues, ...args) => (
+const renderSubtitleCues = (cues, drawingDocument, frame, report, ...args) => (
 	<>
-		{renderSubtitleCueGroup(cues.filter((cue) => cue.layoutMode !== 'ass'), ...args)}
-		{renderSubtitleCueGroup(cues.filter((cue) => cue.layoutMode === 'ass'), ...args)}
+		{renderSubtitleCueGroup(cues.managed, ...args)}
+		{renderSubtitleCueGroup(cues.authored, ...args, drawingDocument, frame, report)}
 	</>
 );
 
 const PlayerSubtitleOverlay = ({
 	controlsRef,
 	controlsVisible = false,
-	cues = [],
+	cues: suppliedCues = [],
+	activeSubtitle,
+	animation,
+	seekOffsetRef,
+	drawingDocument = null,
 	diagnosticsEnabled = false,
+	appendPlaybackDiagnostic,
 	mediaSource = null,
 	settings = {},
 	videoElement = null,
@@ -350,7 +294,17 @@ const PlayerSubtitleOverlay = ({
 }) => {
 	const stageRef = useRef(null);
 	const styledStageRef = useRef(null);
-	if (!visible || !Array.isArray(cues) || cues.length === 0) return null;
+	const frame = useSubtitleAnimation(visible ? activeSubtitle : null, visible ? animation : null,
+		videoElement, seekOffsetRef, drawingDocument?.key);
+	const cues = frame?.cues ?? suppliedCues;
+	const active = visible && Array.isArray(cues) && (cues.length > 0 || Boolean(drawingDocument));
+	const {viewportWidth, viewportHeight, videoWidth, videoHeight} = active
+		? getSubtitleVideoMetrics({videoElement, mediaSource}) : {};
+	const stageGeometry = useMemo(() => getSubtitleVideoStageGeometry({
+		viewportWidth, viewportHeight, videoWidth, videoHeight
+	}), [viewportWidth, viewportHeight, videoWidth, videoHeight]);
+	const groups = useMemo(() => active ? partitionSubtitleCues(cues) : null, [active, cues]);
+	if (!groups) return null;
 	const overlayAttributes = getSubtitleOverlayAttributes(settings, controlsVisible);
 	const overlayStyle = getSubtitleOverlayStyle(settings);
 	const controlsOptions = {
@@ -358,11 +312,7 @@ const PlayerSubtitleOverlay = ({
 		controlsOffsetKey: `${overlayStyle['--bf-player-subtitle-offset-x']}|${overlayStyle['--bf-player-subtitle-offset-y']}|${settings.subtitleOverlayOffsetStyled === true}`
 	};
 	const textStyle = getSubtitleTextStyle(settings);
-	const stageGeometry = getSubtitleVideoStageGeometry(
-		getSubtitleVideoMetrics({videoElement, mediaSource})
-	);
-	const styledCues = cues.filter(isStyledSubtitleCue);
-	const plainCues = cues.filter((cue) => !isStyledSubtitleCue(cue));
+	const {plain, styled, hasStyled} = groups;
 	return (
 		<div
 			className={css.subtitleOverlay}
@@ -371,10 +321,11 @@ const PlayerSubtitleOverlay = ({
 			aria-hidden
 		>
 			<div className={css.subtitleStage} data-subtitle-stage="video" ref={stageRef} style={stageGeometry.style}>
-				{renderSubtitleCues(plainCues, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)}
-				{styledCues.length > 0 ? (
+				{renderSubtitleCues(plain, null, null, null, textStyle, stageGeometry, stageRef, diagnosticsEnabled, controlsOptions)}
+				{hasStyled || drawingDocument ? (
 					<div className={css.subtitleStyledLayer} data-subtitle-stage="styled" ref={styledStageRef} data-offset-styled={settings.subtitleOverlayOffsetStyled === true ? 'true' : 'false'}>
-						{renderSubtitleCues(styledCues, textStyle, stageGeometry, styledStageRef, diagnosticsEnabled, controlsOptions)}
+						{renderSubtitleCues(styled, drawingDocument, frame?.drawing, diagnosticsEnabled ? appendPlaybackDiagnostic : null,
+							textStyle, stageGeometry, styledStageRef, diagnosticsEnabled, controlsOptions)}
 					</div>
 				) : null}
 			</div>

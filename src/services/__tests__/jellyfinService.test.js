@@ -349,7 +349,8 @@ describe('jellyfinService', () => {
 		jellyfinService.accessToken = 'token-123';
 		serverManager.getActiveServer.mockReturnValue({
 			id: 'srv1',
-			activeUser: {userId: 'user1', username: 'Old Name'}
+			url: 'http://media.local',
+			activeUser: {userId: 'user1', username: 'Old Name', accessToken: 'token-123'}
 		});
 		global.fetch.mockResolvedValue(createJsonResponse({
 			Id: 'user1',

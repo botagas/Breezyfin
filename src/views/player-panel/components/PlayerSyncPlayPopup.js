@@ -1,5 +1,5 @@
 import {useRef} from 'react';
-import Popup from '@enact/sandstone/Popup';
+import Popup from '../../../components/BreezyPopup';
 import BodyText from '@enact/sandstone/BodyText';
 import {Header} from '../../../components/BreezyPanels';
 import PanelActionButton from '../../../components/PanelActionButton';

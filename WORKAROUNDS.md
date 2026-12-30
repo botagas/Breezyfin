@@ -400,3 +400,78 @@ Repeat preparation to verify idempotency. Build and inspect development and prod
 packages from a clean install. On TV, return to Details while PGS subtitles are loading,
 including when declining an audio switch. No global error or late loaded notification
 may occur. Normal bitmap subtitles must still render.
+
+## WA-012: Sandstone Popup interrupted transition
+
+**Constraint:** Sandstone 2.9.13 pauses Spotlight while a popup opens.
+Unmounting before the transition ends can leave its pause token held.
+
+**Implementation:** On ref detachment, `src/components/BreezyPopup.js` releases
+only that instance's pause token and key listener. Never resume Spotlight
+globally or simulate `onHide`. Sandstone owns normal dismissal. In Performance+,
+`MediaFilterControls` uses `noAnimation` so dismissal does not depend on a
+CSS transition event.
+
+**Removal condition:** Remove the adapter when the installed Sandstone version
+cleans up interrupted transitions. Recheck the class ref contract on upgrades.
+
+**Validation:** Run the BreezyPopup regression tests and the rapid Details-to-Player
+navigation check in `CHECKS.md`. Another pause owner must remain paused.
+In Performance+, verify Back and Done in media filters with no transition event.
+
+## WA-013: Standalone Lightweight drawing worker
+
+**Status:** Active.
+
+**Constraint:** The Enact iLib plugin can inject a reference to an undefined
+`__webpack_require__.ilib_cache_id` into a worker entry.
+
+**Implementation:** `scripts/copy-subtitle-assets.cjs` uses the Enact toolchain
+to build `breezyfin-drawing-worker.js` as a standalone web worker asset.
+
+**Removal condition:** Use the standard worker entry when the Enact build
+can load it without page-only runtime dependencies on supported TVs.
+
+**Validation:** Inspect the packaged worker and verify a worker-rendered frame
+on the TV. A working main-thread fallback does not verify worker startup.
+
+## WA-014: Sandstone Back release after panel navigation
+
+**Constraint:** App handles Back on keydown. Sandstone Panels can issue a
+second cancellation on keyup after the destination panel has mounted.
+
+**Implementation:** `src/App/hooks/useAppBackKeys.js` consumes the matching
+release only if App handled the press. Blur clears pending keys.
+
+**Removal condition:** Remove release handling when a single input owner
+routes both phases without duplicate navigation.
+
+**Validation:** Open a movie on an appended Library page. Press and release
+Back. Focus must remain on that movie. Repeat with an open popup.
+
+## WA-015: Overlapping Library key presses
+
+**Status:** Active for the [optimized Library profile](HELPERS.md#getlibrarygridprofile).
+
+**Constraint:** Sandstone 2.9.13 can receive several separate Down presses
+on the same focused grid item before the next row mounts. Each event then
+requests the same row. This differs from intentional held-key filtering.
+
+**Implementation:** [Grid destination tracking](HELPERS.md#usegriddestination)
+keeps one pending target. Use `cbScrollTo` without animation. Defer an unmounted
+target by one frame to avoid an empty viewport. On pointer takeover, replace
+Sandstone's pending index with the pointed card and retain the scroll position.
+
+Enact places `floor(overhang / 2)` rows before the viewport. With only one
+extra row, center rapid landscape jumps below the first row to keep the
+previous row in reach. The layered profile uses two extra rows. Neither
+window guarantees that the target has mounted.
+
+**Removal condition:** Remove the hook when the native grid reaches the
+requested destinations without trailing input on all enabled profiles.
+Recheck `stickTo` and `disallowNegativeOffset` on Enact upgrades. Remove the
+alignment override if the compact window retains both neighbors without it.
+
+**Validation:** Run the [Library checks](CHECKS.md#browse-performance-checks).
+Test separate presses and held input, pointer takeover and cancellation on
+query change or panel exit.

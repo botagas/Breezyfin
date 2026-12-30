@@ -1,7 +1,7 @@
+import {useCallback, useEffect, useRef, useState} from 'react';
+import Popup from './BreezyPopup';
 import HomeProfilePortrait from './HomeProfilePortrait';
 import ProfileLinkPanel from '../views/ProfileLinkPanel';
-import {useCallback, useEffect, useRef, useState} from 'react';
-import Popup from '@enact/sandstone/Popup';
 import PanelActionButton from './PanelActionButton';
 import {useHomeLaunchFocus} from '../hooks/useHomeLaunchFocus';
 import {popupShellCss} from '../styles/popupStyles';

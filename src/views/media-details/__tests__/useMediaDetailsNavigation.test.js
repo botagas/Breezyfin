@@ -27,6 +27,22 @@ describe('Media Details playback-first focus', () => {
 		expect(document.activeElement.dataset.mdNav).toBe(expected);
 	});
 
+	it.each([[0, 'audio'], [2, 'audio'], [8, 'audio'], [9, 'cast-toggle'], [1091, 'cast-toggle']])(
+		'uses the same restore decision for cast mounting and focus at %i px', (initialScrollTop, expected) => {
+			const root = document.createElement('div');
+			root.innerHTML = '<button data-md-nav="audio">Audio</button><button data-md-nav="cast-toggle">Cast</button>';
+			document.body.appendChild(root);
+			const {result} = renderHook(() => useMediaDetailsNavigation({
+				containerRef: {current: root}, isActive: true, ready: true, hasSecondarySection: true, initialScrollTop
+			}));
+			result.current.firstSectionRef.current = root;
+			result.current.contentSectionRef.current = root;
+			act(() => jest.advanceTimersByTime(20));
+			expect(result.current.restoreContent).toBe(expected === 'cast-toggle');
+			expect(document.activeElement.dataset.mdNav).toBe(expected);
+		}
+	);
+
 	it('returns DOWN from the breadcrumb to Audio', () => {
 		const root = document.createElement('div');
 		root.innerHTML = ['breadcrumb', 'audio', 'subtitle', 'play'].map((name) => `<button data-md-nav="${name}">${name}</button>`).join('');

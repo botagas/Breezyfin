@@ -40,6 +40,7 @@
 }
 
 .iconButton {
+	color: var(--bf-theme-button-fg);
 	min-width: 48px;
 	min-height: 48px;
 	padding: 12px;
@@ -63,7 +64,16 @@
 		transform: scale(1.05);
 	}
 
-	&:hover {
+	:global([data-bf-input-mode='pointer']) &:hover {
 		background: var(--bf-theme-toolbar-hover-bg) !important;
+	}
+
+	&:focus,
+	:global([data-bf-input-mode='pointer']) &:hover {
+		color: var(--bf-theme-button-fg-hover);
+	}
+
+	&:active {
+		color: var(--bf-theme-button-fg-active);
 	}
 }

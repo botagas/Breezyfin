@@ -180,9 +180,9 @@ export const useLibraryPagination = ({
 			console.error('Failed to load additional library items:', error);
 		} finally {
 			if (requestId === requestIdRef.current) {
+				loadingMoreRef.current = false;
 				setLoadingMore(false);
 			}
-			loadingMoreRef.current = false;
 		}
 	}, [activeLibraryId, collectFilteredPage, hasMore, loading]);
 

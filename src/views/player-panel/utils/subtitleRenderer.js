@@ -40,10 +40,27 @@ const normalizeCuePosition = (value) => {
 	return Number.isFinite(numberValue) ? numberValue : null;
 };
 
+// A replacement document can have identical timestamps, positions and source order.
+let documentSequence = 0;
+const endIndexes = new WeakMap();
+
+const prepareSubtitleTimeline = events => {
+	// Prefix maxima allow a backwards scan to stop without missing long overlapping cues.
+	const latestEnd = new Float64Array(events.length);
+	let end = -Infinity;
+	for (let i = 0; i < events.length; i++) {
+		end = Math.max(end, events[i].endTicks);
+		latestEnd[i] = end;
+	}
+	endIndexes.set(events, latestEnd);
+	return events;
+};
+
 export const normalizeSubtitleEvents = (events = []) => {
 	if (!Array.isArray(events)) return [];
-	return protectSubtitleCompositeCues(events
-		.map((event) => {
+	const documentId = ++documentSequence;
+	const normalized = protectSubtitleCompositeCues(events
+		.map((event, index) => {
 			const rawAss = ['ass', 'ssa'].includes(String(event?.Format || '').toLowerCase());
 			const authored = rawAss || Boolean(event?.AssStyle) || [
 				'PlayResX', 'PlayResY', 'LayoutResX', 'LayoutResY', 'AssMarginL', 'AssMarginR', 'AssMarginV'
@@ -91,6 +108,7 @@ export const normalizeSubtitleEvents = (events = []) => {
 			}
 			if (authored) Object.assign(scriptGeometry, {playResX, playResY});
 			return {
+				cueId: documentId + ':' + index,
 				layoutMode: authored ? 'ass' : 'managed',
 				startTicks: Number(event?.StartPositionTicks),
 				endTicks: Number(event?.EndPositionTicks),
@@ -140,6 +158,7 @@ export const normalizeSubtitleEvents = (events = []) => {
 			(left.sourceOrder ?? 0) - (right.sourceOrder ?? 0) ||
 			left.endTicks - right.endTicks
 		)));
+	return prepareSubtitleTimeline(normalized);
 };
 
 const parseTimestampToTicks = (value) => {
@@ -245,27 +264,27 @@ const compareActiveSubtitleRenderOrder = (left, right) => (
 	left.endTicks - right.endTicks
 );
 
-export const findActiveSubtitleCues = (events = [], currentTimeSeconds = 0) => {
-	if (!Array.isArray(events) || events.length === 0) {
-		return {
-			cues: [],
-			activeCount: 0
-		};
-	}
+export const findActiveSubtitleEvents = (events = [], currentTimeSeconds = 0) => {
 	const currentTicks = Math.floor((Number(currentTimeSeconds) || 0) * JELLYFIN_TICKS_PER_SECOND);
+	if (!Array.isArray(events) || !events.length) return {events: [], currentTicks};
 	const lastStartedIndex = findLastStartedCueIndex(events, currentTicks);
+	const latestEnd = endIndexes.get(events);
 	const cues = [];
 	for (let index = lastStartedIndex; index >= 0; index -= 1) {
+		if (latestEnd && latestEnd[index] < currentTicks) break;
 		const event = events[index];
 		if (event.endTicks >= currentTicks) {
-			cues.push(decorateActiveAssCue(event, currentTicks));
+			cues.push(event);
 		}
 	}
 	cues.sort(compareActiveSubtitleRenderOrder);
-	return {
-		cues,
-		activeCount: cues.length
-	};
+	return {events: cues, currentTicks};
+};
+
+export const findActiveSubtitleCues = (events, time) => {
+	const active = findActiveSubtitleEvents(events, time);
+	const cues = active.events.map(event => decorateActiveAssCue(event, active.currentTicks));
+	return {cues, activeCount: cues.length};
 };
 
 export const findActiveSubtitleText = (events = [], currentTimeSeconds = 0) => {

@@ -1,6 +1,6 @@
 import {useRef} from 'react';
 import BodyText from '@enact/sandstone/BodyText';
-import Popup from '@enact/sandstone/Popup';
+import Popup from '../../../components/BreezyPopup';
 import {usePopupInitialFocus} from '../../../hooks/usePopupInitialFocus';
 import {popupShellCss} from '../../../styles/popupStyles';
 import popupStyles from '../../../styles/popupStyles.module.less';

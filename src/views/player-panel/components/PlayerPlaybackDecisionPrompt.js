@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react';
-import Popup from '@enact/sandstone/Popup';
+import Popup from '../../../components/BreezyPopup';
 import BodyText from '@enact/sandstone/BodyText';
 import Button from '../../../components/BreezyButton';
 import {usePopupInitialFocus} from '../../../hooks/usePopupInitialFocus';
