@@ -74,10 +74,7 @@ geometry.
 
 Keep inspector drivers in `scripts/benchmarks/`. Do not import benchmark
 code into `src/` or ship test bundles in `dist/`.
-The [browsing measurements](docs/browse-motion.md) describe the original
-test builds. Current builds use the [Library grid profile](HELPERS.md#getlibrarygridprofile)
-and [Home toolbar motion](HELPERS.md#usehometoolbarmotion). Neither requires
-a build flag or a new saved preference.
+See [Browse performance checks](CHECKS.md#browse-performance-checks) for the TV procedure.
 
 Quick quality audit command:
 
@@ -351,23 +348,15 @@ See WA-010 in `WORKAROUNDS.md` before changing that guard.
 
 ### Lightweight ASS geometry
 
-- Use the normalized document and event identity for every cue wrapper. Never key
-  animated elements by position or by their index among currently active cues.
-- Drawing-only cues bypass text fitting. Lightweight can batch one contiguous run
-  of compatible positioned drawings on Canvas 2D. Keep the surface in paint order
-  inside the styled layer. Never move a drawing across another cue to extend a batch.
-  Keep the memoized SVG path for unsupported cues and runtime failures. Both paths
-  must respond to stage size changes. Do not start a separate animation clock.
-  Only the Lightweight overlay may interpolate between advancing native samples.
-  Never feed estimated positions into playback state, reporting, or seek logic.
-- For compatible filled paths, evaluate numeric motion directly from the compiled
-  operations. Preserve the full ASS evaluator for sparse frames and Canvas failures.
-  Reuse drawing coordinates only within the same stage and PlayRes dimensions.
-  PlayerPanel must not build per-particle styles. Pass ordered event references to
-  the overlay. Evaluate isolated motion and opacity in the Canvas paint step,
-  either in the worker or on the main thread. Never transfer the visible canvas.
-  Drop obsolete replies and close each transferred bitmap after use.
-  On context failure, recover SVG from the same events and sample ticks.
+- Use stable document and event IDs for animated cues. Keep drawing-only cues
+  out of text fitting. Batch only contiguous compatible drawings in paint order.
+- Pass event references to the overlay. Keep per-frame work out of PlayerPanel.
+  Only the Lightweight overlay may interpolate the native clock. Never use an
+  estimate for seeking, playback state or progress reports.
+- The worker and local Canvas painter must use the same geometry. Keep the
+  visible canvas on the main thread. Discard stale replies and close transferred
+  bitmaps. On Canvas failure, render SVG at the same sample.
+  See [Lightweight subtitle helpers](HELPERS.md#lightweight-subtitle-layout).
 
 - `src/views/player-panel/utils/subtitleRendererAss.js` coordinates focused helpers for
   alignment, color, font size, origin, position, karaoke, clipping, drawings, and

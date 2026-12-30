@@ -4,26 +4,13 @@ This guide covers top-level panels and panel-local modules in `src/views/`.
 
 Player subtitle presentation separates authored ASS stage layout from managed captions.
 `src/views/player-panel/hooks/useSubtitleCueFit.js` owns the managed measurement lifecycle.
-`src/views/player-panel/components/SubtitleDrawingBatch.js` owns the optional
-Canvas 2D surface, path cache, and SVG recovery for the current Lightweight document.
-It clears expired drawings and releases the surface on replacement or unmount.
-The renderer derives the diagnostic cue count from the native timeline sample.
-The overlay decorates text and mixed cues. An isolated numeric drawing frame
-passes raw events to the Canvas layout effect instead of building React cue
-props per particle. React still owns the surface, placement, and SVG fallback.
-The document-scoped drawing queue can submit isolated frames to a Canvas 2D
-worker. The main thread may present a recent bitmap while the newest sample
-waits. A seek, layer change, resize, or clear invalidates outstanding work.
-During initialization or after worker failure, the same surface uses the
-synchronous Canvas painter. A 600 ms frame timeout permits one replacement
-worker per mounted subtitle document after 500 ms without drawings. A second
-timeout or a non-timeout failure keeps the local painter. A document change
-must remount the batch. A seek must not reset the retry budget.
-`useSubtitleAnimation` can add one intermediate overlay sample for active animation.
-Control-only renders reuse the cue groups, stage geometry, and drawing batch.
-`SubtitleRunLine` passes the runs and numeric sizing inputs to memoized
-`RunLayers`. Cue movement and fades can reuse the same spans and scoped rules.
-New karaoke runs or changed sizing inputs must refresh the line.
+`SubtitleDrawingBatch` owns the Canvas surface and SVG fallback.
+[Lightweight helpers](HELPERS.md#lightweight-subtitle-layout) prepare drawing
+frames outside PlayerPanel. Use the local painter during worker startup or
+failure. After a 600 ms timeout, allow one replacement worker after 500 ms
+without drawings. Only a new document resets the retry budget. Invalidate
+pending frames on seek, resize, layer change or clear. Reuse lyric spans
+during motion and fades. Refresh them when karaoke runs or sizing change.
 The overlay remains presentational; parsing, markup normalization, and coordinate
 derivation remain in Player-local utilities. Authored cues retain the styled-layer
 offset opt-in and do not inherit ordinary caption safe-area insets.
@@ -78,14 +65,10 @@ of the moved dialogue cue.
   timing against the currently attached video.
 - `src/views/WatchPartyPanel.js` browses, creates, and password-joins authenticated rooms before playback.
 - `src/views/library-panel/` (`hooks/`, `utils/`)
-  - The [Library grid profile](HELPERS.md#getlibrarygridprofile) selects
-    static surfaces, poster reveal, [vertical destinations](HELPERS.md#usegriddestination)
-    and the image window. The filter popup suspends destination tracking.
-    A page append must not replace the results container.
-  - [Image layers](HELPERS.md#uselibraryimagelayers) stop during initial
-    loading, a filter popup, panel inactivity, window blur or a hidden
-    document. The card owns loading, WebP fallback and reveal. The browser
-    decodes the mounted images without a second queue.
+  - The [Library profile](HELPERS.md#getlibrarygridprofile) controls rendering
+    and navigation. Suspend destination tracking and image hints during filtering.
+    Keep the results container across appends. Cards own loading and fallback.
+    Let the browser decode mounted images without a second queue.
 - `src/views/favorites-panel/` (`components/`)
 - `src/views/login-panel/` (`components/`, `hooks/`, `utils/`)
   - Expired saved accounts open the credential step with the saved username and password
@@ -153,38 +136,19 @@ and must not reveal or focus transport controls beneath a blocking surface.
 
 ## Responsiveness boundaries
 
-- In `src/views/home-panel/`, `useHomeContent.js` owns the session snapshot,
-  request generation, feed selection, revalidation and cache writes.
-  `useServerHomeRows.js` loads server rows on visibility and handles retries.
-  `useHomeEpisodeProgress.js` batches episode counts by series.
-  [Home toolbar motion](HELPERS.md#usehometoolbarmotion) reduces live glass
-  effects only during scrolling. HomePanel owns the render window, focus
-  restoration and scroll anchoring.
-- Home reuses session-scoped content on toolbar return and Back. Select Home while
-  already there to force refresh. Built-in rows fetch only enabled feeds and hero
-  dependencies. Only a visible row or eligible hero can end initial loading
-  before My Requests and Watchlist finish.
-  Mount at least the first two built-in rows and the rows through the saved focus
-  target. Stage later rows after paint. A saved positive scroll offset or an
-  unknown focus target requires the complete layout on mount.
-  Cache only completed successful generations. Preserve the focused row on late insert.
-- Favorites mounts card actions on first focus or pointer entry. Keep the actions
-  available when focus moves into the buttons. Recycled cards must use the current item ID.
-- `src/views/search-panel/` owns request cancellation and pagination. Search keeps the committed grid mounted during replacement. Block activation and
-  pagination while pending. Back restores the last committed page, not pending text.
-  Search mounts the visible rows first. Focus, scrolling or restoration enables
-  one extra row in all modes. Other grids keep their mode defaults.
-  `SearchResultCard` receives the individual item instead of the full page so that
-  unchanged cards can skip presentation and artwork work during a new request.
-  A failed first page shows a search error. A failed append preserves the committed
-  items and offset. Focus or scroll near the end can retry the same page.
-- Player isolates unchanged controls and track popups from timeline updates.
-  Audio and subtitles share a single popup. Reset the list when its kind changes.
-  Hold the visual progress slider and time labels while the menu covers them.
-  Apply current time on dismissal. Do not pause the media clock, reporting,
-  subtitle rendering or segment checks.
-  Hidden controls must not receive focus or pointer input. Item replacement,
-  errors and loading release the retained tree except during locked transitions.
-  At 20 options including Off, Sandstone VirtualList owns scrolling. Option positions
-  map to source track indices. The debug snapshot refreshes once per second; media
-  events, progress reporting and playback deadlines keep their original cadence.
+- In `src/views/home-panel/`, HomePanel owns focus, scroll anchoring and staged
+  rows. [Home hooks](HELPERS.md#home-panel-hooks)
+  own session data and requests. Back reuses fresh content. Selecting Home
+  while already there forces refresh. Cache only successful generations.
+  Mount through the saved focus target and preserve it when late rows arrive.
+- Favorites mounts actions on first focus or pointer entry. Keep them available
+  while a button has focus. Recycled cards must use the current item ID.
+- In `src/views/search-panel/`, Search keeps the committed grid during a new
+  [request](HELPERS.md#usesearchpages).
+  Block selection and pagination until completion. Back restores committed results.
+  An initial failure shows an error. A failed append keeps the items and retry offset.
+- Player shares a track popup across audio and subtitles. Reset the list when
+  its kind changes. At 20 options including Off, use Sandstone VirtualList and
+  map list positions to source indices. Only the covered progress display may
+  pause. Keep playback, reporting, subtitles and segment checks active.
+  Hidden controls must not receive focus or pointer input.

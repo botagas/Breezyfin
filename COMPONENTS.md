@@ -127,12 +127,10 @@ Do not resume global Spotlight on panel entry. See WA-012 in `WORKAROUNDS.md`.
 - Toolbar library selection uses the shared `popupSurface` as its only glass/backdrop composition. Keep theme-specific library button states, but do not stack extra distortion or backdrop-filter layers inside the popup because pointer/focus repaint cost is significant on TVs.
 - Use `MediaVirtualGrid` for uniform result grids that can become long. Do not add custom
   row navigation, pointer/5-way mode splitting, DOM card queries, or pagination sentinels.
-- The experimental `trackVerticalDestination` prop requires stable `data-item-id`
-  and `data-index` values on the same focus target. Only Library enables the prop.
-  `PanelPosterMediaCard` registers its committed index and item ID through
-  `onVirtualItemMount`. Its layout effect removes the registration when
-  the grid recycles or unmounts the card.
-  Update the focused item ID on actual focus, not on a scroll request.
+- Only Library enables `trackVerticalDestination`. Keep `data-item-id` and
+  `data-index` on the same focus target. Register the committed pair through
+  `onVirtualItemMount` and unregister it on reuse or unmount. Record actual
+  focus, not the requested destination.
 - Preserve Enact renderer props such as `index`, `data-index`, and the remaining item props.
   The owning panel must cache loaded pages and the focused item ID.
 - Keep card items immutable. Library uses a committed click handler so a page

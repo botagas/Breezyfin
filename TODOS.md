@@ -93,13 +93,9 @@ Expected scope: architectural work, a new feature surface, or changes spanning s
   libass. Use The Apothecary Diaries S01E12 particle effects at 00:00:16.50 and 00:00:46.70
   as local references. Shared override scanning now recognizes those drawings; full
   effect parity remains unverified.
-- Reduce [time to the first visible drawing](docs/tv-responsiveness.md#bitmap-warm-up-and-recovery).
-  Measure layer changes and main-thread delivery separately from bitmap transfer.
-  Check both playback from the beginning and the first seek after Continue.
-  Separate delayed worker replies from main-thread fallback and missed presentations.
-  Capture the first burst after installation with a trace of consecutive tasks, garbage collection,
-  lyric layout and presentation. Compare the trace with a fast reload.
-  Target gaps below 250 ms and tasks below 150 ms on first playback and repeat seeks.
+- Reduce the delay before the first dense ASS drawing appears on playback and
+  after a seek. Separate worker time from main-thread presentation. Target
+  frame gaps below 250 ms and tasks below 150 ms.
 - Add VobSub/DVD subtitle delivery and client-rendering support if the Jellyfin raw subtitle endpoints and bitmap renderer libraries provide a reliable path.
   Keep unsupported image formats on the existing consent-gated burn-in/no-subtitle fallback
   flow.
@@ -127,13 +123,11 @@ Expected scope: unknown until profiling, API research, dependency analysis, or r
 - Investigate shorter audio replacements. Measure negotiation, source attachment,
   seek, first preview and first moving frame separately. Do not preload a second native surface without
   webOS evidence that the approach is safe.
-- Profile the first Player control mount separately from the faster
-  [repeat reveals](docs/tv-responsiveness.md).
-- Reduce large Search page mount time beyond the smaller initial render window.
-- Reduce the cost of mounting a visible second Settings section.
-- Resolve occasional empty Library viewports immediately after wake.
-  Keep [profile expansion](docs/browse-motion.md) to older engines and
-  lower-memory TVs separate from the current defaults.
+- Reduce the first Player control mount time compared with later reveals.
+- Reduce mount time for large Search pages and the second visible Settings section.
+- Fix occasional empty Library viewports after wake. Validate the optimized
+  [Library profile](HELPERS.md#getlibrarygridprofile) on older and lower-memory
+  TVs before expanding its use.
 - Investigate whether supported webOS generations expose a decoder-level readiness or
   cooldown signal after native audio changes or source replacement. Compare DirectPlay,
   DirectStream, and native HLS across TV models and codecs. Do not reintroduce a fixed

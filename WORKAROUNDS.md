@@ -403,21 +403,14 @@ may occur. Normal bitmap subtitles must still render.
 
 ## WA-012: Sandstone Popup interrupted transition
 
-**Constraint:** Sandstone 2.9.13 pauses Spotlight while a popup opens. If the panel
-unmounts before the transition completes, the popup can leave its pause token held.
-On webOS 25, opening the Details subtitle picker and invoking Play 30 ms later
-reproduced the orphaned pause. The player received keys but focus did not move.
+**Constraint:** Sandstone 2.9.13 pauses Spotlight while a popup opens.
+Unmounting before the transition ends can leave its pause token held.
 
-**Implementation:** `src/components/BreezyPopup.js` isolates access to Sandstone's
-class instance. On ref detachment it resumes the instance's own Pause token and
-removes that instance's key listener. Never call global Spotlight resume or
-simulate an onHide callback during unmount. Normal dismissal still belongs to Sandstone.
-
-Performance+ disables CSS transitions. A mounted media filter popup cannot
-rely on a transition-end event in that mode. `MediaFilterControls` uses
-Sandstone's `noAnimation` option so the normal hide handler can restore
-the trigger and apply a pending selection. This is separate from cleanup
-on unmount.
+**Implementation:** On ref detachment, `src/components/BreezyPopup.js` releases
+only that instance's pause token and key listener. Never resume Spotlight
+globally or simulate `onHide`. Sandstone owns normal dismissal. In Performance+,
+`MediaFilterControls` uses `noAnimation` so dismissal does not depend on a
+CSS transition event.
 
 **Removal condition:** Remove the adapter when the installed Sandstone version
 cleans up interrupted transitions. Recheck the class ref contract on upgrades.
@@ -465,29 +458,20 @@ on the same focused grid item before the next row mounts. Each event then
 requests the same row. This differs from intentional held-key filtering.
 
 **Implementation:** [Grid destination tracking](HELPERS.md#usegriddestination)
-uses the native stride and one pending destination. The grid requests focus
-through `cbScrollTo` without a second animation. An instant scroll to an
-unmounted card can move all current cards outside the viewport. The grid
-defers that request by one animation frame. The grid must not simulate
-key repeats or select a card before focus arrives. Sandstone stops an
-accepted movement in its grid handler. An unhandled direction that bubbles
-out of the grid must not block OK. On pointer takeover,
-Sandstone can still hold an index for an unmounted row. The hook uses the
-pointer card to replace that index and restores the current scroll position.
+keeps one pending target. Use `cbScrollTo` without animation. Defer an unmounted
+target by one frame to avoid an empty viewport. On pointer takeover, replace
+Sandstone's pending index with the pointed card and retain the scroll position.
 
-Enact places `floor(overhang / 2)` extra rows before the visible rows.
-At exact row boundaries, a one-row overhang does not preload the preceding
-row. The [layered profile](docs/browse-motion.md) uses two extra rows in
-Library only. With one spare row, the hook asks Enact to center rapid
-landscape jumps below the first row. The preceding row can then intersect
-the viewport. Enact clamps the offset on small viewports. Reversals can
-still outrun recycling. Keep the unmounted-card guard.
+Enact places `floor(overhang / 2)` rows before the viewport. With only one
+extra row, center rapid landscape jumps below the first row to keep the
+previous row in reach. The layered profile uses two extra rows. Neither
+window guarantees that the target has mounted.
 
 **Removal condition:** Remove the hook when the native grid reaches the
 requested destinations without trailing input on all enabled profiles.
 Recheck `stickTo` and `disallowNegativeOffset` on Enact upgrades. Remove the
 alignment override if the compact window retains both neighbors without it.
 
-**Validation:** Compare [separate presses and held input](docs/browse-motion.md)
-on TV. Check stale selection, boundaries, pointer takeover and cancellation
-after a query change or panel exit.
+**Validation:** Run the [Library checks](CHECKS.md#browse-performance-checks).
+Test separate presses and held input, pointer takeover and cancellation on
+query change or panel exit.

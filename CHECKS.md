@@ -43,114 +43,6 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 
 ### Diagnostics and performance
 
-- Repeat the [TV responsiveness baseline](docs/tv-responsiveness.md). Compare the same
-  profile, dashboard, tracks and input intervals. Record diagnostics and inspector state.
-- Open Details from the first and last Home rows. Check Back focus and scroll
-  restoration. Reopen Details from the overview with a 2 px saved offset. Verify
-  playback-first focus. Enter a long cast row, then return to the saved section.
-- Enter a Favorites card by pointer and 5-way. Check both actions, move away and
-  return. Recycle the card and verify the current title and action targets.
-- Fail the preferred image format and alternate URLs. Check the loading hint,
-  final placeholder and successful image reveal after grid reuse.
-- In Library, move seven rows down and back with 5-way input and the pointer wheel.
-  Check resting, focused and hovered landscape cards in both themes and all
-  performance modes. Verify the focus border, placeholder, status badges and
-  progress bar. No overlay may escape the image. Verify portrait cards retain
-  their rounded images.
-  Verify that the next page loads near the boundary and that requests stop after a
-  short final page. Change the library during a request. Check focus, image loading
-  and empty rows on fast reversals in all modes. In both themes, verify that the
-  landscape focus border changes immediately and remains distinct from adjacent
-  cards. Repeat pagination in other shared grids.
-- Return to Home through the toolbar, Back and explicit refresh. Disable and re-enable
-  rows inside the cache lifetime. Delay My Requests and verify focus stays in view.
-  Disable Recently Added and return only episodes for the hero. An empty Home
-  message must wait for pending optional rows when no other content is visible.
-- Change Search terms and filters during pagination. Pending results must not open.
-  Navigate beyond the initial rows and return to the first result in Normal mode.
-  Verify clear, Back, restoration, network errors and a late response after cancellation.
-  Fail a page request. Verify the first page shows an error, not zero matches.
-  A failed append must retain the grid and retry the same offset on navigation.
-- Switch rapidly between Playback, Diagnostics and Subtitles in Settings. Check
-  the first visible control, help navigation, final scroll bounds and the last
-  row of each tab. Leave Settings while a second section is pending.
-  Use the wheel and DOWN separately to reveal the next section. Verify that
-  an inactive tab cannot trigger a late reveal on the current tab.
-- Compare first and repeat Library passes through the append threshold. Record
-  the reversal delay, request offsets and card identities. Open a newly appended
-  card and check Back restoration. Repeat Search with large and small results.
-  Compare the Details Back button with a complete remote Back press. The
-  restored card must retain focus after key release.
-  Repeat with a popup open. One press must close only the popup. At Home,
-  verify that an unhandled Back still reaches the platform.
-  A fast append must not flash a spinner. Delay a page response and confirm that
-  the spinner appears, then clears on completion, query change or panel exit.
-  Record the active [Library grid profile](HELPERS.md#getlibrarygridprofile).
-  Compare Library image requests with mounted URLs. Reverse direction, switch
-  queries, open filters and exit while artwork loads. Verify wheel and remote
-  navigation, fallback images and no stale artwork or speculative requests.
-- On a single row of three results, focus the middle card and press Down,
-  then OK. The focused card must open without waiting for a timeout.
-  With an incomplete last row, move down from a missing column. If focus
-  moves diagonally, reverse with separate Up presses. Each full row must
-  keep the column of the last card.
-- Follow the [Library comparison](docs/browse-motion.md#library-window-comparison).
-  Use the same TestUser query, theme, backdrop profile and performance mode.
-  Record webOS, Chromium and the browser's memory bucket if available.
-  Test 16 separate presses, one held key,
-  reversals and movement across a page append. Compare actual focus with the
-  expected card. Record image readiness and motion after release separately.
-  During rapid round trips, distinguish an empty viewport from a visible
-  card with pending artwork. Reverse direction before the next frame and
-  confirm that the previous destination does not take focus.
-  The inspector must not count a screensaver wake key as a movement.
-  Press OK during delayed focus. The old card must not open. With the remote
-  cursor visible, point to a different column before scrolling stops.
-  Confirm focus stays on that card. An inspector mouse event with a hidden
-  cursor does not verify physical takeover. Test filters, Back and restoration.
-  In both themes and all modes, check all four poster corners before and
-  after focus, pointer hover, loading and slot reuse. The focus border,
-  progress and status badges must stay inside the artwork.
-  Static Library surfaces must not switch filters during movement.
-  On Home, check that Elegant glass returns after scrolling stops. Classic
-  and Performance+ must not start a motion timer.
-- Compare Up and Down targets at keydown before and after the Library window
-  change. Record immediate, next-interval and final focus separately. Check
-  100 and 160 ms reversals, page append, and memory after 30 seconds idle.
-  Follow the [matched runs](docs/browse-motion.md#library-window-comparison) for the
-  compact and balanced windows. Repeat after reopening Library. Compare
-  callback gaps during input and after release separately from focus latency.
-  On a separate geometry pass, check image bounds, completion, current source
-  and opacity. An instant poster must keep the loading hint until load or
-  fallback. A recycled card must not reveal the previous item.
-  Check all columns. The focused card must fit inside the viewport after
-  the turn and return. A loaded neighbor must not hide a missing target.
-  Verify the layered window on eligible TVs. Lower or missing memory
-  values must not increase the mode's overhang or enable the hint.
-  Inspect computed `will-change` on images and card shells. Verify that
-  the image hint stops during filters, panel exit and runtime suspension.
-  Check system screensaver blur separately from app suspension. The TV can
-  remove focus while the document remains visible.
-  Repeat after wake. Keep geometry probes out of the timing runs.
-- In Library, Favorites and Home View More, open media filters in each mode.
-  With 5-way input, Back must restore focus to the trigger without applying
-  a draft. Done must apply a changed selection once. In Performance+, check
-  both actions without a CSS transition. Verify navigation after dismissal.
-- Test 19 and 20 options including Off. Open a large Player list paused and playing.
-  Navigate beyond the viewport and back with pointer and 5-way. Check long labels,
-  selection, Off, Back and reopening. Verify both themes and all performance modes.
-- Alternate audio-first and subtitle-first runs while playing and paused.
-  Check rapid Back and reopening, immediate DOWN, focus return and the first row
-  after switching kinds. The Player track popup must skip transitions only in
-  Performance and Performance+. Verify that the covered progress display catches
-  up on close while playback and subtitle timing continue.
-- Hide and reveal Player controls repeatedly. Verify hidden controls do not take
-  focus or taps. Check the timeline, Play/Pause action and subtitle clearance
-  after each reveal, a seek and an episode change.
-  While paused, hide controls with Back. Reveal with UP and DOWN separately.
-  Verify Play receives focus when no other action owns focus. A pointer reveal
-  must not force directional focus.
-
 - Start with Diagnostics off. Confirm optional logs, overlays and subtitle sampling
   stay off. Enable Diagnostics, reproduce playback, and inspect Logs for redaction.
   Turn Diagnostics off again. Recovery and subtitle fallback must still work.
@@ -162,11 +54,50 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
 ### Browse performance checks
 
 - Run `node --test scripts/benchmarks/*.test.mjs scripts/benchmarks/*/*.test.mjs`.
-  The checks cover the inspector input driver and the compiled poster styles.
-  Use the [TV procedure](docs/browse-motion.md#procedure) to check actual navigation.
-- Repeat the [Home round trip](docs/browse-motion.md#phase-67-home-poster-backing)
-  at both input rates. Check focus, artwork readiness and scroll positions
-  separately from callback gaps. Discard a pass if the screen loses focus.
+  For TV comparisons, use the same device, profile, content and input intervals.
+  In the inspector, use [matchedRoutes](scripts/benchmarks/measure.mjs) with
+  `control: domControl({active, key})`. Start at card zero in the three-column
+  Movies grid. For Home, add `row: 'Continue Watching'` to the control and
+  `horizontal: true` to the route. Send keydown and keyup to the focused card.
+  The `active` check must confirm the test account, panel, focus and absence
+  of playback. Discard interrupted runs, including remote takeover.
+- Compare first and repeat runs. Record callback gaps separately from focus,
+  artwork readiness and motion after release. Check geometry in a separate pass.
+  A visible card with pending artwork is not an empty viewport.
+- Record the [Library profile](HELPERS.md#getlibrarygridprofile). Test separate
+  presses, a held key, rapid reversals, the wheel and a visible Magic Remote
+  pointer. The pointer must override a pending destination. OK must not open
+  a stale target. Check the last partial row, a single row and all columns.
+- Cross a page boundary and reverse. A slow append must show a spinner, a fast
+  one must not. Stop after a short final page. Switch libraries during a request
+  and check for stale rows. Open an appended card and verify focus after Back.
+- Recycle cards with pending and failed images. Check alternate URLs, loading
+  hints and placeholders. Check all corners, borders, badges and progress on
+  portrait and landscape cards. Old artwork must not appear on a new card.
+- Open Filters in Library, Favorites and Home View More. Back must discard
+  changes and restore focus. Done must apply changes once, even without transitions.
+  Check image layer hints during filtering, suspension and wake. Verify that
+  wake does not move focus or leave an empty grid.
+- Change Search terms and filters during pagination. A late response must not
+  replace current results. Fail the first page, then an append. Check the error,
+  retained results and retry offset. Verify Clear, Back and focus restoration.
+- In Settings, change tabs before the next section loads. Reveal the next section
+  with DOWN and the wheel. Check the first and last controls and scroll bounds.
+- Enter Favorites actions and open Details from different Home rows. Check the
+  current item after card reuse. Verify playback-first focus, section restoration
+  and Back on key release. One Back press must close only the topmost popup.
+
+### Player controls
+
+- Test track lists with 19 and 20 options including Off, paused and playing.
+  Alternate audio and subtitles. Navigate past the viewport, select a track,
+  press Back and reopen. Check long labels, initial focus and immediate DOWN.
+  Verify progress catches up on close and subtitle timing continues.
+- Interrupt a Details picker with Play. Check LEFT and RIGHT in Player, pointer
+  takeover and Back to Details. A removed popup must not block focus.
+- Hide and reveal controls around a seek and episode change. Hidden controls
+  must not receive focus or taps. When paused, UP or DOWN must restore Play
+  if no other action owns focus. A pointer reveal must not force focus.
 
 ### Settings help and pickers
 
@@ -376,50 +307,20 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   nested parameter parentheses, animation boundaries, and repeated seeks. Verify override
   comments and drawing coordinates do not become visible captions. Retain literal braces
   in non-ASS captions. Measure dense-frame rendering on TV before claiming performance parity.
-- Compare the [dense drawing benchmark](docs/tv-responsiveness.md) with subtitles Off
-  and ASS on the same transport. Check SVG reuse across moves and neighbor expiry,
-  layer order, clip boundaries, fades, resize, controls, seek and track replacement.
-  Record maximum frame gaps and long tasks separately from node retention.
-  At fixed media time, controls and diagnostic renders must not repaint the same
-  drawing batch. Count changes must not schedule a second paint. Resize and seek
-  must still update the surface.
-  For dense Lightweight cues, compare the canvas `data-drawing-count` plus remaining
-  SVG drawings with the reference count. Check that drawings clear between bursts.
-  Verify that the surface survives cue gaps but not track replacement. Check fallback
-  when the 2D context is unavailable. Compare rotation, opacity, layer order, offsets,
-  and thin edges against SVG in both themes and all performance modes.
-  Compare numeric scale, rotation, and opacity against the full style evaluator
-  at transform boundaries, overlapping intervals, and after backwards seeks.
-  Include mixed PlayRes batches and a long cue that overlaps expired short cues.
-  Compare native time updates with Canvas paints separately from frame-gap runs.
-  Verify that active animation can add one intermediate sample per coarse tick.
-  Static cues, pause, buffering, and suspension must not drive additional updates.
-  Check seek offsets, rate changes, track replacement, and resume after a seek.
-  Check rotated paths with unequal axis scales and baseline offsets. Compare
-  adjacent fills and opacity changes across frames. During lyric fades, verify
-  that outline and content remain aligned after karaoke updates and stage resize.
-  Compare isolated drawing matrices and opacity with decorated cues on forward
-  and reverse seeks. Verify that mixed positioned content preserves paint order.
-  Force context loss and check the current SVG rotation before replacing the track.
-  Compare the lyric spans at 16.75 s with the inline reference. Check font size,
-  outline, shadow, opacity, and geometry. Check that movement and fades retain
-  the same run elements. Verify unscaled borders after a resolution change.
-  On the drawing canvas, inspect
-  `data-drawing-backend` during both bursts. Verify worker and main-thread
-  rendering, a blocked worker, rapid seeks, suspension, resize and track replacement.
-  Check that stale frames do not reappear after clearing or switching subtitles Off.
-  Compare the first burst in a fresh Player with a replay from 11 s. Count actual
-  worker bitmap presentations, not only drawing requests. Record the delay to
-  the first bitmap and check that the layer clears at the end of the burst.
-  Verify that the warm-up bitmap closes without presentation. Hold one worker
-  reply past 600 ms and check local painting. Verify one retry after 500 ms
-  without drawings, no retry after a second timeout, and cleanup during a
-  track switch. Check aggregate `subtitle-worker` records with diagnostics on
-  and their absence with diagnostics off.
-- In Media Details, interrupt subtitle picker opening with Play, then repeat after
-  selecting a track. In Player, verify LEFT and RIGHT move between enabled actions.
-  Check rapid Back, normal popup dismissal, pointer-to-5-way transitions, and
-  returning to Details. A removed popup must not block focus in the next panel.
+- Compare dense Lightweight ASS with subtitles Off on the same stream. Check the
+  first burst and a repeat seek. Record long tasks, frame gaps and time to the
+  first presented bitmap, not only drawing requests.
+- Compare Canvas with SVG for clipping, layer order, outlines, rotation, fades,
+  offsets and mixed resolutions. Check lyric alignment across resize and seek.
+  Compare `data-drawing-count` plus remaining SVG drawings with the reference.
+  A static cue, pause or buffering must not drive extra animation frames.
+- Inspect `data-drawing-backend` with a working worker, a blocked worker and
+  an unavailable 2D context. Warm-up must not display a frame. Delay a worker
+  reply past 600 ms. Verify local rendering, one retry after 500 ms without
+  drawings and no retry after a second timeout. Check `subtitle-worker` logs
+  only with Diagnostics on.
+- Seek, suspend, change tracks and select Off. Check that drawings clear between
+  bursts and that stale frames do not return after a track change.
 - Set subtitle X/Y offsets, then toggle `Apply Offsets to Entire Styled Layer`. Compare
   lightweight ASS, an external ASS renderer, and PGS. Verify authored signs and dialogue
   move together only when enabled. Verify clips remain aligned and offsets are not doubled.
@@ -446,11 +347,10 @@ webOS version, results, and skipped checks. For UI changes, use pointer and
   verify another reveal works. Repeat after wheel scrolling and with 5-way LEFT/RIGHT input
   in both themes and all performance modes. Include a legacy TV when available.
 
-- On Home, check a loaded, pending and missing poster over bright and dark
-  backdrops. Compare the four corners and border at rest, on focus and on
-  hover. Check the fade, progress bar and badges. The backing must not
-  extend into the title or intercept a click. Check Watchlist and Calendar
-  as regular-row controls.
+- Return to Home through Back, the toolbar and refresh. Toggle cached rows and
+  delay My Requests. Check focus, the empty state and the return of Elegant
+  glass after scrolling. Check loaded, pending and missing posters on light
+  and dark backdrops. The gradient must stay inside the poster on focus and hover.
 
 - Configure more than eight server Home rows. Scroll with the pointer or wheel while
   the cursor stays between cards. Verify pending rows load and later rows appear.

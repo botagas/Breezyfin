@@ -7,51 +7,31 @@ This file documents shared hooks/helpers used across Breezyfin so panel code sta
 ### Lightweight Subtitle Layout
 
 - `normalizeSubtitleEvents` assigns a document-scoped `cueId` before sorting.
-  Decoration must preserve this ID and the original drawing reference across seeks.
-  Never persist the ID as a user preference or send it to the server.
-  Treat normalized timelines as immutable. A document-scoped prefix index records
-  the latest cue end through each position. The backwards scan stops only when
-  every earlier cue has expired. Unindexed arrays retain the full backwards scan.
-  `findActiveSubtitleEvents` returns the sorted event references and native ticks
-  without style evaluation. `findActiveSubtitleCues` returns fully decorated cues.
-- `partitionSubtitleCues` separates plain and styled cues by layout ownership, then
-  by clipped, absolute, or region placement. Preserve order and reuse the result
-  while the active cue array is unchanged. `formatAssPlane` supplies the diagnostic plane label.
-- `src/views/player-panel/utils/subtitleDrawingCanvas.js` identifies candidate
-  documents and the longest compatible run of at least 32 positioned drawings.
-  `paintDrawingBatch` maps the SVG view box to the video stage. It caps the buffer
-  at 1920 x 1080 and retains up to 256 paths per active document. Mixed cues, clips,
-  origin transforms and unsupported styles use SVG.
-  Compose the center, rotation, viewBox scale and baseline in one Canvas transform.
-  Reuse adjacent fill and opacity values only within the current paint.
-  `splitDrawingFrame` isolates a complete fixed-position layer with numeric motion.
-  It caches eligibility by immutable event identity. Keep region lyrics separate.
-  A mixed positioned layer must retain the ordered batch and SVG path.
-- `src/views/player-panel/hooks/useDrawingQueue.js` owns worker lifetime for the
-  visible Lightweight document.
-  `subtitleDrawingQueue.js` prepares bounded chunks, keeps one request in flight
-  and replaces the pending request on newer ticks. A completed sample may trail
-  the newest sample by up to 250 ms of subtitle time only during forward playback
-  with unchanged drawing identities, order, and surface geometry.
-  `subtitleDrawingTransfer.js`
-  preserves numeric transform order without copying full ASS style operations.
-  `subtitleDrawing.worker.js` prepares cached paths during chunk ingestion.
-  When stage dimensions are available, the worker transfers and closes one
-  warm-up bitmap locally. Only requested frames reach the visible canvas.
-  `subtitleDrawingMeasurements.js` aggregates preparation, frame timings and
-  fallback reasons for the bounded Player diagnostics when enabled.
-  A worker reply ends the round trip. Only a successful canvas draw counts
-  as a presentation. A queued send failure reports `dispatch`, not `presentation`.
-- `src/views/player-panel/hooks/useSubtitleAnimation.js` samples the Lightweight
-  timeline once more after 100 ms of an advancing coarse video tick. The hook
-  uses playback rate and verifies the stream offset. It drops late samples at
-  145 ms and cancels work on interruptions, suspension, or document replacement.
-  It does not extrapolate from another estimate.
-- `src/views/player-panel/utils/subtitleDrawingMotion.js` evaluates numeric scale
-  and rotation from compiled ASS operations for eligible filled drawings.
-  `getAssTransformProgress` supplies the same time and acceleration rules to both
-  evaluators. The Canvas path must not read the lazy `activeSourceStyle` when
-  numeric motion is available. SVG can request the complete style on demand.
+  Treat the timeline as immutable. Preserve IDs and drawing references across
+  seeks. `findActiveSubtitleEvents` returns event references and native ticks.
+  Use `findActiveSubtitleCues` for fully styled cues.
+- `partitionSubtitleCues` groups cues by layout and placement in paint order.
+  `formatAssPlane` supplies the diagnostic label.
+- In `src/views/player-panel/utils/`, `subtitleDrawingCanvas.js` batches a
+  contiguous run of at least 32 compatible drawings. `paintDrawingBatch` limits
+  the buffer to 1920 x 1080 and retains up to 256 paths per document.
+  `splitDrawingFrame` isolates numeric motion only for a complete eligible layer.
+  Keep SVG for unsupported cues and preserve paint order for mixed content.
+- `subtitleDrawingMotion.js` and the full evaluator share `getAssTransformProgress`.
+  Use compiled operations for numeric motion and resolve the full style only on demand.
+- `src/views/player-panel/hooks/useDrawingQueue.js` manages the worker for the
+  active Lightweight document.
+  `subtitleDrawingQueue.js` keeps one request in flight and replaces pending work.
+  Only forward playback with unchanged drawings, order and geometry may present
+  a frame up to 250 ms behind the current sample. A seek invalidates old work.
+- `subtitleDrawingTransfer.js` preserves transform order. `subtitleDrawing.worker.js`
+  builds paths and closes its warm-up bitmap without displaying it.
+  `subtitleDrawingMeasurements.js` counts successful paints separately from replies
+  when Diagnostics is on.
+- `src/views/player-panel/hooks/useSubtitleAnimation.js` may add one sample
+  between advancing native ticks.
+  Use the playback rate and stream offset. Cancel on interruption, suspension
+  or document replacement. Never extrapolate from an estimate.
 
 - `src/views/player-panel/utils/subtitleRendererAssSyntax.js` supplies shared override
   boundaries, recognized tags, balanced transform parameters, and top-level argument
@@ -301,35 +281,17 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
 ### `useGridDestination`
 
 - File: `src/hooks/useGridDestination.js`
-- Only the optimized [Library profile](#getlibrarygridprofile) enables tracking. The grid
-  observes a native vertical focus change to learn the row size. Down onto
-  the last card can be diagonal, so the hook cannot use that distance.
-  A direction that bubbles out of Sandstone clears the pending move so an
-  unhandled boundary press does not block OK. If another
-  separate press arrives before focus, the grid requests the next index
-  through Sandstone's scroll callback. After native moves establish and
-  confirm the stride, the hook can also advance immediately for separate
-  same-direction presses less than 360 ms apart. The hook requires a key
-  release between presses. It keeps one destination, not a queue.
-- The grid passes `registerItem` to each card as `onVirtualItemMount`.
-  The hook compares the committed index and item ID with the destination.
-  When they do not match, the hook defers the instant request by one
-  animation frame. A new move replaces the request. Cancellation also
-  cancels the frame. The hook does not query the DOM for mounted cards.
-- The hook must not commit focus, select a stale card or override key repeats.
-  A reversal starts from actual focus. Pointer input, window blur, a hidden
-  document, resize, panel exit, query changes and replacement of either item invalidate the move.
-  An append with stable IDs preserves the move. An unanswered request expires
-  after 1600 ms without replay.
-- The [balanced Library window](docs/browse-motion.md) is independent of
-  destination tracking. Mounting a preceding row does not replace the identity
-  check or the one-frame guard.
-- `MediaVirtualGrid` sets `centerJumps` for a landscape grid with one
-  overhang row. When tracking is active, rapid jumps below the first row
-  request `stickTo: 'center'` and `disallowNegativeOffset: true`. Enact
-  calculates the position. A change to this policy cancels pending work.
-  Keep the first row and focus restoration start-aligned. A pointer
-  handoff must preserve the current scroll position.
+- Enable only for the [optimized Library profile](#getlibrarygridprofile).
+  Track one pending destination for separate vertical presses. Use confirmed
+  native row strides, not a diagonal move to the last card. Sandstone owns
+  held keys, focus and selection.
+- Pass `registerItem` as `onVirtualItemMount`. Match the mounted index and
+  item ID before an instant scroll. Defer an unmounted target by one frame.
+  A stable append preserves the destination. A reversal starts at actual focus.
+- Cancel on pointer takeover, unhandled boundaries, blur, resize, panel exit,
+  query or identity changes. Never block OK after an unhandled direction.
+  See [WA-015](WORKAROUNDS.md#wa-015-overlapping-library-key-presses) for
+  alignment and pointer handoff.
 
 ### `useHomeToolbarMotion`
 
@@ -342,24 +304,19 @@ const {handleScrollStart, handleScrollStop} = useWheelScrollSpotlightPause({onSc
 ### `getLibraryGridProfile`
 
 - File: `src/views/library-panel/utils/libraryGridProfile.js`
-- Library reads the existing runtime capabilities and the browser's
-  `navigator.deviceMemory` value once per mount. The optimized profile
-  requires webOS 25 or newer and Chromium 120 or newer. It uses static
-  surfaces, instant poster reveal and [vertical destinations](#usegriddestination).
-- A finite numeric memory value of at least 2 also enables the two-row
-  overhang and [image hints](#uselibraryimagelayers). The reported bucket
-  does not measure free memory. Lower or unknown values retain the
-  mode's normal overhang without hints. This policy must not trigger
-  additional image requests, change playback capabilities or alter saved settings.
+- Read runtime capabilities once per Library mount. webOS 25+ with Chromium
+  120+ enables static surfaces, instant poster reveal and [destination tracking](#usegriddestination).
+- A finite `navigator.deviceMemory` value of at least 2 also enables two rows
+  of overhang and [image hints](#uselibraryimagelayers). Lower or missing
+  values keep the mode's default overhang without hints. The reported value
+  is not free memory. Do not change saved settings or request extra images.
 
 ### `useLibraryImageLayers`
 
 - File: `src/views/library-panel/hooks/useLibraryImageLayers.js`
-- Attach the returned ref to the stable Library results container.
-  The layered profile enables the image hint attribute
-  while the panel is active, visible and focused. A window blur can occur
-  without a visibility change. Remove the hint on either event and resync
-  on return. Do not register listeners on individual cards.
+- Attach the ref to the stable results container, not each card. Enable image
+  hints only while the layered grid is active, visible and focused. Handle
+  blur separately from visibility changes.
 
 ### `useLibraryPagination`
 - File: `src/views/library-panel/hooks/useLibraryPagination.js`

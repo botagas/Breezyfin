@@ -134,16 +134,11 @@ Examples:
 
 ### Cinematic Home cards
 
-The cinematic card paints `--bf-theme-card-surface-gradient` on its
-non-interactive `::before` behind the image. Keep the gradient off the box
-that changes border color on focus or hover. The [TV comparison](docs/browse-motion.md#phase-67-home-poster-backing)
-measured longer frame gaps when the same box painted both.
-
-The backing and image must share the same width, aspect ratio and corner
-radius. The backing uses padding equal to the image border width so the
-gradient extends under the translucent border. Keep explicit legacy sizes
-for both in the MediaRow compatibility file. The image still clips the
-artwork, bottom fade and status overlays in both themes and all modes.
+Paint `--bf-theme-card-surface-gradient` on the non-interactive `::before`
+behind the image, not on the border that changes with focus or hover. Match the
+image size and radius. Pad the backing by the border width so the gradient
+continues under the translucent border. Keep explicit legacy sizes in the
+MediaRow compatibility file. The image clips the fade and status overlays.
 
 ## 5) Theme features by mode
 
