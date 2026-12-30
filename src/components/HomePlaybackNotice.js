@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {spotlightDefaultClass} from '@enact/spotlight/SpotlightContainerDecorator';
 import Popup from './BreezyPopup';
 import HomeProfilePortrait from './HomeProfilePortrait';
 import ProfileLinkPanel from '../views/ProfileLinkPanel';
@@ -62,7 +63,16 @@ const LaunchMessage = ({notice, chooseAccount, cancel}) => {
 			<p>With automatic switching enabled, anyone using paired Home on this TV can play as this profile. Manage permission in Settings → Integrations.</p>
 		</div>}
 		<div className={css.row}>
-			{notice.account || notice.action ? <PanelActionButton data-home-action="" data-home-primary="" onClick={notice.profiles ? confirm : notice.action || chooseAccount}>{notice.label || 'Choose account'}</PanelActionButton> : null}
+			{notice.account || notice.action ? (
+				<PanelActionButton
+					className={spotlightDefaultClass}
+					data-home-action=""
+					data-home-primary=""
+					onClick={notice.profiles ? confirm : notice.action || chooseAccount}
+				>
+					{notice.label || 'Choose account'}
+				</PanelActionButton>
+			) : null}
 			<PanelActionButton data-home-action="" onClick={cancel}>{notice.account || notice.action || notice.loading || notice.approve ? 'Cancel' : 'Close'}</PanelActionButton>
 			{notice.approve ? <PanelActionButton data-home-action="" onClick={notice.approve}>Approve link</PanelActionButton> : null}
 		</div>

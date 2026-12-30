@@ -524,10 +524,13 @@ compare with the previous build on the same TV.
 2. Select Allow on the active profile. Check initial Cancel focus, Back and
    return focus. Confirm Allow. Restart the client and verify the saved badge.
    Switch to another account. Verify that revocation needs no account change.
-3. Launch a mismatched Home card. Check initial Switch account focus. Use Up,
-   OK and Down to select consent. Cancel or Back must discard the draft.
-   Retry and confirm. Check the target account and playback. Return to the
-   original profile and repeat. A saved badge must still require confirmation.
+3. With automatic switching off, launch a Home card for a different account
+   without saved permission. Check initial Switch account focus. Press OK once.
+   The account must switch without saving permission. Return to the original
+   profile and relaunch the card. Use Up, OK and Down to select consent.
+   Cancel or Back must discard the draft. Retry and confirm with consent.
+   Check playback and the saved badge. With automatic switching still off,
+   the next mismatch must require confirmation.
 4. Verify single and bulk revocation, failed persistence and unavailable helper
    states. Hide the app during verification. Check that stale work cannot grant.
    Check receiver audio, Player Back, screensaver wake and SyncPlay guards.
